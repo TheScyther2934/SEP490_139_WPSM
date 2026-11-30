@@ -1,7 +1,7 @@
 import axiosClient from "../api/axiosClient";
 import { ENDPOINTS } from "../api/endpoints";
 
-// A-01, A-09..A-19
+// A-01, A-09..A-20
 export const adminService = {
   getDashboard: () => axiosClient.get(ENDPOINTS.admin.dashboard).then((r) => r.data),
   getReport: (from, to) => axiosClient.get(ENDPOINTS.admin.reports, { params: { from, to } }).then((r) => r.data),
@@ -25,4 +25,9 @@ export const adminService = {
   updateAccount: (id, body) => axiosClient.put(ENDPOINTS.admin.account(id), body).then((r) => r.data),
   setAccountStatus: (id, active) => axiosClient.post(ENDPOINTS.admin.accountStatus(id), { active }).then((r) => r.data),
   resetAccountPassword: (id) => axiosClient.post(ENDPOINTS.admin.accountResetPassword(id)).then((r) => r.data),
+  // A-20 halls
+  getHalls: () => axiosClient.get(ENDPOINTS.admin.halls).then((r) => r.data),
+  createHall: (body) => axiosClient.post(ENDPOINTS.admin.halls, body).then((r) => r.data),
+  updateHall: (id, body) => axiosClient.put(ENDPOINTS.admin.hall(id), body).then((r) => r.data),
+  setHallStatus: (id, active) => axiosClient.put(ENDPOINTS.admin.hallStatus(id), { active }).then((r) => r.data),
 };

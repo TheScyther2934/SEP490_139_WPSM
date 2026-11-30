@@ -116,7 +116,7 @@ public sealed class EventBookingTests : IDisposable
     private static CreateProjectCommand Signing(string email = "anh@test.vn", string payment = "Cash", decimal deposit = 0, int daysAway = 40,
         params SpecificationLineCommand[] lines) =>
         new("Ánh & Minh", email, "0912345678", "Sảnh Hoàng Gia", "tối", Today.AddDays(daysAway), 0, deposit, payment, null,
-            lines.Length > 0 ? lines : [new(10, "", 1, 30_000_000m), new(11, "Thực đơn chay", 20, 3_500_000m)]);
+            lines.Length > 0 ? lines : [new(11, "Thực đơn chay", 20, 3_500_000m)]);
 
     [Fact]
     public async Task Signing_creates_the_customer_the_event_its_services_and_a_paid_cash_deposit()
@@ -128,9 +128,11 @@ public sealed class EventBookingTests : IDisposable
         Assert.Equal(created.Project.Id, project.ProjectCode);
         Assert.StartsWith($"WPSM-{DateTime.UtcNow.Year}-", project.ProjectCode);
         Assert.Equal(EventStatus.Adjusting, project.Status);
-        Assert.Equal(100_000_000m, project.BaseContractValue);
-        Assert.Equal(30_000_000m, project.DepositAmount);
-        Assert.Equal(["Thuê sảnh", "Thực đơn chay"], project.SpecItems.OrderBy(s => s.CatalogItemId).Select(s => s.Description));
+        // Hall rent at the hall's price (50.000.000) is added by the use case, plus 20 tables × 3.500.000.
+        Assert.Equal(120_000_000m, project.BaseContractValue);
+        Assert.Equal(36_000_000m, project.DepositAmount);
+        Assert.Equal([("Thuê Sảnh Hoàng Gia", 10, 1, 50_000_000m), ("Thực đơn chay", 11, 20, 3_500_000m)],
+            project.SpecItems.OrderBy(s => s.CatalogItemId).Select(s => (s.Description, s.CatalogItemId, s.Quantity, s.UnitPrice)));
         Assert.Equal(("Paid", "Cash"), (project.Payments.Single().Status, project.Payments.Single().PaymentMethod));
         Assert.Equal(("Primary", ManagerId), (project.ProjectManagers.Single().Role, project.ProjectManagers.Single().ManagerId));
         Assert.True(project.Customer.MustChangePassword);
@@ -169,8 +171,30 @@ public sealed class EventBookingTests : IDisposable
     public async Task A_price_outside_its_frame_is_refused()
     {
         var refused = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            Book().HandleAsync(Signing(lines: [new(10, "", 1, 30_000_000m), new(11, "", 20, 5_000_000m)]), ManagerId));
+            Book().HandleAsync(Signing(lines: [new(11, "", 20, 5_000_000m)]), ManagerId));
         Assert.Contains("Thực đơn", refused.Message);
+    }
+
+    [Fact]
+    public async Task The_hall_is_charged_from_the_hall_and_cannot_be_added_again_by_hand()
+    {
+        var byHand = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            Book().HandleAsync(Signing(lines: [new(10, "", 1, 30_000_000m), new(11, "", 20, 3_500_000m)]), ManagerId));
+        Assert.Equal(EventBookingPolicy.HallAddedByHand, byHand.Message);
+
+        // Only the hall, no other service: still a contract, worth the hall price.
+        var created = await Book().HandleAsync(Signing() with { Items = [] }, ManagerId);
+        Assert.Equal(50_000_000m, _db.WeddingProjects.Single(p => p.ProjectCode == created.Project.Id).BaseContractValue);
+    }
+
+    [Fact]
+    public async Task Signing_is_refused_when_no_active_hall_service_exists()
+    {
+        _db.ServiceCatalogItems.Single(x => x.ItemId == 10).Status = "Inactive";
+        _db.SaveChanges();
+        var refused = await Assert.ThrowsAsync<BusinessRuleException>(() => Book().HandleAsync(Signing(), ManagerId));
+        Assert.Equal(EventBookingPolicy.NoHallService, refused.Message);
+        Assert.Empty(_db.WeddingProjects);
     }
 
     [Fact]

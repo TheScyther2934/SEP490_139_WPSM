@@ -29,6 +29,7 @@ export const PATHS = {
     complaints: "/admin/complaints", // A-16, A-17
     exceptionRequests: "/admin/exception-requests", // A-18
     accounts: "/admin/accounts", // A-19 (outside the SRS: account management)
+    halls: "/admin/halls", // A-20 (outside the SRS: halls, prices and slots)
     auditLogs: "/admin/audit-logs", // Audit log (outside the SRS: who changed what)
   },
 

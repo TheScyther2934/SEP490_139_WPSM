@@ -32,6 +32,8 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | EVENT-TERMS | Điều khoản chính sách chỉ áp dụng cho hợp đồng ký sau ngày hiệu lực | ⚠️ Xong code và test, đã chạy migration trên DB chính (28/11), chưa commit | 90% | 2 | 2026-11-26 | [EVENT-TERMS.md](EVENT-TERMS.md) |
 | DOC-REPORT3-4-1126 | Report 3: sơ đồ cho tính năng mới; Report 4: 15 class diagram theo feature, activation bar, rà nội dung (v3) | ⚠️ Report 3 v6 và Report 4 v4 khớp code (Word và sơ đồ), Context Diagram tách theo nhóm dữ liệu; chờ mở bằng Word kiểm tra | 90% | 1.5 | 2026-11-27 | [DOC-REPORT3-4-1126.md](DOC-REPORT3-4-1126.md) |
 | REPORT5-TEST-1127 | Report 5: kế hoạch kiểm thử, ca kiểm thử (Excel), kết quả vòng 1–2, danh sách lỗi | ⚠️ Xong vòng 1–2 (unit 227/227, integration 30/30, hệ thống 78/85 rồi 22/22), còn vòng 3 và kiểm thử chấp nhận | 70% | 2 | 2026-11-27 | [REPORT5-TEST-1127.md](REPORT5-TEST-1127.md) |
+| BUG-HALL-PRICE-1130 | Sửa lỗi: tiền sảnh không cộng vào hợp đồng khi tạo sự kiện | ✅ Xong (unit 229/229, e2e hall-price 13/13 trên database tạm) | 100% | 0.5 | 2026-11-30 | [BUG-HALL-PRICE-1130.md](BUG-HALL-PRICE-1130.md) |
+| A-20 | Quản lý sảnh tiệc (Admin): thêm, sửa, giá, ngừng hoạt động, ca Trưa/Tối | ✅ Xong (unit 240/240, e2e halls 24/24 trên database tạm) | 100% | 2.5 | 2026-11-30 | [A-20.md](A-20.md) |
 
 **Tổng ước lượng phần được giao:** 9.5 PD. C-09 làm thêm, không tính vào tổng.
 

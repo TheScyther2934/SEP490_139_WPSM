@@ -19,6 +19,10 @@ public interface IEventBookingStore
     /// <summary>Names of the requested services that are active (missing ids are inactive or unknown).</summary>
     Task<IReadOnlyDictionary<int, string>> GetActiveServiceNamesAsync(IReadOnlyCollection<int> catalogItemIds, CancellationToken cancellationToken = default);
     /// <summary>The price frame in force on <paramref name="day"/> for each service that has one.</summary>
+    /// <summary>The active service of category "Hall" that hall rent lines are booked on (lowest id), or null when there is none.</summary>
+    Task<int?> GetHallServiceIdAsync(CancellationToken cancellationToken = default);
+    /// <summary>True when one of these services is of category "Hall" (the hall line is added by the use case, not by hand).</summary>
+    Task<bool> AnyHallServiceAsync(IReadOnlyCollection<int> catalogItemIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<int, PriceRange>> GetPriceFramesAsync(IReadOnlyCollection<int> catalogItemIds, DateOnly day, CancellationToken cancellationToken = default);
     Task<User?> FindUserByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetProjectCodesAsync(string prefix, CancellationToken cancellationToken = default);
@@ -58,9 +62,13 @@ public sealed class BookEvent(IEventBookingStore store, IPasswordService passwor
         EventBookingPolicy.EnsurePolicyUnchanged(command.PolicyStamp, policy);
         var todayVn = VietnamTime.GetVietnamToday();
         EventBookingPolicy.EnsureBookingDate(command.EventDate, todayVn, policy);
-        var lines = (command.Items ?? []).Select(i => new BookingLine(i.CatalogItemId, i.Description, i.Quantity, i.UnitPrice)).ToList();
+        var chosen = (command.Items ?? []).Select(i => new BookingLine(i.CatalogItemId, i.Description, i.Quantity, i.UnitPrice)).ToList();
+        var ids = chosen.Select(l => l.CatalogItemId).Distinct().ToArray();
+        if (await store.AnyHallServiceAsync(ids, cancellationToken)) throw new BusinessRuleException(EventBookingPolicy.HallAddedByHand);
+        var hallServiceId = await store.GetHallServiceIdAsync(cancellationToken) ?? throw new BusinessRuleException(EventBookingPolicy.NoHallService);
+        // The hall line comes first and is priced from the hall, so it skips the price frames of the chosen services.
+        var lines = chosen.Prepend(EventBookingPolicy.HallLine(hallServiceId, hall.Name, hall.BasePrice)).ToList();
         EventBookingPolicy.ValidateLines(lines);
-        var ids = lines.Select(l => l.CatalogItemId).ToArray();
         var names = await store.GetActiveServiceNamesAsync(ids, cancellationToken);
         if (names.Count != ids.Length) throw new BusinessRuleException("Có dịch vụ không còn hoạt động trong bảng dịch vụ.");
         var frames = await store.GetPriceFramesAsync(ids, todayVn, cancellationToken);

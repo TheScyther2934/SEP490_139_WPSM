@@ -70,6 +70,9 @@ export const ENDPOINTS = {
     account: (id) => `/admin/accounts/${id}`,
     accountStatus: (id) => `/admin/accounts/${id}/status`,
     accountResetPassword: (id) => `/admin/accounts/${id}/reset-password`,
+    halls: "/admin/halls",
+    hall: (id) => `/admin/halls/${id}`,
+    hallStatus: (id) => `/admin/halls/${id}/status`,
   },
   overdueAlerts: "/overdue-alerts",
   manager: {

@@ -9,8 +9,8 @@ const Row = ({ label, value }) => (
   </Stack>
 );
 
-export default function SummaryCard({ form, minimum, policy }) {
-  const value = contractValue(form.lines);
+export default function SummaryCard({ form, hallPrice, minimum, policy }) {
+  const value = contractValue(form.lines, hallPrice);
   const deposit = moneyInput(form.depositAmount) || minimum;
   const floor = Math.round((value * (100 - (policy?.maxDecreaseRatio ?? 30))) / 100);
   return (
@@ -21,7 +21,8 @@ export default function SummaryCard({ form, minimum, policy }) {
         <Row label="Email" value={form.customerEmail || "—"} />
         <Row label="Sảnh" value={form.hall || "Chưa chọn"} />
         <Row label="Ngày · ca" value={`${dateVi(form.eventDate)} · ${form.slot ? `Ca ${slotLabel(form.slot)}` : "Chưa chọn ca"}`} />
-        <Row label="Số dịch vụ" value={form.lines.length} />
+        <Row label="Tiền sảnh" value={form.hall ? money(hallPrice) : "—"} />
+        <Row label="Số dịch vụ khác" value={form.lines.length} />
         <Divider sx={{ my: 1 }} />
         <Row label="Giá trị hợp đồng" value={money(value)} />
         <Row label="Tiền đặt cọc" value={money(deposit)} />

@@ -48,7 +48,7 @@ public sealed class EventTermsTests : IDisposable
 
     private static CreateProjectCommand Signing(int daysAway = 40, string? stamp = null) =>
         new("Ánh & Minh", "anh@test.vn", "0912345678", "Sảnh Hoàng Gia", "tối", Today.AddDays(daysAway), 0, 0, "Cash", null,
-            [new(10, "", 1, 30_000_000m), new(11, "", 20, 3_500_000m)], stamp);
+            [new(11, "", 20, 3_500_000m)], stamp);
 
     private void SavePolicy(string key, decimal value, DateOnly from)
     {

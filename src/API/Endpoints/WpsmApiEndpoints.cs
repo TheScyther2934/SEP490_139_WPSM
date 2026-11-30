@@ -37,6 +37,7 @@ public static class WpsmApiEndpoints
         api.MapFileEndpoints();
         api.MapConfigurationEndpoints();
         api.MapAdminEndpoints();
+        api.MapHallEndpoints();
         api.MapAuthEndpoints();
         api.MapCustomerEndpoints();
         api.MapEventFlowEndpoints();

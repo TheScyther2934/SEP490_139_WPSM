@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Application.Persistence;
+using Domain.Rules;
 using Domain.Services;
 using Infrastructure.Persistence;
 using Domain.Entities;
@@ -35,17 +36,10 @@ public sealed class DevelopmentDatabaseSeeder(
         };
         foreach (var hall in halls)
         {
-            var entity = await db.Halls.FirstOrDefaultAsync(x => x.Name == hall.Name, cancellationToken);
-            if (entity is null)
-            {
-                entity = new Hall { Name = hall.Name, MinCapacity = hall.Minimum, MaxCapacity = hall.Maximum, BasePrice = hall.BasePrice, Status = "Active" };
-                db.Halls.Add(entity);
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            if (!await db.Slots.AnyAsync(x => x.HallId == entity.HallId && x.SlotName == "Lunch", cancellationToken))
-                db.Slots.Add(new Slot { HallId = entity.HallId, SlotName = "Lunch", StartTime = new TimeOnly(11, 0), EndTime = new TimeOnly(14, 0) });
-            if (!await db.Slots.AnyAsync(x => x.HallId == entity.HallId && x.SlotName == "Evening", cancellationToken))
-                db.Slots.Add(new Slot { HallId = entity.HallId, SlotName = "Evening", StartTime = new TimeOnly(17, 30), EndTime = new TimeOnly(21, 30) });
+            // Only a missing hall is created, with both standard slots. An existing hall is left as the Admin set it (A-20):
+            // its price, its name and the slots it removed are not put back on every start.
+            if (await db.Halls.AnyAsync(x => x.Name == hall.Name, cancellationToken)) continue;
+            db.Halls.Add(Hall.Create(hall.Name, hall.Minimum, hall.Maximum, hall.BasePrice, [HallPolicy.Lunch, HallPolicy.Evening]));
         }
         await db.SaveChangesAsync(cancellationToken);
 

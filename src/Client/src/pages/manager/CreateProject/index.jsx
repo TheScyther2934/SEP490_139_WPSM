@@ -12,7 +12,7 @@ import SummaryCard from "./components/SummaryCard";
 import ConfirmDialog from "./components/ConfirmDialog";
 import SuccessPanel from "./components/SuccessPanel";
 import AddonStart from "./components/AddonStart";
-import { bookingWindow, contractValue, requiredDeposit, validateProject } from "./validation";
+import { bookingWindow, contractValue, hallPriceOf, requiredDeposit, validateProject } from "./validation";
 import { useAsync } from "../../../hooks/useAsync";
 import { projectService } from "../../../services/projectService";
 import { configurationService } from "../../../services/configurationService";
@@ -39,14 +39,15 @@ export default function CreateProject() {
   const halls = useAsync(() => projectService.getHalls(form.eventDate || undefined), [form.eventDate]);
   const hallList = halls.data ?? [];
   const slots = hallList.find((h) => h.name === form.hall)?.slots ?? [];
-  const minimum = requiredDeposit(form.lines, policy.data);
+  const hallPrice = hallPriceOf(hallList, form.hall);
+  const minimum = requiredDeposit(form.lines, policy.data, hallPrice);
   const window = bookingWindow(policy.data);
   const locked = !!created;
 
   const change = (key, value) => setForm((f) => ({ ...f, [key]: value, ...(key === "hall" || key === "eventDate" ? { slot: "" } : {}) }));
 
   const review = () => {
-    const next = validateProject(form, policy.data, slots, frames.data ?? []);
+    const next = validateProject(form, policy.data, slots, frames.data ?? [], hallPrice);
     setErrors(next);
     setSubmitError("");
     if (Object.keys(next).length) { setSubmitError("Vui lòng kiểm tra các trường được đánh dấu."); return; }
@@ -71,7 +72,7 @@ export default function CreateProject() {
       const result = await projectService.createProject({
         coupleName: form.coupleName.trim(), customerEmail: form.customerEmail.trim(), customerPhone: form.customerPhone.trim(),
         hall: form.hall, slot: form.slot, eventDate: form.eventDate,
-        baseValue: contractValue(form.lines), depositAmount: moneyInput(form.depositAmount) || minimum, paymentMethod: form.paymentMethod,
+        baseValue: contractValue(form.lines, hallPrice), depositAmount: moneyInput(form.depositAmount) || minimum, paymentMethod: form.paymentMethod,
         items: form.lines.map((l) => ({ catalogItemId: l.catalogItemId, description: l.description, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice) })),
         // The policy shown on this form: the API refuses to sign if the Admin changed it meanwhile.
         policyStamp: policy.data?.stamp,
@@ -119,7 +120,7 @@ export default function CreateProject() {
               <CustomerSection form={form} errors={errors} onChange={change} disabled={locked} />
               <ContractSection form={form} errors={errors} onChange={change} halls={hallList} hallsLoading={halls.loading} hallsError={halls.error}
                 disabled={locked} window={window} />
-              <ServicesSection lines={form.lines} catalog={catalog.data ?? []} frames={frames.data ?? []} error={errors.lines}
+              <ServicesSection hall={form.hall} hallPrice={hallPrice} lines={form.lines} catalog={catalog.data ?? []} frames={frames.data ?? []} error={errors.lines}
                 onChange={(lines) => change("lines", lines)} disabled={locked} />
               <DepositSection form={form} errors={errors} onChange={change} minimum={minimum} ratio={policy.data?.depositRatio}
                 disabled={locked && !created?.receiptPending} />
@@ -132,9 +133,9 @@ export default function CreateProject() {
                 )}
               </Stack>
             </Stack>
-            <SummaryCard form={form} minimum={minimum} policy={policy.data} />
+            <SummaryCard form={form} hallPrice={hallPrice} minimum={minimum} policy={policy.data} />
           </Box>
-          <ConfirmDialog open={confirmOpen} form={form} deposit={moneyInput(form.depositAmount) || minimum} saving={saving}
+          <ConfirmDialog open={confirmOpen} form={form} hallPrice={hallPrice} deposit={moneyInput(form.depositAmount) || minimum} saving={saving}
             onClose={() => setConfirmOpen(false)} onConfirm={create} />
         </>
       )}

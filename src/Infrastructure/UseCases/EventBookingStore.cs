@@ -30,6 +30,13 @@ public sealed class EventBookingStore(WpsmDbContext db) : IEventBookingStore
         await db.ServiceCatalogItems.AsNoTracking().Where(x => catalogItemIds.Contains(x.ItemId) && x.Status == "Active")
             .ToDictionaryAsync(x => x.ItemId, x => x.Name, cancellationToken);
 
+    public async Task<int?> GetHallServiceIdAsync(CancellationToken cancellationToken = default) =>
+        await db.ServiceCatalogItems.AsNoTracking().Where(x => x.Category == "Hall" && x.Status == "Active")
+            .OrderBy(x => x.ItemId).Select(x => (int?)x.ItemId).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<bool> AnyHallServiceAsync(IReadOnlyCollection<int> catalogItemIds, CancellationToken cancellationToken = default) =>
+        db.ServiceCatalogItems.AnyAsync(x => catalogItemIds.Contains(x.ItemId) && x.Category == "Hall", cancellationToken);
+
     public async Task<IReadOnlyDictionary<int, PriceRange>> GetPriceFramesAsync(IReadOnlyCollection<int> catalogItemIds, DateOnly day, CancellationToken cancellationToken = default) =>
         await db.PriceFrames.AsNoTracking().Where(x => catalogItemIds.Contains(x.ItemId) && x.EffectiveFrom <= day)
             .GroupBy(x => x.ItemId).Select(g => g.OrderByDescending(x => x.EffectiveFrom).First())

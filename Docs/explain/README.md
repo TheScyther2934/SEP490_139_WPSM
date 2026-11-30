@@ -22,3 +22,5 @@ Mỗi chức năng có một file, viết theo `_TEMPLATE.md`.
 | BUG-DISCORD-1125 | Sửa lỗi đợt test 22–24/11: cờ "cần nhà cung cấp", xóa minh chứng, mở lại nhiệm vụ, lịch sử phiếu, PDF bộ phận có nhiệm vụ, quy tắc số điện thoại | [bug-discord-1125.md](bug-discord-1125.md) |
 | EVENT-TERMS | Chính sách mới chỉ áp dụng cho hợp đồng ký sau: bảng EventTerms chép chính sách lúc ký, job và màn hình tính mốc theo điều khoản của từng tiệc | [event-terms.md](event-terms.md) |
 | REPORT5-IT | Integration test qua API cho Report 5: tài nguyên, ngoại lệ, đánh giá, khiếu nại, phạm vi dữ liệu (30 ca, chạy trên database tạm) | [integration-test-api.md](integration-test-api.md) |
+| BUG-HALL-PRICE-1130 | Tiền sảnh tự thành dòng đầu của hợp đồng mới (giá `Halls.BasePrice`), cộng vào giá trị, đặt cọc, tất toán; chặn thêm tay dịch vụ loại Sảnh | [hall-price-contract.md](hall-price-contract.md) |
+| A-20 | Quản lý sảnh tiệc (Admin, ngoài SRS): thêm, sửa tên/sức chứa/giá, ca Trưa/Tối giờ chuẩn, ngừng/mở lại sảnh; chặn khi còn sự kiện | [A-20-hall-management.md](A-20-hall-management.md) |

@@ -8,8 +8,12 @@ const addDays = (days) => { const d = new Date(); d.setDate(d.getDate() + days);
 // Stage 1: the wedding must be between BookingMinDays and BookingMaxDays away (15–90 by default).
 export const bookingWindow = (policy) => ({ min: addDays(policy?.bookingMinDays ?? 15), max: addDays(policy?.bookingMaxDays ?? 90) });
 
-export const contractValue = (lines) => lines.reduce((sum, l) => sum + Number(l.quantity || 0) * Number(l.unitPrice || 0), 0);
-export const requiredDeposit = (lines, policy) => Math.round((contractValue(lines) * (policy?.depositRatio ?? 30)) / 100);
+// The hall rent is always part of the contract: the API adds one line at the hall's price (Hall.BasePrice), the form shows it read-only.
+export const HALL_CATEGORY = "Sảnh";
+export const hallPriceOf = (halls, name) => Number(halls.find((h) => h.name === name)?.basePrice ?? 0);
+export const contractValue = (lines, hallPrice = 0) =>
+  Number(hallPrice || 0) + lines.reduce((sum, l) => sum + Number(l.quantity || 0) * Number(l.unitPrice || 0), 0);
+export const requiredDeposit = (lines, policy, hallPrice = 0) => Math.round((contractValue(lines, hallPrice) * (policy?.depositRatio ?? 30)) / 100);
 
 export function validateReceipt(file) {
   if (!file) return null;
@@ -26,7 +30,7 @@ export const lineProblem = (line, frames) => {
 };
 
 // New event (stage 1): customer, hall / date / slot inside the booking window, chosen services, deposit and receipt.
-export function validateProject(form, policy, slots, frames) {
+export function validateProject(form, policy, slots, frames, hallPrice = 0) {
   const errors = {};
   if (!form.coupleName.trim()) errors.coupleName = "Trường Họ và tên là bắt buộc.";
   else if (form.coupleName.trim().length > 100) errors.coupleName = "Họ và tên tối đa 100 ký tự.";
@@ -41,10 +45,9 @@ export function validateProject(form, policy, slots, frames) {
   else if (form.eventDate > window.max) errors.eventDate = `Chỉ nhận ký hợp đồng trước ngày cưới tối đa ${policy?.bookingMaxDays ?? 90} ngày.`;
   if (!form.slot) errors.slot = "Vui lòng chọn ca tiệc còn trống.";
   else if (!slots.some((s) => s.slotName === form.slot && s.available)) errors.slot = "Ca tiệc này đã được đặt vào ngày đã chọn.";
-  if (form.lines.length === 0) errors.lines = "Hãy chọn các dịch vụ khách đặt.";
-  else if (form.lines.some((l) => lineProblem(l, frames))) errors.lines = "Có dòng dịch vụ chưa hợp lệ.";
-  const value = contractValue(form.lines);
-  const minimum = requiredDeposit(form.lines, policy);
+  if (form.lines.some((l) => lineProblem(l, frames))) errors.lines = "Có dòng dịch vụ chưa hợp lệ.";
+  const value = contractValue(form.lines, hallPrice);
+  const minimum = requiredDeposit(form.lines, policy, hallPrice);
   const deposit = moneyInput(form.depositAmount);
   if (value <= 0) errors.lines = errors.lines ?? "Giá trị hợp đồng phải lớn hơn 0.";
   else if (deposit < minimum) errors.depositAmount = `Tiền đặt cọc tối thiểu ${money(minimum)}.`;

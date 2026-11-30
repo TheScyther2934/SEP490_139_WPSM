@@ -20,6 +20,7 @@ import NotFound from "../pages/errors/NotFound";
 import AdminDashboard from "../pages/admin/Dashboard";
 import Catalog from "../pages/admin/Catalog";
 import Accounts from "../pages/admin/Accounts";
+import Halls from "../pages/admin/Halls";
 import PriceFrames from "../pages/admin/PriceFrames";
 import Policies from "../pages/admin/Policies";
 import Reports from "../pages/admin/Reports";
@@ -104,6 +105,7 @@ export default function AppRoutes() {
         <Route path="complaints" element={<EscalatedComplaints />} />
         <Route path="exception-requests" element={<ExceptionRequests />} />
         <Route path="accounts" element={<Accounts />} />
+        <Route path="halls" element={<Halls />} />
         <Route path="audit-logs" element={<AuditLogs />} />
         <Route path="*" element={<NotFound />} />
       </Route>

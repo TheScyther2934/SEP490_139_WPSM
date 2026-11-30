@@ -63,6 +63,16 @@ public static class EventBookingPolicy
             throw new BusinessRuleException("Chính sách sự kiện vừa được thay đổi. Vui lòng tải lại trang để xem điều khoản mới trước khi ký hợp đồng.");
     }
 
+    /// <summary>
+    /// The hall rent is part of the contract: one line at the hall's own price (Hall.BasePrice), booked on the active "Hall" service.
+    /// The Manager does not add it by hand, so it is never forgotten nor counted twice.
+    /// </summary>
+    public static BookingLine HallLine(int hallServiceId, string hallName, decimal hallPrice) =>
+        new(hallServiceId, $"Thuê {hallName.Trim()}", 1, hallPrice);
+
+    public const string HallAddedByHand = "Tiền sảnh được tính tự động theo sảnh đã chọn, không thêm dịch vụ loại Sảnh vào danh sách dịch vụ.";
+    public const string NoHallService = "Bảng dịch vụ chưa có dịch vụ loại Sảnh đang hoạt động để ghi tiền sảnh. Admin cần thêm dịch vụ này trước khi ký hợp đồng.";
+
     public static void ValidateLines(IReadOnlyList<BookingLine>? lines)
     {
         if (lines is null || lines.Count == 0) throw new BusinessRuleException("Hãy chọn các dịch vụ khách đặt.");
