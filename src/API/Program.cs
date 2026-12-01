@@ -1,37 +1,179 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text.Json;
 using Hangfire;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.IdentityModel.Tokens;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Data.SqlClient;
-using WPSM.API;
-using WPSM.Application.Persistence;
-using WPSM.Infrastructure.Email;
-using WPSM.Infrastructure.Files;
-using WPSM.Infrastructure.Jobs;
-using WPSM.Infrastructure.Persistence;
-using WPSM.Infrastructure.Persistence.Entities;
-using WPSM.Infrastructure.Persistence.Repositories;
+using Hangfire.PostgreSql;
+using Npgsql;
+using API;
+using API.Endpoints;
+using Application.Auth;
+using Application.Persistence;
+using Application.UseCases;
+using Application.UseCases.AddonContracts;
+using Application.UseCases.CoordinationSheets;
+using Application.UseCases.CoordinationTasks;
+using Application.UseCases.EventBooking;
+using Application.UseCases.EventStages;
+using Application.UseCases.Accounts;
+using Application.UseCases.CoOperators;
+using Application.UseCases.Settlement;
+using Application.UseCases.Configuration;
+using Application.UseCases.Halls;
+using Application.UseCases.PostEvent;
+using Application.UseCases.Resources;
+using Infrastructure.UseCases;
+using Infrastructure.Email;
+using Infrastructure.Files;
+using Infrastructure.Identity;
+using Infrastructure.Jobs;
+using Infrastructure.Persistence;
+using Domain.Entities;
+using Infrastructure.Persistence.Repositories;
+using Domain.Enums;
+using Domain.Services;
+using Application.Payments;
+using Application.Dashboard;
+using Application.DayOfTasks;
+using Application.OverdueAlerts;
+using Application.Events;
+using Domain.Events;
+using Infrastructure.Events;
+using Infrastructure.Dashboard;
+using Infrastructure.DayOfTasks;
+using Infrastructure.OverdueAlerts;
+using Infrastructure.Auditing;
 
+// Must run before anything touches Npgsql (Hangfire connects at startup, before any DbContext exists):
+// DateTime columns are "timestamp without time zone" holding UTC, see WpsmDbContext.
+WpsmDbContext.UseLegacyTimestamps();
+LoadDotEnv();
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("WpsmDb");
-if (string.IsNullOrWhiteSpace(connectionString))
-    throw new InvalidOperationException("Thiếu ConnectionStrings:WpsmDb. Hãy cấu hình bằng User Secrets hoặc biến môi trường.");
-
-builder.Services.AddDbContext<WpsmDbContext>(options => options.UseSqlServer(connectionString));
+// Audit log: every EF save writes AuditLogs rows with the signed-in user (system for jobs).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditActor, API.HttpAuditActor>();
+builder.Services.AddScoped<AuditSaveChangesInterceptor>();
+builder.Services.AddDbContext<WpsmDbContext>((services, options) => options.UseNpgsql(connectionString)
+    .AddInterceptors(services.GetRequiredService<AuditSaveChangesInterceptor>()));
+builder.Services.AddDataProtection();
 builder.Services.AddScoped<ProjectReadModel>();
 builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
-builder.Services.AddScoped<ISpecificationRoadmapRepository, SpecificationRoadmapRepository>();
+builder.Services.AddScoped<IEventFlowRepository, EventFlowRepository>();
+builder.Services.AddScoped<IAddonContractRepository, AddonContractRepository>();
+// Use cases (Application/UseCases): rules in Domain/Rules, data through these stores, one commit per use case.
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IEventMessages, EventMessages>();
+builder.Services.AddScoped<ICoordinationSheetStore, CoordinationSheetStore>();
+builder.Services.AddScoped<IAddonContractStore, AddonContractStore>();
+builder.Services.AddScoped<IEventStageStore, EventStageStore>();
+builder.Services.AddScoped<FreezeCoordinationSheet>();
+builder.Services.AddScoped<SaveCoordinationSheetDraft>();
+builder.Services.AddScoped<GenerateDepartmentSheets>();
+builder.Services.AddScoped<CompileLockedDrafts>();
+builder.Services.AddScoped<ICoordinationTaskStore, CoordinationTaskStore>();
+builder.Services.AddScoped<GenerateCoordinationTasks>();
+builder.Services.AddScoped<AddCoordinationTask>();
+builder.Services.AddScoped<EditCoordinationTask>();
+builder.Services.AddScoped<DeleteCoordinationTask>();
+builder.Services.AddScoped<CompleteCoordinationTask>();
+builder.Services.AddScoped<ReopenCoordinationTask>();
+builder.Services.AddScoped<AddCoordinationProof>();
+builder.Services.AddScoped<IEventBookingStore, EventBookingStore>();
+builder.Services.AddScoped<BookEvent>();
+builder.Services.AddScoped<ResendCustomerCredentials>();
+builder.Services.AddScoped<RecordDepositReceipt>();
+builder.Services.AddScoped<IResourceAllocationStore, ResourceAllocationStore>();
+builder.Services.AddScoped<AllocateResource>();
+builder.Services.AddScoped<UpdateResourceAllocation>();
+builder.Services.AddScoped<ReleaseResourceAllocation>();
+builder.Services.AddScoped<RequestResourceException>();
+builder.Services.AddScoped<DecideExceptionRequest>();
+builder.Services.AddScoped<IPostEventStore, PostEventStore>();
+builder.Services.AddScoped<SubmitRatings>();
+builder.Services.AddScoped<FileComplaint>();
+builder.Services.AddScoped<RespondToComplaint>();
+builder.Services.AddScoped<ResolveEscalatedComplaint>();
+builder.Services.AddScoped<IConfigurationStore, ConfigurationStore>();
+builder.Services.AddScoped<AddCatalogItem>();
+builder.Services.AddScoped<UpdateCatalogItem>();
+builder.Services.AddScoped<SetCatalogItemStatus>();
+builder.Services.AddScoped<UpdatePriceFrame>();
+builder.Services.AddScoped<UpdateEventPolicies>();
+builder.Services.AddScoped<IHallStore, HallStore>();
+builder.Services.AddScoped<ListHalls>();
+builder.Services.AddScoped<AddHall>();
+builder.Services.AddScoped<UpdateHall>();
+builder.Services.AddScoped<SetHallStatus>();
+builder.Services.AddScoped<IAccountStore, AccountStore>();
+builder.Services.AddScoped<IAccountMessages, AccountMessages>();
+builder.Services.AddScoped<CreateStaffAccount>();
+builder.Services.AddScoped<UpdateAccount>();
+builder.Services.AddScoped<SetAccountStatus>();
+builder.Services.AddScoped<ResetAccountPassword>();
+builder.Services.AddScoped<UpdateProfile>();
+builder.Services.AddScoped<ChangePassword>();
+builder.Services.AddScoped<ICoOperatorStore, CoOperatorStore>();
+builder.Services.AddScoped<AddCoOperator>();
+builder.Services.AddScoped<RemoveCoOperator>();
+builder.Services.AddScoped<ISettlementStore, SettlementStore>();
+builder.Services.AddScoped<ISettlementDocuments, SettlementDocuments>();
+builder.Services.AddScoped<RecordSettlement>();
+builder.Services.AddScoped<IssueSettlementReceipt>();
+builder.Services.AddScoped<IEventWorkStore, EventWorkStore>();
+builder.Services.AddScoped<AddStageNote>();
+builder.Services.AddScoped<CancelEvent>();
+builder.Services.AddScoped<AdjustServices>();
+builder.Services.AddScoped<AddSupplierEvidence>();
+builder.Services.AddScoped<RemoveSupplierEvidence>();
+builder.Services.AddScoped<RemindSupplierDeadlines>();
+builder.Services.AddScoped<CreateAddonContract>();
+builder.Services.AddScoped<RemindAddonContract>();
+builder.Services.AddScoped<CancelAddonContract>();
+builder.Services.AddScoped<ConfirmAddonContract>();
+builder.Services.AddScoped<LockDueEvents>();
+builder.Services.AddScoped<ISupplierEvidenceRepository, SupplierEvidenceRepository>();
 builder.Services.AddScoped<IConfigurationRepository, ConfigurationRepository>();
-builder.Services.AddScoped<IAddendumRepository, AddendumRepository>();
+builder.Services.AddScoped<IAdminRepository, AdminRepository>();
 builder.Services.AddScoped<IAccountProfileRepository, AccountProfileRepository>();
 builder.Services.AddScoped<IWpsmPortalSnapshotReader, WpsmPortalSnapshotReader>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddScoped<IPasswordService, PasswordService>();
 builder.Services.AddScoped<DevelopmentDatabaseSeeder>();
+builder.Services.AddScoped<ICustomerDashboardRepository, CustomerDashboardRepository>();
+builder.Services.AddScoped<ICustomerPaymentRepository, CustomerPaymentRepository>();
+builder.Services.AddScoped<IManagerPaymentRepository, ManagerPaymentRepository>();
+builder.Services.AddScoped<IAdminProjectRepository, AdminProjectRepository>();
+builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+builder.Services.AddScoped<IProjectManagerRepository, ProjectManagerRepository>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<IComplaintRatingRepository, ComplaintRatingRepository>();
+builder.Services.AddScoped<ITokenService, JwtTokenService>();
+builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<SessionGuard>();
+builder.Services.AddSingleton<PhotoLinks>();
+// Report 4 use cases added on 2026-11-05 (docs/explain/sds-gaps.md).
+builder.Services.AddSingleton<IPdfGenerator, Infrastructure.Pdf.QuestPdfGenerator>();
+builder.Services.AddScoped<IBeoRepository, BeoRepository>();
+builder.Services.AddScoped<IDayOfRepository, DayOfRepository>();
+builder.Services.AddScoped<IResourceRepository, ResourceRepository>();
+builder.Services.AddScoped<IConfigurationAdminRepository, ConfigurationAdminRepository>();
+builder.Services.AddScoped<IUserAccountRepository, UserAccountRepository>();
+
+// SDS III.1.1: HS256 with a 256-bit secret from User Secrets or the environment.
+var jwtSecret = builder.Configuration["Jwt:Secret"];
+if (string.IsNullOrWhiteSpace(jwtSecret))
+{
+    if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Thiếu Jwt:Secret. Hãy cấu hình bằng User Secrets hoặc biến môi trường.");
+    jwtSecret = RandomNumberGenerator.GetHexString(64);
+}
+builder.Services.AddSingleton(new JwtOptions { Secret = jwtSecret });
 
 var signingKey = builder.Configuration["Files:SigningKey"];
 if (string.IsNullOrWhiteSpace(signingKey))
@@ -52,48 +194,186 @@ builder.Services.AddSingleton(new EmailOptions
     User = builder.Configuration["Smtp:User"],
     Password = builder.Configuration["Smtp:Password"],
     EnableSsl = builder.Configuration.GetValue("Smtp:EnableSsl", true),
-    From = builder.Configuration["Smtp:From"] ?? "no-reply@wpsm.local",
-    // Without SMTP settings, development writes .eml files instead of sending.
+    // Brevo SMTP relay: Smtp:From must be a sender verified in Brevo (Smtp:User is the SMTP login, not a mailbox).
+    // The Smtp:User fallback only suits providers where the login is the mailbox (e.g. Gmail).
+    From = builder.Configuration["Smtp:From"] ?? builder.Configuration["Smtp:User"] ?? "no-reply@wpsm.local",
     PickupDirectory = builder.Configuration["Smtp:PickupDirectory"] ?? (builder.Environment.IsDevelopment() ? Path.Combine(appDataPath, "mail") : null),
     WebhookSecret = builder.Configuration["Smtp:WebhookSecret"],
-    PublicBaseUrl = builder.Configuration["Wpsm:PublicBaseUrl"] ?? "http://localhost:5231"
+    PublicBaseUrl = builder.Configuration["Wpsm:PublicBaseUrl"] ?? "http://localhost:5173"
 });
-builder.Services.AddSingleton<IFileStorage, LocalDiskFileStorage>();
+// Files: Cloudinary when Cloudinary__CloudName/ApiKey/ApiSecret are set (src/API/.env), else the local disk (development).
+// Each environment has its own folder in the account (wpsm/dev, wpsm/prod) so they never mix.
+var cloudinary = new CloudinaryOptions
+{
+    CloudName = builder.Configuration["Cloudinary:CloudName"],
+    ApiKey = builder.Configuration["Cloudinary:ApiKey"],
+    ApiSecret = builder.Configuration["Cloudinary:ApiSecret"],
+    Folder = builder.Configuration["Cloudinary:Folder"] ?? (builder.Environment.IsProduction() ? "wpsm/prod" : "wpsm/dev")
+};
+if (cloudinary.IsConfigured)
+    builder.Services.AddSingleton<IFileStorage>(_ => new CloudinaryFileStorage(cloudinary, new HttpClient { Timeout = TimeSpan.FromSeconds(60) }));
+else
+    builder.Services.AddSingleton<IFileStorage, LocalDiskFileStorage>();
 builder.Services.AddScoped<IFileService, FileService>();
 builder.Services.AddScoped<IEmailOutbox, EmailOutbox>();
 builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IEmailDeliveryService, EmailDeliveryService>();
 builder.Services.AddScoped<EmailDispatchJob>();
-var backgroundJobsEnabled = builder.Configuration.GetValue("Hangfire:Enabled", true);
+builder.Services.AddScoped<BeoCompilationJob>();
+builder.Services.AddScoped<EventStageJob>();
+builder.Services.AddScoped<IFinalSettlementService, IssueSettlementInvoices>();
+builder.Services.AddScoped<FinalSettlementJob>();
+builder.Services.AddScoped<FileCleanupJob>();
+builder.Services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+builder.Services.AddScoped<IDomainEventHandler<DayOfTaskOverdueEvent>, DayOfTaskOverdueEventHandler>();
+builder.Services.AddScoped<ILoadDayOfTimelineService, LoadDayOfTimelineService>();
+builder.Services.AddScoped<LoadDayOfTimelineJob>();
+builder.Services.AddScoped<IDetectOverdueTasksService, DetectOverdueTasksService>();
+builder.Services.AddScoped<DetectOverdueTasksJob>();
+builder.Services.AddScoped<IManagerOverdueAlertService, ManagerOverdueAlertService>();
+builder.Services.AddScoped<IManagerDashboardService, ManagerDashboardService>();
+
+var backgroundJobsEnabled = builder.Configuration.GetValue("Hangfire:Enabled", true) && !string.IsNullOrWhiteSpace(connectionString);
 if (backgroundJobsEnabled)
 {
     builder.Services.AddHangfire(config => config.UseSimpleAssemblyNameTypeSerializer().UseRecommendedSerializerSettings()
-        .UseSqlServerStorage(() => new SqlConnection(connectionString)));
+        .UsePostgreSqlStorage(storage => storage.UseNpgsqlConnection(connectionString)));
     builder.Services.AddHangfireServer(options => options.WorkerCount = 2);
 }
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+
+// React uses JWT access tokens and an HttpOnly rotating refresh-token cookie.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+.AddJwtBearer(options =>
 {
-    options.Cookie.Name = "WPSM.Auth";
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
-    options.SlidingExpiration = true;
-    options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
-    options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+    options.MapInboundClaims = false;
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = JwtOptions.Issuer,
+        ValidAudience = JwtOptions.Audience,
+        IssuerSigningKey = JwtTokenService.SigningKey(jwtSecret),
+        ClockSkew = TimeSpan.FromSeconds(30)
+    };
+    // Re-express the short JWT claims with the claim types the endpoints already read.
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var token = context.Principal!;
+            // Device session still open? (tokens issued before sessions existed carry no sid and simply expire)
+            var sessionId = SessionGuard.SessionOf(token);
+            if (sessionId is { } sid && !await context.HttpContext.RequestServices.GetRequiredService<SessionGuard>()
+                    .IsActiveAsync(sid, context.HttpContext.RequestServices.GetRequiredService<IRefreshTokenService>(), context.HttpContext.RequestAborted))
+            {
+                context.Fail("Phiên đăng nhập trên thiết bị này đã kết thúc.");
+                return;
+            }
+            var identity = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, token.FindFirstValue("sub") ?? ""),
+                new Claim(ClaimTypes.Name, token.FindFirstValue("email") ?? ""),
+                new Claim(ClaimTypes.Role, token.FindFirstValue("role") ?? ""),
+                new Claim("FullName", token.FindFirstValue("name") ?? ""),
+                new Claim("MustChangePassword", token.FindFirstValue(JwtTokenService.MustChangePasswordClaim) == "true" ? bool.TrueString : bool.FalseString)
+            ], JwtBearerDefaults.AuthenticationScheme);
+            if (sessionId is { } current) identity.AddClaim(new Claim(JwtTokenService.SessionClaim, current.ToString("N")));
+            context.Principal = new ClaimsPrincipal(identity);
+        }
+    };
 });
 builder.Services.AddAuthorization();
+// SDS III.1.1: at most 5 sign-in attempts per minute per client.
+// Auth:SignInPermitLimit only exists so the e2e run (every suite from one IP) can raise it.
+var signInPermitLimit = builder.Configuration.GetValue("Auth:SignInPermitLimit", 5);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = signInPermitLimit, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
 
 var app = builder.Build();
-if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Wpsm:SeedDevelopmentData"))
+{
+    // Which email transport is active, without secret values (EMAIL-SMTP): helps diagnose provider configuration.
+    var mail = app.Services.GetRequiredService<EmailOptions>();
+    if (!string.IsNullOrWhiteSpace(mail.Host))
+        app.Logger.LogInformation("Email: SMTP {Host}:{Port} SSL={Ssl} user={User} password={HasPassword} from={From}",
+            mail.Host, mail.Port, mail.EnableSsl, string.IsNullOrWhiteSpace(mail.User) ? "(none)" : mail.User,
+            string.IsNullOrEmpty(mail.Password) ? "(none)" : "set", mail.From);
+    else
+        // Loud on purpose: a run without SMTP (e.g. Smtp__Host=" " for tests) once went unnoticed for two days while customers got no email.
+        app.Logger.LogWarning("""
+
+            ************************************************************************************
+            *  EMAIL IS NOT SENT: no Smtp:Host. Messages are only saved as .eml files in        *
+            *  {Directory} and marked "Saved" (not "Sent"). Nobody receives them.
+            *  Set Smtp__Host/Smtp__User/Smtp__Password in src/API/.env to send real email.    *
+            ************************************************************************************
+            """, mail.PickupDirectory ?? "(none)");
+    app.Logger.LogInformation(cloudinary.IsConfigured ? "Files: Cloudinary {Cloud}, folder {Folder}" : "Files: local disk (Cloudinary not configured)", cloudinary.CloudName, cloudinary.Folder);
+}
+if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Wpsm:SeedDevelopmentData", true))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<DevelopmentDatabaseSeeder>().SeedAsync();
 }
 if (backgroundJobsEnabled)
-    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<EmailDispatchJob>("JOB-07-dispatch-emails", job => job.RunAsync(CancellationToken.None), Cron.Minutely());
+{
+    var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
+    recurringJobs.AddOrUpdate<EmailDispatchJob>("job-07-email-dispatch", job => job.RunAsync(CancellationToken.None), "*/1 * * * *");
+    // Stage 3 starts at 00:05: lock events on their lock date, remind operators past the supplier deadline.
+    recurringJobs.AddOrUpdate<EventStageJob>(
+        "job-01-event-stages",
+        job => job.ExecuteAsync(CancellationToken.None),
+        "5 0 * * *",
+        new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
+    recurringJobs.AddOrUpdate<BeoCompilationJob>("job-03-compile-beo-draft", job => job.RunAsync(CancellationToken.None), "0 7 * * *",
+        new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
+    recurringJobs.AddOrUpdate<LoadDayOfTimelineJob>(
+        "job-04-load-day-of-timeline",
+        job => job.ExecuteAsync(),
+        "0 6 * * *",
+        new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
+    recurringJobs.AddOrUpdate<DetectOverdueTasksJob>(
+        "job-05-detect-overdue-tasks",
+        job => job.RunAsync(CancellationToken.None),
+        "*/1 * * * *",
+        new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
+    recurringJobs.AddOrUpdate<FinalSettlementJob>(
+        "job-06-final-settlement",
+        job => job.RunAsync(CancellationToken.None),
+        "0 1 * * *",
+        new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
+    // Sundays 03:00: storage files no table refers to (kept files are never deleted).
+    recurringJobs.AddOrUpdate<FileCleanupJob>("job-08-file-cleanup", job => job.RunAsync(CancellationToken.None), "0 3 * * 0",
+        new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
+
+    // Schedules left in Hangfire storage by earlier builds (removed OperationsJobs, roadmap reminders, T-30 payment request, old e-mail id).
+    // Hangfire keeps recurring jobs across restarts, so without this they would keep running next to the jobs above.
+    foreach (var legacyId in new[] { "job-01-roadmap-reminders", "job-02-t30-payment", "job-03-beo-draft", "job-04-load-day-of", "job-05-overdue",
+                 "JOB-07-dispatch-emails", "job-01-roadmap-milestone-reminders", "job-02-t30-payment-request" })
+        recurringJobs.RemoveIfExists(legacyId);
+}
+
+app.UseCors();
 app.Use(async (context, next) =>
 {
     try { await next(); }
+    catch (KeyNotFoundException ex) when (!context.Response.HasStarted)
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        await context.Response.WriteAsJsonAsync(new { message = ex.Message });
+    }
     catch (InvalidOperationException ex) when (!context.Response.HasStarted)
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -105,192 +385,48 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = StatusCodes.Status409Conflict;
         await context.Response.WriteAsJsonAsync(new { message = "Dữ liệu xung đột với quy tắc database. Kiểm tra mã, email, lịch sảnh và các ràng buộc liên quan." });
     }
-    catch (SqlException ex) when (!context.Response.HasStarted)
+    catch (NpgsqlException ex) when (!context.Response.HasStarted)
     {
         app.Logger.LogError(ex, "WPSM database request failed.");
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-        await context.Response.WriteAsJsonAsync(new { message = "Không kết nối được WPSM_DB. Kiểm tra SQL Server và connection string." });
+        await context.Response.WriteAsJsonAsync(new { message = "Không kết nối được database. Kiểm tra kết nối Supabase (ConnectionStrings:WpsmDb)." });
     }
 });
 app.UseHttpsRedirection();
+// Built React client (src/Client -> wwwroot) is served from the same origin as the API.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
-var api = app.MapGroup("/api/wpsm");
-api.MapGet("/bootstrap", async (string? projectCode, IWpsmPortalSnapshotReader repo, ClaimsPrincipal user, CancellationToken ct) =>
-    Results.Ok(await repo.GetSnapshotAsync(UserId(user), projectCode, ct))).RequireAuthorization();
-api.MapGet("/projects", async (IProjectRepository repo, CancellationToken ct) => Results.Ok(await repo.GetProjectsAsync(cancellationToken: ct)))
-    .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
-api.MapGet("/projects/{id}", async (string id, IProjectRepository repo, CancellationToken ct) =>
-    await repo.GetProjectAsync(id, ct) is { } project ? Results.Ok(project) : Results.NotFound())
-    .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
-api.MapPost("/projects", async (CreateProjectRequest request, IProjectRepository repo, IAccountProfileRepository accounts, IPasswordHasher<User> hasher, EmailOptions email, IWebHostEnvironment environment, ClaimsPrincipal user, CancellationToken ct) =>
+app.MapWpsmApi();
+app.MapSpaFallback();
+
+// Merges have repeatedly mapped the same route twice, which only fails when the route is called (AmbiguousMatchException).
+// In Development refuse to start instead, naming the duplicates.
+if (app.Environment.IsDevelopment())
 {
-    var temporaryPassword = RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@$%*", 16);
-    var newCustomer = await accounts.FindAccountAsync(request.CustomerEmail, ct) is null;
-    var passwordHash = hasher.HashPassword(new User { Email = request.CustomerEmail, Role = "Customer" }, temporaryPassword);
-    var created = await repo.CreateProjectAsync(new CreateProjectCommand(request.CoupleName, request.CustomerEmail, request.CustomerPhone,
-        request.Hall, request.Slot, request.EventDate, request.BaseValue, request.NrdAmount, request.PaymentMethod, request.ReceiptFilePath),
-        UserId(user), passwordHash, temporaryPassword, ct);
-    return Results.Created($"/api/wpsm/projects/{created.Project.Id}", new CreatedProjectResponse(created.Project, newCustomer && ShowsPasswordOnScreen(environment, email) ? created.TemporaryPassword : null));
-}).RequireAuthorization(policy => policy.RequireRole("Manager"));
-api.MapPost("/projects/{id}/resend-credentials", async (string id, IProjectRepository repo, IPasswordHasher<User> hasher, EmailOptions email, IWebHostEnvironment environment, ClaimsPrincipal user, CancellationToken ct) =>
-{
-    var temporaryPassword = RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@$%*", 16);
-    var passwordHash = hasher.HashPassword(new User { Role = "Customer" }, temporaryPassword);
-    return await repo.ResendCredentialsAsync(id, UserId(user), passwordHash, temporaryPassword, ct)
-        ? Results.Ok(new { temporaryPassword = ShowsPasswordOnScreen(environment, email) ? temporaryPassword : null })
-        : Results.NotFound();
-}).RequireAuthorization(policy => policy.RequireRole("Manager"));
-api.MapPut("/projects/{id}/specification", async (string id, SpecificationRequest request, ISpecificationRoadmapRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-    await repo.UpdateSpecificationAsync(id, UserId(user), new SpecificationCommand(request.Summary, request.GuestCount, request.Items), ct) is { } project
-        ? Results.Ok(project) : Results.NotFound())
-    .RequireAuthorization(policy => policy.RequireRole("Manager"));
-api.MapPost("/projects/{id}/freeze", async (string id, ISpecificationRoadmapRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-    await repo.FreezeBaselineAsync(id, UserId(user), ct) is { } project ? Results.Ok(project) : Results.NotFound())
-    .RequireAuthorization(policy => policy.RequireRole("Manager"));
-api.MapPost("/projects/{id}/nrd-receipt", async (string id, IFormFile receipt, IProjectRepository repo, IFileService files, ClaimsPrincipal user, CancellationToken ct) =>
-{
-    await using var content = receipt.OpenReadStream();
-    var stored = await files.UploadAsync(new FileUploadCommand(content, receipt.FileName, "NrdReceipt", id, UserId(user)), ct);
-    if (stored is null) return Results.NotFound();
-    try
-    {
-        if (!await repo.RecordNrdReceiptAsync(id, UserId(user), stored.Id.ToString(), ct))
-        {
-            await files.DeleteAsync(stored.Id, CancellationToken.None);
-            return Results.NotFound();
-        }
-        return Results.Ok(new { projectCode = id, paymentStatus = "Paid", fileId = stored.Id });
-    }
-    catch
-    {
-        await files.DeleteAsync(stored.Id, CancellationToken.None);
-        throw;
-    }
-}).RequireAuthorization(policy => policy.RequireRole("Manager")).DisableAntiforgery();
-api.MapGet("/addenda", async (string? projectCode, IAddendumRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-    await repo.GetAddendaAsync(projectCode, UserId(user), user.FindFirstValue(ClaimTypes.Role), ct) is { } addenda ? Results.Ok(addenda) : Results.NotFound())
-    .RequireAuthorization(policy => policy.RequireRole("Customer", "Manager"));
-api.MapPost("/files", async (IFormFile file, [FromForm] string purpose, [FromForm] string projectCode, IFileService files, ClaimsPrincipal user, CancellationToken ct) =>
-{
-    await using var content = file.OpenReadStream();
-    return await files.UploadAsync(new FileUploadCommand(content, file.FileName, purpose, projectCode, UserId(user)), ct) is { } stored
-        ? Results.Created($"/api/wpsm/files/{stored.Id}", stored) : Results.NotFound();
-}).RequireAuthorization(policy => policy.RequireRole("Manager")).DisableAntiforgery();
-api.MapGet("/files/{id:guid}", async (Guid id, IFileService files, ClaimsPrincipal user, CancellationToken ct) =>
-    await files.GetSignedUrlAsync(id, UserId(user), user.FindFirstValue(ClaimTypes.Role), ct) is { } url ? Results.Ok(url) : Results.NotFound())
-    .RequireAuthorization();
-api.MapGet("/files/{id:guid}/content", async (Guid id, long expires, string sig, IFileService files, HttpContext context, CancellationToken ct) =>
-{
-    if (await files.OpenSignedAsync(id, expires, sig, ct) is not { } file) return Results.StatusCode(StatusCodes.Status403Forbidden);
-    context.Response.Headers.XContentTypeOptions = "nosniff";
-    return Results.File(file.Content, file.ContentType, file.OriginalName);
-}).AllowAnonymous();
-api.MapPost("/notifications/email-status", async (HttpRequest request, IEmailDeliveryService delivery, CancellationToken ct) =>
-{
-    if (!delivery.IsConfigured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-    using var buffer = new MemoryStream();
-    await request.Body.CopyToAsync(buffer, ct);
-    if (buffer.Length > 64 * 1024) return Results.BadRequest();
-    var body = buffer.ToArray();
-    if (!delivery.VerifySignature(body, request.Headers["X-Wpsm-Signature"])) return Results.Unauthorized();
-    var payload = JsonSerializer.Deserialize<EmailStatusRequest>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    if (string.IsNullOrWhiteSpace(payload?.MessageId) || string.IsNullOrWhiteSpace(payload.Status)) return Results.BadRequest();
-    return await delivery.ApplyStatusAsync(payload.MessageId, payload.Status, payload.Error, ct) ? Results.NoContent() : Results.NotFound();
-}).AllowAnonymous();
-api.MapGet("/catalog", async (IConfigurationRepository repo, CancellationToken ct) => Results.Ok(await repo.GetCatalogAsync(ct)))
-    .RequireAuthorization();
-api.MapPost("/catalog", async (CatalogItemRequest request, IConfigurationRepository repo, CancellationToken ct) =>
-    Results.Ok(await repo.AddCatalogItemAsync(new CatalogItemCommand(request.Name, request.Category, request.Unit, request.BasePrice, request.Active), ct)))
-    .RequireAuthorization(policy => policy.RequireRole("Admin"));
-api.MapGet("/price-frames", async (IConfigurationRepository repo, CancellationToken ct) => Results.Ok(await repo.GetPriceFramesAsync(ct)))
-    .RequireAuthorization();
-api.MapPut("/price-frames/{id:int}", async (int id, PriceFrameRequest request, IConfigurationRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-    await repo.UpdatePriceFrameAsync(id, new PriceFrameCommand(request.MinPrice, request.MaxPrice, request.EffectiveFrom), UserId(user), ct) is { } frame
-        ? Results.Ok(frame) : Results.NotFound())
-    .RequireAuthorization(policy => policy.RequireRole("Admin"));
-api.MapGet("/policies", async (IConfigurationRepository repo, CancellationToken ct) => Results.Ok(await repo.GetPoliciesAsync(ct)))
-    .RequireAuthorization();
-api.MapPut("/policies", async (PolicyRequest request, IConfigurationRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-    Results.Ok(await repo.UpdatePoliciesAsync(new PolicyCommand(request.NrdRatio, request.T30Ratio, request.CrPenaltyDays, request.CrPenaltyPercent, request.EffectiveFrom), UserId(user), ct)))
-    .RequireAuthorization(policy => policy.RequireRole("Admin"));
-api.MapGet("/profile", async (IAccountProfileRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-    await repo.GetProfileAsync(UserId(user), ct) is { } profile ? Results.Ok(profile) : Results.NotFound())
-    .RequireAuthorization();
-api.MapPut("/profile", async (ProfileRequest request, IAccountProfileRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-    await repo.UpdateProfileAsync(UserId(user), new ProfileCommand(request.FullName, request.Phone), ct) is { } profile
-        ? Results.Ok(profile) : Results.NotFound())
-    .RequireAuthorization();
-api.MapPost("/auth/login", async (LoginRequest request, IAccountProfileRepository repo, IPasswordHasher<User> hasher, HttpContext context, CancellationToken ct) =>
-{
-    var account = await repo.FindAccountAsync(request.Email, ct);
-    if (account is null || account.Status != "Active") return Results.Unauthorized();
-    var verification = hasher.VerifyHashedPassword(new User { UserId = account.UserId, Email = account.Email, Role = account.Role }, account.PasswordHash, request.Password);
-    if (verification == PasswordVerificationResult.Failed) return Results.Unauthorized();
-    var claims = new[]
-    {
-        new Claim(ClaimTypes.NameIdentifier, account.UserId.ToString()),
-        new Claim(ClaimTypes.Name, account.Email),
-        new Claim(ClaimTypes.Role, account.Role),
-        new Claim("FullName", account.FullName),
-        new Claim("MustChangePassword", account.MustChangePassword.ToString())
-    };
-    await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
-    return Results.Ok(new { authenticated = true, user = new ProfileView(account.FullName, account.Email, account.Phone ?? "", account.Role), mustChangePassword = account.MustChangePassword });
-});
-api.MapPost("/auth/logout", async (HttpContext context) => { await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme); return Results.NoContent(); })
-    .RequireAuthorization();
-api.MapGet("/auth/me", async (IAccountProfileRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-{
-    var account = await repo.FindAccountAsync(user.Identity?.Name ?? "", ct);
-    return account is null || account.Status != "Active"
-        ? Results.Unauthorized()
-        : Results.Ok(new { authenticated = true, user = new ProfileView(account.FullName, account.Email, account.Phone ?? "", account.Role), mustChangePassword = account.MustChangePassword });
-}).RequireAuthorization();
-api.MapPost("/auth/change-password", async (ChangePasswordRequest request, IAccountProfileRepository repo, IPasswordHasher<User> hasher, ClaimsPrincipal user, HttpContext context, CancellationToken ct) =>
-{
-    if (request.NewPassword.Length < 8 || request.NewPassword != request.ConfirmPassword)
-        return Results.BadRequest(new { message = "Mật khẩu mới phải dài ít nhất 8 ký tự và hai lần nhập phải trùng nhau." });
-    var account = await repo.FindAccountAsync(user.Identity?.Name ?? user.FindFirstValue(ClaimTypes.Name) ?? "", ct);
-    if (account is null || hasher.VerifyHashedPassword(new User { UserId = account.UserId }, account.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
-        return Results.BadRequest(new { message = "Mật khẩu hiện tại không đúng." });
-    var hash = hasher.HashPassword(new User { UserId = account.UserId, Email = account.Email }, request.NewPassword);
-    await repo.UpdatePasswordAsync(account.UserId, hash, ct);
-    var refreshed = await repo.FindAccountAsync(account.Email, ct);
-    if (refreshed is not null)
-    {
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, refreshed.UserId.ToString()),
-            new Claim(ClaimTypes.Name, refreshed.Email),
-            new Claim(ClaimTypes.Role, refreshed.Role),
-            new Claim("FullName", refreshed.FullName),
-            new Claim("MustChangePassword", refreshed.MustChangePassword.ToString())
-        };
-        await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
-    }
-    return Results.NoContent();
-}).RequireAuthorization();
+    var duplicates = ((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+        .SelectMany(e => (e.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods ?? ["*"])
+            .Select(method => $"{method} /{e.RoutePattern.RawText?.Trim('/')}"))
+        .GroupBy(route => route, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+    if (duplicates.Count > 0)
+        throw new InvalidOperationException("Duplicate API routes (each must be mapped once): " + string.Join(", ", duplicates));
+}
 
 app.Run();
 
-// UC-19 delivers credentials by email; the screen is only a fallback for development without SMTP.
-static bool ShowsPasswordOnScreen(IWebHostEnvironment environment, EmailOptions email) =>
-    environment.IsDevelopment() && string.IsNullOrWhiteSpace(email.Host);
+// Local secrets from src/API/.env (git-ignored; template: src/API/.env.example), e.g. Cloudinary__ApiSecret=...
+// Keys use "__" for nesting like any environment variable. Real environment variables win (server deploys), and empty
+// values are skipped so a blank line in the template never hides a value kept in User Secrets.
+static void LoadDotEnv()
+{
+    var cwd = Directory.GetCurrentDirectory();
+    var path = new[] { Path.Combine(cwd, ".env"), Path.Combine(cwd, "src", "API", ".env") }.FirstOrDefault(File.Exists);
+    if (path is null) return;
+    foreach (var (key, value) in DotNetEnv.Env.Load(path, new DotNetEnv.LoadOptions(setEnvVars: false)))
+        if (!string.IsNullOrWhiteSpace(value) && Environment.GetEnvironmentVariable(key) is null)
+            Environment.SetEnvironmentVariable(key, value);
+}
 
-static int UserId(ClaimsPrincipal user) => int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-    ? id : throw new InvalidOperationException("Phiên đăng nhập không hợp lệ.");
-
-public sealed record CreateProjectRequest(string CoupleName, string CustomerEmail, string CustomerPhone, string Hall, string Slot,
-    DateOnly EventDate, decimal BaseValue, decimal NrdAmount, string PaymentMethod = "Cash", string? ReceiptFilePath = null);
-public sealed record CreatedProjectResponse(WeddingProjectView Project, string? TemporaryPassword);
-public sealed record EmailStatusRequest(string? MessageId, string? Status, string? Error);
-public sealed record SpecificationRequest(string Summary, int GuestCount, IReadOnlyList<SpecificationLineCommand>? Items = null);
-public sealed record CatalogItemRequest(string Name, string Category, string Unit, decimal BasePrice, bool Active);
-public sealed record PriceFrameRequest(decimal MinPrice, decimal MaxPrice, DateOnly? EffectiveFrom = null);
-public sealed record PolicyRequest(decimal NrdRatio, decimal T30Ratio, int CrPenaltyDays, decimal CrPenaltyPercent, DateOnly? EffectiveFrom = null);
-public sealed record ProfileRequest(string FullName, string Phone);
-public sealed record LoginRequest(string Email, string Password);
-public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword, string ConfirmPassword);
