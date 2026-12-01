@@ -79,10 +79,10 @@ export default function SettlementReceipt() {
     window.print();
   };
 
-  const isEventCompleted = settlement?.IsEventCompleted ?? false;
-  const isSettled = settlement?.IsSettled ?? false;
-  const canSettle = settlement?.CanSettle ?? false;
-  const finalAmountDue = settlement?.FinalAmountDue ?? 0;
+  const isEventCompleted = settlement?.isEventCompleted ?? false;
+  const isSettled = settlement?.isSettled ?? false;
+  const canSettle = settlement?.canSettle ?? false;
+  const finalAmountDue = settlement?.finalAmountDue ?? 0;
 
   return (
     <Box>
@@ -132,7 +132,7 @@ export default function SettlementReceipt() {
             <Box sx={{ mb: 3, "@media print": { display: "none" } }}>
               {!isEventCompleted && (
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                  Sự kiện cưới chưa diễn ra hoặc chưa hoàn tất (Event Date: {dateVi(summary?.EventDate)}).
+                  Sự kiện cưới chưa diễn ra hoặc chưa hoàn tất (Event Date: {dateVi(summary?.eventDate)}).
                   Theo quy định hệ thống, tất toán hợp đồng chỉ được thực hiện sau khi sự kiện cưới hoàn tất.
                 </Alert>
               )}
@@ -322,12 +322,12 @@ export default function SettlementReceipt() {
                   </Typography>
                   <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" spacing={2}>
                     <Box>
-                      <Typography variant="body2">Cặp đôi: <strong>{summary?.CoupleName}</strong></Typography>
+                      <Typography variant="body2">Cặp đôi: <strong>{summary?.coupleName}</strong></Typography>
                       <Typography variant="body2">Mã sự kiện: <strong>{projectCode}</strong></Typography>
                     </Box>
                     <Box>
-                      <Typography variant="body2">Ngày cưới: <strong>{dateVi(summary?.EventDate)}</strong></Typography>
-                      <Typography variant="body2">Sảnh tiệc: <strong>{summary?.HallName}</strong> ({summary?.SlotName})</Typography>
+                      <Typography variant="body2">Ngày cưới: <strong>{dateVi(summary?.eventDate)}</strong></Typography>
+                      <Typography variant="body2">Sảnh tiệc: <strong>{summary?.hallName}</strong> ({summary?.slotName})</Typography>
                     </Box>
                   </Stack>
                 </Box>
@@ -379,12 +379,12 @@ export default function SettlementReceipt() {
                   </TableHead>
                   <TableBody>
                     {history.map((h, i) => (
-                      <TableRow key={i}>
-                        <TableCell sx={{ pl: 0 }}>{h.PaymentType}</TableCell>
-                        <TableCell>{dateVi(h.PaymentDate)}</TableCell>
-                        <TableCell>{h.Method || "—"}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600 }}>{money(h.Amount)}</TableCell>
-                        <TableCell>{h.RecordedByName || "Ban Quản Lý"}</TableCell>
+                      <TableRow key={h.paymentId ?? i}>
+                        <TableCell sx={{ pl: 0 }}>{h.paymentType === "Deposit" ? "Tiền đặt cọc" : h.paymentType === "Settlement" ? "Tất toán" : h.paymentType}</TableCell>
+                        <TableCell>{dateVi(h.paymentDate)}</TableCell>
+                        <TableCell>{h.method || "—"}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>{money(h.amount)}</TableCell>
+                        <TableCell>{h.recordedByName || "Ban Quản Lý"}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -396,7 +396,7 @@ export default function SettlementReceipt() {
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>Đại diện Khách hàng</Typography>
                     <Typography variant="caption" color="text.secondary">(Ký và ghi rõ họ tên)</Typography>
                     <Box sx={{ height: 60 }} />
-                    <Typography variant="body2">{summary?.CoupleName}</Typography>
+                    <Typography variant="body2">{summary?.coupleName}</Typography>
                   </Box>
                   <Box sx={{ textAlign: "center", width: 220 }}>
                     <Typography variant="body2" sx={{ fontWeight: 700 }}>Đại diện Ban Điều Phối WPSM</Typography>

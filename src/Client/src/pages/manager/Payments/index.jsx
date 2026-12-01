@@ -50,7 +50,7 @@ export default function ManagerPayments() {
     try {
       setDownloadingType(paymentType);
       let blob;
-      if (paymentType === "FINAL" && data?.summary?.isSettled) {
+      if (paymentType === "Settlement" && data?.summary?.isSettled) {
         blob = await projectService.downloadSettlementReceipt(projectCode);
       } else {
         blob = await projectService.downloadPaymentReceipt(projectCode, paymentType);

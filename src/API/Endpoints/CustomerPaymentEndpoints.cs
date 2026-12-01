@@ -55,7 +55,7 @@ public static class CustomerPaymentEndpoints
         });
 
         // GET /api/wpsm/customer/payments/{paymentType}/receipt
-        // paymentType: NRD | T30 | FINAL
+        // paymentType: Deposit | Settlement
         // Returns the file bytes directly (PDF / image).
         group.MapGet("/{paymentType}/receipt", async (
             string paymentType,
@@ -66,7 +66,7 @@ public static class CustomerPaymentEndpoints
         {
             var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Deposit", "T30", "Settlement" };
             if (!allowed.Contains(paymentType))
-                return Results.BadRequest(new { message = "paymentType phai la NRD, T30 hoac FINAL." });
+                return Results.BadRequest(new { message = "paymentType phải là Deposit hoặc Settlement." });
 
             var customerId = UserId(user);
             var file = await repo.GetPaymentReceiptAsync(customerId, paymentId: null, paymentType: paymentType, projectCode: projectCode, cancellationToken: ct);
