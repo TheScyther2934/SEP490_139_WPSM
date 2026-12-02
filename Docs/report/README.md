@@ -24,6 +24,8 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | FE-ROUTES | Khung route React và chuyển các màn đã có API | ⚠️ Xong code, suite Razor cũ lỗi từ trước | 100% | - | 2026-11-04 | [FE-ROUTES.md](FE-ROUTES.md) |
 | G-01 | Sửa lỗi đăng nhập qua form sau merge | ⚠️ Xong code, còn 4 bộ test lỗi | 80% | 0 | 2026-11-02 | [G-01-login-fix.md](G-01-login-fix.md) |
 | SEED-EXTRA | Thêm dữ liệu mẫu vào WPSM_DB | ✅ Xong | 100% | - | 2026-11-16 | [SEED-EXTRA.md](SEED-EXTRA.md) |
+| SEED-REVIEW | Dữ liệu review cho 3 vai trò (@yopmail.com) + sửa I-030 (điều chỉnh bị chặn vì dòng sảnh); code seeder đã gỡ 01/12 | ✅ Xong | 100% | - | 2026-11-30 | [SEED-REVIEW.md](SEED-REVIEW.md) |
+| BUG-A01-UPCOMING-1201 | Admin dashboard: thẻ "Sự kiện sắp tới" mở danh sách sự kiện đã lọc (I-031) | ✅ Xong | 100% | - | 2026-12-01 | [BUG-A01-UPCOMING-1201.md](BUG-A01-UPCOMING-1201.md) |
 | A-19 | Admin quản lý tài khoản (ngoài SRS) | ✅ Xong | 100% | - | 2026-11-16 | [A-19.md](A-19.md) |
 | DB-LOCALHOST | Chuyển API sang SQL Server đầy đủ (localhost) | ✅ Xong | 100% | - | 2026-11-16 | [DB-LOCALHOST.md](DB-LOCALHOST.md) |
 | EMAIL-SMTP | Gửi email thật qua SMTP (Brevo relay) | ⚠️ Xong code, chờ SMTP key Brevo | 80% | - | 2026-11-16 | [EMAIL-SMTP.md](EMAIL-SMTP.md) |
@@ -34,6 +36,10 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | REPORT5-TEST-1127 | Report 5: kế hoạch kiểm thử, ca kiểm thử (Excel), kết quả vòng 1–2, danh sách lỗi | ⚠️ Xong vòng 1–2 (unit 227/227, integration 30/30, hệ thống 78/85 rồi 22/22), còn vòng 3 và kiểm thử chấp nhận | 70% | 2 | 2026-11-27 | [REPORT5-TEST-1127.md](REPORT5-TEST-1127.md) |
 | BUG-HALL-PRICE-1130 | Sửa lỗi: tiền sảnh không cộng vào hợp đồng khi tạo sự kiện | ✅ Xong (unit 229/229, e2e hall-price 13/13 trên database tạm) | 100% | 0.5 | 2026-11-30 | [BUG-HALL-PRICE-1130.md](BUG-HALL-PRICE-1130.md) |
 | A-20 | Quản lý sảnh tiệc (Admin): thêm, sửa, giá, ngừng hoạt động, ca Trưa/Tối | ✅ Xong (unit 240/240, e2e halls 24/24 trên database tạm) | 100% | 2.5 | 2026-11-30 | [A-20.md](A-20.md) |
+| CATALOG-PRICE-FRAME-1202 | Giá mặc định dịch vụ luôn nằm trong khung giá: tự tạo khung ±20%, tự nới khung khi sửa giá, chặn khung không chứa giá mặc định | ✅ Xong (unit 250/250, e2e price-frame-sync 24/24 trên database tạm) | 100% | 1 | 2026-12-02 | [CATALOG-PRICE-FRAME-1202.md](CATALOG-PRICE-FRAME-1202.md) |
+| A-11-CUSTOMER-REVENUE | Doanh thu thuần: bảng theo khách hàng (đã thu, còn phải thu, chi tiết tiệc và khoản thu), dòng tổng cho bảng tháng | ✅ Xong (unit 253/253, e2e customer-revenue 18/18 trên database tạm) | 100% | 1 | 2026-12-02 | [A-11-CUSTOMER-REVENUE.md](A-11-CUSTOMER-REVENUE.md) |
+| HALL-PACKAGES | Gói dịch vụ theo sảnh: 3 gói mỗi sảnh (Tiêu chuẩn/Cao cấp/Thượng hạng), Admin sửa trong Sảnh tiệc, Manager nhập số bàn, chọn gói rồi Chỉnh sửa; migration HallPackages | ✅ Xong (unit 259/259, e2e hall-packages 32/32; database chính đã migrate, chưa có gói mẫu) | 100% | 3 | 2026-12-02 | [HALL-PACKAGES.md](HALL-PACKAGES.md) |
+| COMBOS-CATEGORIES | Combo dùng chung (A-21, gợi ý theo cỡ sảnh), quản lý danh mục dịch vụ (A-22), tạo hợp đồng chọn combo rồi bỏ tick/thêm dịch vụ; migration và dữ liệu mẫu lên database chính | ✅ Xong (unit 263/263, e2e combos 35/35) | 100% | 3 | 2026-12-02 | [COMBOS-CATEGORIES.md](COMBOS-CATEGORIES.md) |
 
 **Tổng ước lượng phần được giao:** 9.5 PD. C-09 làm thêm, không tính vào tổng.
 

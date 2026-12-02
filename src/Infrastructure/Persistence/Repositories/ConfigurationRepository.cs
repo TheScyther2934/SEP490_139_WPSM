@@ -9,19 +9,29 @@ namespace Infrastructure.Persistence.Repositories;
 /// <summary>Reads of the configuration screens. Changes are use cases: Application/UseCases/Configuration.</summary>
 public sealed class ConfigurationRepository(WpsmDbContext db) : IConfigurationRepository
 {
-    public async Task<IReadOnlyList<CatalogItemView>> GetCatalogAsync(CancellationToken cancellationToken = default) =>
-        await db.ServiceCatalogItems.AsNoTracking().OrderBy(x => x.Category).ThenBy(x => x.Name)
-            .Select(x => new CatalogItemView(x.ItemId.ToString(), x.Name, WpsmCategoryNames.ToDisplay(x.Category), x.Unit, x.DefaultPrice, x.Status == "Active", x.RequiresSupplier))
-            .ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<CatalogItemView>> GetCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        var items = await db.ServiceCatalogItems.AsNoTracking().OrderBy(x => x.Category).ThenBy(x => x.Name).ToListAsync(cancellationToken);
+        var today = VietnamTime.GetVietnamToday();
+        var frames = (await db.PriceFrames.AsNoTracking().Where(x => x.EffectiveFrom <= today).OrderByDescending(x => x.EffectiveFrom)
+                .ToListAsync(cancellationToken))
+            .GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.First());
+        return items.Select(x =>
+        {
+            var frame = frames.GetValueOrDefault(x.ItemId);
+            return new CatalogItemView(x.ItemId.ToString(), x.Name, WpsmCategoryNames.ToDisplay(x.Category), x.Unit, x.DefaultPrice, x.Status == "Active",
+                x.RequiresSupplier, frame?.MinPrice, frame?.MaxPrice);
+        }).ToList();
+    }
 
     public async Task<IReadOnlyList<PriceFrameView>> GetPriceFramesAsync(CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = VietnamTime.GetVietnamToday();
         var frames = await db.PriceFrames.AsNoTracking().Include(x => x.Item)
             .Where(x => x.EffectiveFrom <= today).OrderByDescending(x => x.EffectiveFrom).ToListAsync(cancellationToken);
         return frames.GroupBy(x => x.ItemId).Select(g => g.First())
             .OrderBy(x => x.Item.Category).ThenBy(x => x.Item.Name)
-            .Select(x => new PriceFrameView(x.PriceFrameId.ToString(), x.Item.Name, WpsmCategoryNames.ToDisplay(x.Item.Category), x.MinPrice, x.MaxPrice, "VND", x.ItemId))
+            .Select(x => new PriceFrameView(x.PriceFrameId.ToString(), x.Item.Name, WpsmCategoryNames.ToDisplay(x.Item.Category), x.MinPrice, x.MaxPrice, "VND", x.ItemId, x.Item.DefaultPrice))
             .ToList();
     }
 

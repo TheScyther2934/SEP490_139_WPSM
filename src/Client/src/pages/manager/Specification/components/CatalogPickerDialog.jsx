@@ -3,11 +3,12 @@ import {
   Button, Card, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography,
 } from "@mui/material";
 import { frameFor } from "../rules";
-import { CATEGORIES } from "../../../../utils/catalog";
+import { useServiceCategories } from "../../../../hooks/useServiceCategories";
 import { money } from "../../../../utils/format";
 
 // Only active services not already in the specification (one line per service).
 export default function CatalogPickerDialog({ open, catalog, priceFrames, selectedIds, onAdd, onClose }) {
+  const CATEGORIES = useServiceCategories();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const q = query.trim().toLowerCase();

@@ -21,6 +21,8 @@ import AdminDashboard from "../pages/admin/Dashboard";
 import Catalog from "../pages/admin/Catalog";
 import Accounts from "../pages/admin/Accounts";
 import Halls from "../pages/admin/Halls";
+import Packages from "../pages/admin/Packages";
+import ServiceCategories from "../pages/admin/ServiceCategories";
 import PriceFrames from "../pages/admin/PriceFrames";
 import Policies from "../pages/admin/Policies";
 import Reports from "../pages/admin/Reports";
@@ -90,6 +92,8 @@ export default function AppRoutes() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboard />} />
         <Route path="catalog" element={<Catalog />} />
+        <Route path="service-categories" element={<ServiceCategories />} />
+        <Route path="packages" element={<Packages />} />
         <Route path="price-frames" element={<PriceFrames />} />
         <Route path="policies" element={<Policies />} />
         <Route path="reports">

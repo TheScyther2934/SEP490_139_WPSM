@@ -31,6 +31,15 @@ public sealed record EventStatusCount(string Status, int Count);
 public sealed record AdminReportView(DateOnly From, DateOnly To, decimal Utilization, decimal NetRevenue, int AddonsConfirmed,
     IReadOnlyList<HallUtilizationRow> Halls, IReadOnlyList<NetRevenueRow> Revenue, IReadOnlyList<AddonStatusRow> AddonsByStatus, IReadOnlyList<EventStatusCount> EventsByStatus);
 
+// A-11 by customer: the events held in the range (not cancelled) grouped by customer. Received is everything paid for those events,
+// whenever it was paid, so Outstanding = contract + confirmed addons − received (never below 0).
+public sealed record CustomerRevenueEventView(string ProjectCode, string Hall, string Slot, DateOnly EventDate, string Status,
+    decimal ContractValue, decimal AddonValue, decimal Received, decimal Outstanding);
+public sealed record CustomerRevenuePaymentView(string ProjectCode, string Type, string? Method, decimal Amount, DateOnly? PaidDate, string? RecordedBy);
+public sealed record CustomerRevenueRow(int CustomerId, string CustomerName, string? Phone, string Email,
+    decimal ContractValue, decimal AddonValue, decimal Received, decimal Outstanding,
+    IReadOnlyList<CustomerRevenueEventView> Events, IReadOnlyList<CustomerRevenuePaymentView> Payments);
+
 public sealed record EscalatedComplaintView(int ComplaintId, string Code, string ProjectCode, string Description, string? ManagerNote, DateTime? EscalatedAt, int BeoVersion, int PhotoCount);
 
 // ── A-18 Special Exception Requests (UC-47) ──────────────────────────────────
@@ -76,6 +85,8 @@ public interface IAdminRepository
 {
     Task<AdminDashboardView> GetDashboardAsync(CancellationToken cancellationToken = default);
     Task<AdminReportView> GetReportAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+    /// <summary>A-11 by customer, largest outstanding first. Same events as the monthly net revenue rows.</summary>
+    Task<IReadOnlyList<CustomerRevenueRow>> GetRevenueByCustomerAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ProofPhotoView>> GetPhotosAsync(PhotoFeedFilter filter, CancellationToken cancellationToken = default);
     Task<PhotoAuditView?> GetPhotoAsync(int photoId, CancellationToken cancellationToken = default);
     /// <summary>Where a proof file is stored (key, type, name) to serve it.</summary>

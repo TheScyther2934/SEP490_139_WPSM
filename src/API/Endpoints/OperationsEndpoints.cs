@@ -111,8 +111,8 @@ public static class OperationsEndpoints
     private static void MapConfiguration(RouteGroupBuilder api)
     {
         var admin = api.MapGroup("").RequireAuthorization(policy => policy.RequireRole("Admin"));
-        admin.MapPut("/catalog/{itemId:int}", async (int itemId, CatalogItemRequest request, UpdateCatalogItem useCase, CancellationToken ct) =>
-            OkOrNotFound(await useCase.HandleAsync(itemId, new CatalogItemCommand(request.Name, request.Category, request.Unit, request.BasePrice, request.Active, request.RequiresSupplier), ct)));
+        admin.MapPut("/catalog/{itemId:int}", async (int itemId, CatalogItemRequest request, UpdateCatalogItem useCase, ClaimsPrincipal user, CancellationToken ct) =>
+            OkOrNotFound(await useCase.HandleAsync(itemId, new CatalogItemCommand(request.Name, request.Category, request.Unit, request.BasePrice, request.Active, request.RequiresSupplier), UserId(user), ct)));
         admin.MapPost("/catalog/{itemId:int}/status", async (int itemId, CatalogStatusRequest request, SetCatalogItemStatus useCase, CancellationToken ct) =>
             OkOrNotFound(await useCase.HandleAsync(itemId, request.Active, ct)));
         admin.MapGet("/price-frames/history/{itemId:int}", async (int itemId, IConfigurationAdminRepository repo, CancellationToken ct) =>

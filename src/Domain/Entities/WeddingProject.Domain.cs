@@ -12,7 +12,7 @@ public partial class WeddingProject
     /// </summary>
     public static WeddingProject Book(string projectCode, User customer, int managerId, int hallId, int slotId, DateOnly eventDate,
         IReadOnlyList<(BookingLine Line, string Description)> lines, decimal deposit, string paymentMethod, DateTime nowUtc, DateOnly todayVn,
-        EventTerms? terms = null)
+        EventTerms? terms = null, int? packageId = null, int? tableCount = null)
     {
         var contractValue = EventBookingPolicy.ContractValue(lines.Select(x => x.Line).ToList());
         var project = new WeddingProject
@@ -31,7 +31,9 @@ public partial class WeddingProject
             Status = EventStatus.Adjusting,
             CreatedAt = nowUtc,
             // The policy in force at signing; later policy versions do not change this event.
-            Terms = terms
+            Terms = terms,
+            PackageId = packageId,
+            TableCount = tableCount
         };
         // The creator is the Primary operator; co-managers are added later from M-04 or by an Admin.
         project.ProjectManagers.Add(new ProjectManager { ManagerId = managerId, Role = "Primary", AssignedBy = managerId, AssignedAt = nowUtc, Reason = "Người tạo sự kiện" });

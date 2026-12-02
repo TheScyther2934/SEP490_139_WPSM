@@ -90,9 +90,11 @@ public sealed class AdjustServices(IEventWorkStore store, IProjectRepository rea
         var services = await store.GetServicesAsync(ids, cancellationToken);
         EventStagePolicy.EnsureServicesAvailable(ids, project.SpecItems.Select(s => s.CatalogItemId).ToHashSet(), services.ToDictionary(x => x.Key, x => x.Value.Active));
         var frames = await store.GetFramesInForceAsync(ids, today, cancellationToken);
+        var signedPrices = project.SpecItems.GroupBy(s => s.CatalogItemId).ToDictionary(g => g.Key, g => g.First().UnitPrice);
         foreach (var line in lines!)
             EventStagePolicy.EnsureWithinFrame(services[line.CatalogItemId].Name, line.UnitPrice,
-                frames.TryGetValue(line.CatalogItemId, out var f) ? f.Min : null, frames.TryGetValue(line.CatalogItemId, out var g) ? g.Max : null);
+                frames.TryGetValue(line.CatalogItemId, out var f) ? f.Min : null, frames.TryGetValue(line.CatalogItemId, out var g) ? g.Max : null,
+                signedPrices.TryGetValue(line.CatalogItemId, out var signed) ? signed : null);
         var before = project.CurrentTotal;
         EventStagePolicy.EnsureAboveFloor(project.BaseContractValue, lines.Sum(i => i.Quantity * i.UnitPrice), policy);
 

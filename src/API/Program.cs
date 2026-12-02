@@ -110,6 +110,13 @@ builder.Services.AddScoped<ListHalls>();
 builder.Services.AddScoped<AddHall>();
 builder.Services.AddScoped<UpdateHall>();
 builder.Services.AddScoped<SetHallStatus>();
+builder.Services.AddScoped<IPackageStore, PackageStore>();
+builder.Services.AddScoped<ListPackages>();
+builder.Services.AddScoped<SavePackage>();
+builder.Services.AddScoped<IServiceCategoryStore, ServiceCategoryStore>();
+builder.Services.AddScoped<ListServiceCategories>();
+builder.Services.AddScoped<AddServiceCategory>();
+builder.Services.AddScoped<UpdateServiceCategory>();
 builder.Services.AddScoped<IAccountStore, AccountStore>();
 builder.Services.AddScoped<IAccountMessages, AccountMessages>();
 builder.Services.AddScoped<CreateStaffAccount>();
@@ -321,6 +328,16 @@ var app = builder.Build();
             ************************************************************************************
             """, mail.PickupDirectory ?? "(none)");
     app.Logger.LogInformation(cloudinary.IsConfigured ? "Files: Cloudinary {Cloud}, folder {Folder}" : "Files: local disk (Cloudinary not configured)", cloudinary.CloudName, cloudinary.Folder);
+}
+// The service categories in force (A-22). Without the table (migration not applied yet) the built-in list stays.
+try
+{
+    await using var categoryScope = app.Services.CreateAsyncScope();
+    await ServiceCategoryStore.LoadAsync(categoryScope.ServiceProvider.GetRequiredService<WpsmDbContext>());
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "Service categories not loaded from the database; using the built-in list. Run the pending migrations.");
 }
 if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Wpsm:SeedDevelopmentData", true))
 {

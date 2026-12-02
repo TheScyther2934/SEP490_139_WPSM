@@ -2,13 +2,21 @@ import { Link as RouterLink } from "react-router-dom";
 import { Box, Card, CardActionArea, CardContent, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { PATHS } from "../../../../routes/paths";
-import { percent, shortMoney } from "../../../../utils/format";
+import { isoDate, percent, shortMoney } from "../../../../utils/format";
+
+// Event list filtered like the "upcoming events" count (AdminRepository): events being prepared, today to today + 30 days.
+const upcomingEventsUrl = () => {
+  const today = new Date();
+  const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30);
+  const query = new URLSearchParams({ status: "Active", from: isoDate(today), to: isoDate(until), sort: "eventDate" });
+  return `${PATHS.admin.projects}?${query}`;
+};
 
 // SRS 10.1: six read-only KPI cards; each opens its detail screen. Overdue and escalated turn red when not zero.
 export default function KpiGrid({ data }) {
   const A = PATHS.admin;
   const cards = [
-    { label: "Sự kiện sắp tới (30 ngày)", value: data.upcomingEvents },
+    { label: "Sự kiện sắp tới (30 ngày)", value: data.upcomingEvents, to: upcomingEventsUrl() },
     { label: "Công suất sảnh tháng này", value: percent(data.hallUtilization), to: A.hallUtilization },
     { label: "Doanh thu thuần tháng này", value: shortMoney(data.netRevenueThisMonth), to: A.netRevenue },
     { label: "Phát sinh chờ khách xác nhận", value: data.pendingAddons, to: A.addonStatistics },

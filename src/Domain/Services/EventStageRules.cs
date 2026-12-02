@@ -24,6 +24,12 @@ public static class EventStatus
     };
 
     public static bool IsActive(string status) => status is Adjusting or Locked;
+
+    /// <summary>
+    /// List filter value (not a stored status): events being prepared, i.e. Adjusting or Locked. The Admin dashboard's
+    /// "upcoming events" card counts these and opens the event list with this filter, so both show the same events.
+    /// </summary>
+    public const string ActiveFilter = "Active";
 }
 
 /// <summary>Payment types stored in Payments.PaymentType: two payments per event.</summary>

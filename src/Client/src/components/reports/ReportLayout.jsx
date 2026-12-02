@@ -1,4 +1,4 @@
-import { Box, Card, CardContent, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Box, Card, CardContent, Table, TableBody, TableCell, TableContainer, TableFooter, TableHead, TableRow, Typography } from "@mui/material";
 import PageHeader from "../PageHeader";
 import DataState from "../DataState";
 import ReportFilter from "./ReportFilter";
@@ -23,7 +23,8 @@ export default function ReportLayout({ code, title, render }) {
 }
 
 // Chart and its data table side by side; the table is the accessible view of the chart.
-export function ChartWithTable({ chart, columns, rows, chartTitle }) {
+// `total` (optional): a column's `total(rows)` fills a last "Tổng cộng" row.
+export function ChartWithTable({ chart, columns, rows, chartTitle, total = false }) {
   return (
     <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { lg: "1fr 1fr" } }}>
       <Card>
@@ -45,6 +46,13 @@ export function ChartWithTable({ chart, columns, rows, chartTitle }) {
                 <TableRow key={i}>{columns.map((c) => <TableCell key={c.label} align={c.align}>{c.value(row)}</TableCell>)}</TableRow>
               ))}
             </TableBody>
+            {total && rows.length > 0 && (
+              <TableFooter>
+                <TableRow data-total sx={{ "& td": { fontWeight: 700, color: "text.primary", fontSize: 14 } }}>
+                  {columns.map((c, i) => <TableCell key={c.label} align={c.align}>{i === 0 ? "Tổng cộng" : c.total ? c.total(rows) : ""}</TableCell>)}
+                </TableRow>
+              </TableFooter>
+            )}
           </Table>
         </TableContainer>
       </Card>

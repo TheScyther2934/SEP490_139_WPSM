@@ -12,14 +12,17 @@ import SummaryCard from "./components/SummaryCard";
 import ConfirmDialog from "./components/ConfirmDialog";
 import SuccessPanel from "./components/SuccessPanel";
 import AddonStart from "./components/AddonStart";
-import { bookingWindow, contractValue, hallPriceOf, requiredDeposit, validateProject } from "./validation";
+import { bookingWindow, comboChanges, contractValue, hallPriceOf, packageLines, requiredDeposit, retable, signedLines, tablesValid, validateProject } from "./validation";
 import { useAsync } from "../../../hooks/useAsync";
 import { projectService } from "../../../services/projectService";
 import { configurationService } from "../../../services/configurationService";
 import { PATHS } from "../../../routes/paths";
 import { errorMessage, moneyInput } from "../../../utils/format";
 
-const EMPTY = { coupleName: "", customerEmail: "", customerPhone: "", hall: "", eventDate: "", slot: "", lines: [], depositAmount: "", paymentMethod: "Bank", receipt: null };
+const EMPTY = {
+  coupleName: "", customerEmail: "", customerPhone: "", hall: "", tableCount: "", eventDate: "", slot: "", lines: [], packageId: null, editing: false,
+  depositAmount: "", paymentMethod: "Bank", receipt: null,
+};
 
 // Create a contract. First choose: a new event (stage 1: services, 15–90 days window, 30% deposit) or an addon contract
 // for an existing locked event (existing customer, no deposit). Creating the event and uploading the receipt are two calls;
@@ -36,18 +39,32 @@ export default function CreateProject() {
   const policy = useAsync(() => configurationService.getPolicies());
   const catalog = useAsync(() => configurationService.getCatalog());
   const frames = useAsync(() => configurationService.getPriceFrames());
+  const combos = useAsync(() => configurationService.getPackages());
   const halls = useAsync(() => projectService.getHalls(form.eventDate || undefined), [form.eventDate]);
   const hallList = halls.data ?? [];
-  const slots = hallList.find((h) => h.name === form.hall)?.slots ?? [];
+  const hall = hallList.find((h) => h.name === form.hall) ?? null;
+  const slots = hall?.slots ?? [];
+  const tablesOk = tablesValid(hall, form.tableCount);
   const hallPrice = hallPriceOf(hallList, form.hall);
-  const minimum = requiredDeposit(form.lines, policy.data, hallPrice);
+  const lines = signedLines(form.lines);
+  const minimum = requiredDeposit(lines, policy.data, hallPrice);
+  const chosenCombo = (combos.data ?? []).find((c) => c.packageId === form.packageId);
+  const comboText = chosenCombo ? (() => { const c = comboChanges(form.lines); return `${chosenCombo.name}${c.dropped || c.added ? ` (bỏ ${c.dropped}, thêm ${c.added})` : ""}`; })() : null;
   const window = bookingWindow(policy.data);
   const locked = !!created;
 
-  const change = (key, value) => setForm((f) => ({ ...f, [key]: value, ...(key === "hall" || key === "eventDate" ? { slot: "" } : {}) }));
+  const change = (key, value) => setForm((f) => {
+    const next = { ...f, [key]: value, ...(key === "hall" || key === "eventDate" ? { slot: "" } : {}) };
+    // Combos fit every hall, so a new hall keeps the combo. New tables re-count the per-table lines not edited by hand.
+    if (key === "tableCount" && f.packageId && Number.isInteger(Number(value)) && Number(value) > 0) next.lines = retable(f.lines, Number(value));
+    return next;
+  });
+  const choosePackage = (pkg) => setForm((f) => (pkg
+    ? { ...f, packageId: pkg.packageId, lines: packageLines(pkg, Number(f.tableCount)), editing: false }
+    : { ...f, packageId: null, editing: false, lines: f.packageId ? [] : f.lines }));
 
   const review = () => {
-    const next = validateProject(form, policy.data, slots, frames.data ?? [], hallPrice);
+    const next = validateProject(form, policy.data, slots, frames.data ?? [], hallPrice, hall);
     setErrors(next);
     setSubmitError("");
     if (Object.keys(next).length) { setSubmitError("Vui lòng kiểm tra các trường được đánh dấu."); return; }
@@ -72,10 +89,11 @@ export default function CreateProject() {
       const result = await projectService.createProject({
         coupleName: form.coupleName.trim(), customerEmail: form.customerEmail.trim(), customerPhone: form.customerPhone.trim(),
         hall: form.hall, slot: form.slot, eventDate: form.eventDate,
-        baseValue: contractValue(form.lines, hallPrice), depositAmount: moneyInput(form.depositAmount) || minimum, paymentMethod: form.paymentMethod,
-        items: form.lines.map((l) => ({ catalogItemId: l.catalogItemId, description: l.description, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice) })),
+        baseValue: contractValue(lines, hallPrice), depositAmount: moneyInput(form.depositAmount) || minimum, paymentMethod: form.paymentMethod,
+        items: lines.map((l) => ({ catalogItemId: l.catalogItemId, description: l.description, quantity: Number(l.quantity), unitPrice: Number(l.unitPrice) })),
         // The policy shown on this form: the API refuses to sign if the Admin changed it meanwhile.
         policyStamp: policy.data?.stamp,
+        packageId: form.packageId, tableCount: Number(form.tableCount),
       });
       setConfirmOpen(false);
       const uploaded = await uploadReceipt(result.project);
@@ -120,8 +138,9 @@ export default function CreateProject() {
               <CustomerSection form={form} errors={errors} onChange={change} disabled={locked} />
               <ContractSection form={form} errors={errors} onChange={change} halls={hallList} hallsLoading={halls.loading} hallsError={halls.error}
                 disabled={locked} window={window} />
-              <ServicesSection hall={form.hall} hallPrice={hallPrice} lines={form.lines} catalog={catalog.data ?? []} frames={frames.data ?? []} error={errors.lines}
-                onChange={(lines) => change("lines", lines)} disabled={locked} />
+              <ServicesSection hall={hall} hallPrice={hallPrice} tables={form.tableCount} tablesOk={tablesOk} lines={form.lines} catalog={catalog.data ?? []}
+                frames={frames.data ?? []} combos={combos.data ?? []} error={errors.lines} packageId={form.packageId} editing={form.editing}
+                onChange={(lines) => change("lines", lines)} onChoosePackage={choosePackage} onEditing={(v) => change("editing", v)} disabled={locked} />
               <DepositSection form={form} errors={errors} onChange={change} minimum={minimum} ratio={policy.data?.depositRatio}
                 disabled={locked && !created?.receiptPending} />
               <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
@@ -133,9 +152,9 @@ export default function CreateProject() {
                 )}
               </Stack>
             </Stack>
-            <SummaryCard form={form} hallPrice={hallPrice} minimum={minimum} policy={policy.data} />
+            <SummaryCard form={form} hallPrice={hallPrice} minimum={minimum} policy={policy.data} packageName={comboText} />
           </Box>
-          <ConfirmDialog open={confirmOpen} form={form} hallPrice={hallPrice} deposit={moneyInput(form.depositAmount) || minimum} saving={saving}
+          <ConfirmDialog open={confirmOpen} form={form} hallPrice={hallPrice} packageName={comboText} deposit={moneyInput(form.depositAmount) || minimum} saving={saving}
             onClose={() => setConfirmOpen(false)} onConfirm={create} />
         </>
       )}

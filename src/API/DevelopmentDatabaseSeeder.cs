@@ -52,7 +52,23 @@ public sealed class DevelopmentDatabaseSeeder(
             new CatalogSeed("Âm thanh và ánh sáng", "AV", "Gói", 8_000_000m, false),
             new CatalogSeed("Mâm quả bê lễ 7 tráp", "Ceremony", "Bộ", 3_500_000m, true),
             new CatalogSeed("Tiết mục văn nghệ", "Performance", "Tiết mục", 1_500_000m, true),
-            new CatalogSeed("Bàn ghế Chiavari", "Furniture", "Bộ", 150_000m, true)
+            new CatalogSeed("Bàn ghế Chiavari", "Furniture", "Bộ", 150_000m, true),
+            // Services of the Premium and Luxury packages (sample data agreed on 2026-12-02; the Admin edits them in A-02).
+            new CatalogSeed("Thực đơn cao cấp 10 món", "Catering", "Bàn", 4_500_000m, true),
+            new CatalogSeed("Thực đơn thượng hạng 12 món hải sản", "Catering", "Bàn", 6_000_000m, true),
+            new CatalogSeed("Đồ uống bia và nước ngọt", "Catering", "Bàn", 800_000m, true),
+            new CatalogSeed("Đồ uống bia, nước ngọt và rượu vang", "Catering", "Bàn", 1_500_000m, true),
+            new CatalogSeed("Trang trí hoa lụa sân khấu và lối đi", "Decor", "Gói", 25_000_000m, true),
+            new CatalogSeed("Trang trí hoa tươi toàn sảnh và cổng hoa", "Decor", "Gói", 45_000_000m, true),
+            new CatalogSeed("MC chuyên nghiệp", "MC", "Người", 6_000_000m, false),
+            new CatalogSeed("MC song ngữ", "MC", "Người", 8_000_000m, false),
+            new CatalogSeed("Âm thanh ánh sáng nâng cao", "AV", "Gói", 15_000_000m, false),
+            new CatalogSeed("Màn LED, khói lạnh và pháo lạnh", "AV", "Gói", 30_000_000m, true),
+            new CatalogSeed("Chụp ảnh phóng sự cưới", "Photo/Video", "Gói", 10_000_000m, true),
+            new CatalogSeed("Quay phim, chụp ảnh và flycam", "Photo/Video", "Gói", 25_000_000m, true),
+            new CatalogSeed("Mâm quả bê lễ 9 tráp", "Ceremony", "Bộ", 5_000_000m, true),
+            new CatalogSeed("Trang điểm cô dâu", "Makeup", "Người", 5_000_000m, true),
+            new CatalogSeed("Xe hoa cưới", "Transport", "Chiếc", 4_000_000m, true)
         };
         foreach (var item in catalog)
         {
@@ -71,6 +87,7 @@ public sealed class DevelopmentDatabaseSeeder(
                 });
         }
         await db.SaveChangesAsync(cancellationToken);
+        await SeedPackagesAsync(admin.UserId, cancellationToken);
 
         var defaults = EventPolicy.Default;
         foreach (var (key, value) in new (string, decimal)[]
@@ -407,6 +424,59 @@ public sealed class DevelopmentDatabaseSeeder(
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);
         return user;
+    }
+
+    // The three shared combos (sample data agreed on 2026-12-02): name, suggested from guests, order, lines (quantity per table when true).
+    private static readonly (string Name, string Description, int SuggestedFromGuests, int SortOrder, (string Category, string Name, int Quantity, bool PerTable)[] Lines)[] ComboSeeds =
+    [
+        ("Combo Tiêu chuẩn", "Thực đơn 8 món, trang trí sân khấu, MC, âm thanh ánh sáng cơ bản.", 0, 1,
+        [
+            ("Catering", "Thực đơn tiệc cưới", 1, true), ("Decor", "Trang trí sân khấu", 1, false),
+            ("MC", "MC chương trình", 1, false), ("AV", "Âm thanh và ánh sáng", 1, false)
+        ]),
+        ("Combo Cao cấp", "Thực đơn 10 món kèm đồ uống, hoa lụa, ghế Chiavari, chụp ảnh phóng sự, bê lễ 7 tráp.", 400, 2,
+        [
+            ("Catering", "Thực đơn cao cấp 10 món", 1, true), ("Catering", "Đồ uống bia và nước ngọt", 1, true),
+            ("Furniture", "Bàn ghế Chiavari", 10, true), ("Decor", "Trang trí hoa lụa sân khấu và lối đi", 1, false),
+            ("MC", "MC chuyên nghiệp", 1, false), ("AV", "Âm thanh ánh sáng nâng cao", 1, false),
+            ("Photo/Video", "Chụp ảnh phóng sự cưới", 1, false), ("Ceremony", "Mâm quả bê lễ 7 tráp", 1, false),
+            ("Performance", "Tiết mục văn nghệ", 1, false)
+        ]),
+        ("Combo Thượng hạng", "Thực đơn 12 món hải sản, rượu vang, hoa tươi toàn sảnh, màn LED, quay phim flycam, trang điểm, xe hoa.", 800, 3,
+        [
+            ("Catering", "Thực đơn thượng hạng 12 món hải sản", 1, true), ("Catering", "Đồ uống bia, nước ngọt và rượu vang", 1, true),
+            ("Furniture", "Bàn ghế Chiavari", 10, true), ("Decor", "Trang trí hoa tươi toàn sảnh và cổng hoa", 1, false),
+            ("MC", "MC song ngữ", 1, false), ("AV", "Màn LED, khói lạnh và pháo lạnh", 1, false),
+            ("Photo/Video", "Quay phim, chụp ảnh và flycam", 1, false), ("Ceremony", "Mâm quả bê lễ 9 tráp", 1, false),
+            ("Performance", "Tiết mục văn nghệ", 3, false), ("Makeup", "Trang điểm cô dâu", 1, false), ("Transport", "Xe hoa cưới", 1, false)
+        ])
+    ];
+
+    /// <summary>
+    /// Adds the missing combos (by name, UNIQUE). A combo that exists is left as the Admin set it; a service that is missing or turned off
+    /// is skipped and logged, so the seed never stops the API (L-19).
+    /// </summary>
+    private async Task SeedPackagesAsync(int adminId, CancellationToken cancellationToken)
+    {
+        var services = await db.ServiceCatalogItems.AsNoTracking().Where(x => x.Status == "Active")
+            .Select(x => new { x.ItemId, x.Category, x.Name }).ToListAsync(cancellationToken);
+        var existing = await db.ServicePackages.AsNoTracking().Select(x => x.Name).ToListAsync(cancellationToken);
+        foreach (var combo in ComboSeeds)
+        {
+            if (existing.Contains(combo.Name)) continue;
+            var items = new List<(int, int, bool)>();
+            foreach (var (category, name, quantity, perTable) in combo.Lines)
+            {
+                var service = services.FirstOrDefault(x => x.Category == category && x.Name == name);
+                if (service is null) logger.LogInformation("Combo mẫu {Combo}: bỏ qua dịch vụ {Name} (không có hoặc đã ngừng).", combo.Name, name);
+                else items.Add((service.ItemId, quantity, perTable));
+            }
+            if (items.Count == 0) continue;
+            var package = ServicePackage.Create(combo.Name, adminId, DateTime.UtcNow);
+            package.Change(combo.Name, combo.Description, combo.SuggestedFromGuests, combo.SortOrder, true, items, adminId, DateTime.UtcNow);
+            db.ServicePackages.Add(package);
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private sealed record HallSeed(string Name, int Minimum, int Maximum, decimal BasePrice);

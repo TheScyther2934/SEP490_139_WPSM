@@ -23,6 +23,15 @@ public sealed class ConfigurationStore(WpsmDbContext db) : IConfigurationStore
     public Task<PriceFrame?> GetPriceFrameAsync(int itemId, DateOnly effectiveFrom, CancellationToken cancellationToken = default) =>
         db.PriceFrames.FirstOrDefaultAsync(x => x.ItemId == itemId && x.EffectiveFrom == effectiveFrom, cancellationToken);
 
+    public async Task<IReadOnlyList<PriceFrame>> GetFramesFromAsync(int itemId, DateOnly day, CancellationToken cancellationToken = default)
+    {
+        var inForce = await db.PriceFrames.Where(x => x.ItemId == itemId && x.EffectiveFrom <= day)
+            .OrderByDescending(x => x.EffectiveFrom).FirstOrDefaultAsync(cancellationToken);
+        var later = await db.PriceFrames.Where(x => x.ItemId == itemId && x.EffectiveFrom > day)
+            .OrderBy(x => x.EffectiveFrom).ToListAsync(cancellationToken);
+        return inForce is null ? later : [inForce, .. later];
+    }
+
     public void Add(PriceFrame frame) => db.PriceFrames.Add(frame);
 
     public Task<EventPolicy> GetPolicyInForceAsync(CancellationToken cancellationToken = default) => EventFlowSupport.LoadPolicyAsync(db, cancellationToken);

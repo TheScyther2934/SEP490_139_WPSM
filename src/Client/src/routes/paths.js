@@ -16,6 +16,8 @@ export const PATHS = {
     root: "/admin",
     dashboard: "/admin/dashboard", // A-01
     catalog: "/admin/catalog", // A-02, A-03
+    serviceCategories: "/admin/service-categories", // A-22 (outside the SRS: categories of the catalog)
+    packages: "/admin/packages", // A-21 (outside the SRS: service combos)
     priceFrames: "/admin/price-frames", // A-04, A-05
     policies: "/admin/policies", // A-06..A-08
     reports: "/admin/reports", // A-09

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Application.Persistence;
+using Domain.Rules;
 
 namespace Infrastructure.Persistence.Repositories;
 
@@ -27,12 +28,23 @@ public sealed class ProjectRepository(WpsmDbContext db, ProjectReadModel readMod
         return project is null ? null : await readModel.MapProjectAsync(project, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<HallView>> GetHallsAsync(DateOnly? date, CancellationToken cancellationToken = default) =>
-        await db.Halls.AsNoTracking().Where(h => h.Status == "Active").OrderBy(h => h.Name)
+    public async Task<IReadOnlyList<HallView>> GetHallsAsync(DateOnly? date, CancellationToken cancellationToken = default)
+    {
+        var halls = await db.Halls.AsNoTracking().Where(h => h.Status == "Active").OrderBy(h => h.Name)
             .Select(h => new HallView(h.HallId, h.Name, h.MinCapacity, h.MaxCapacity, h.BasePrice, h.Status,
                 h.Slots.Select(s => new SlotView(s.SlotId, s.SlotName, s.StartTime, s.EndTime,
-                    date == null || !s.WeddingProjects.Any(p => p.EventDate == date && p.Status != "Cancelled"))).ToList()))
+                    date == null || !s.WeddingProjects.Any(p => p.EventDate == date && p.Status != "Cancelled"))).ToList(), 0, 0, null))
             .ToListAsync(cancellationToken);
+        // Combos offered now (active, with at least one active service); the hall gets the one suggested for its size.
+        var combos = await db.ServicePackages.AsNoTracking().Where(p => p.IsActive && p.Items.Any(i => i.CatalogItem.Status == "Active"))
+            .Select(p => new { p.PackageId, p.SuggestedFromGuests, p.SortOrder }).ToListAsync(cancellationToken);
+        return halls.Select(h =>
+        {
+            var (minTables, maxTables) = PackagePolicy.TableRange(h.MinCapacity, h.MaxCapacity);
+            var suggested = PackagePolicy.Suggest(combos.Select(c => (c.PackageId, c.SuggestedFromGuests, c.SortOrder)), h.MaxCapacity);
+            return h with { MinTables = minTables, MaxTables = maxTables, SuggestedPackageId = suggested };
+        }).ToList();
+    }
 
     public Task<StoredFileRef?> GetDepositReceiptAsync(string projectCode, CancellationToken cancellationToken = default) =>
         db.Payments.AsNoTracking()

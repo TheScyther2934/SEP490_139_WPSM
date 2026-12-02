@@ -41,6 +41,8 @@ export const ENDPOINTS = {
   managerComplaint: (complaintCode) => `/manager/complaints/${encodeURIComponent(complaintCode)}`,
   managerComplaintAction: (complaintCode) => `/manager/complaints/${encodeURIComponent(complaintCode)}/action`,
   catalog: "/catalog",
+  packages: "/packages",
+  serviceCategories: "/service-categories",
   priceFrames: "/price-frames",
   priceFrame: (id) => `/price-frames/${encodeURIComponent(id)}`,
   policies: "/policies",
@@ -54,6 +56,7 @@ export const ENDPOINTS = {
   admin: {
     dashboard: "/admin/dashboard",
     reports: "/admin/reports",
+    revenueByCustomer: "/admin/reports/net-revenue/customers",
     projects: "/admin/projects",
     projectFilters: "/admin/projects/filters",
     auditLogs: "/admin/audit-logs",
@@ -73,6 +76,10 @@ export const ENDPOINTS = {
     halls: "/admin/halls",
     hall: (id) => `/admin/halls/${id}`,
     hallStatus: (id) => `/admin/halls/${id}/status`,
+    packages: "/admin/packages",
+    package: (id) => `/admin/packages/${id}`,
+    serviceCategories: "/admin/service-categories",
+    serviceCategory: (code) => `/admin/service-categories/${encodeURIComponent(code)}`,
   },
   overdueAlerts: "/overdue-alerts",
   manager: {

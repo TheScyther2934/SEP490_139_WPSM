@@ -7,7 +7,7 @@ namespace Infrastructure.Persistence.Repositories;
 
 public sealed class AdminProjectRepository(WpsmDbContext db) : IAdminProjectRepository
 {
-    private static readonly IReadOnlyList<string> Statuses = EventStatus.All;
+    private static readonly IReadOnlyList<string> Statuses = [EventStatus.ActiveFilter, .. EventStatus.All];
     private static readonly string[] HeldStatuses = ["Completed", "Settled", "Closed"];
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
@@ -28,7 +28,8 @@ public sealed class AdminProjectRepository(WpsmDbContext db) : IAdminProjectRepo
                 || EF.Functions.ILike(x.Customer.Email, like) || (x.Customer.Phone != null && EF.Functions.ILike(x.Customer.Phone, like))
                 || EF.Functions.ILike(x.Manager.FullName, like) || x.ProjectManagers.Any(m => m.RemovedAt == null && EF.Functions.ILike(m.Manager.FullName, like)));
         }
-        if (!string.IsNullOrWhiteSpace(query.Status)) projects = projects.Where(x => x.Status == query.Status);
+        if (query.Status == EventStatus.ActiveFilter) projects = projects.Where(x => x.Status == EventStatus.Adjusting || x.Status == EventStatus.Locked);
+        else if (!string.IsNullOrWhiteSpace(query.Status)) projects = projects.Where(x => x.Status == query.Status);
         if (query.HallId is { } hallId) projects = projects.Where(x => x.HallId == hallId);
         if (query.ManagerId is { } managerId)
             projects = projects.Where(x => x.ManagerId == managerId || x.ProjectManagers.Any(m => m.ManagerId == managerId && m.RemovedAt == null));
