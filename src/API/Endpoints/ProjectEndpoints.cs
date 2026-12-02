@@ -29,7 +29,7 @@ public static class ProjectEndpoints
         {
             var created = await book.HandleAsync(new CreateProjectCommand(request.CoupleName, request.CustomerEmail, request.CustomerPhone,
                 request.Hall, request.Slot, request.EventDate, request.BaseValue, request.DepositAmount, request.PaymentMethod, request.ReceiptFilePath, request.Items,
-                request.PolicyStamp),
+                request.PolicyStamp, request.PackageId, request.TableCount),
                 UserId(user), ct);
             // Without SMTP the credentials email is only saved as a file: say so, the Manager hands the password over.
             var emailStatus = created.TemporaryPassword is null ? "ExistingAccount" : string.IsNullOrWhiteSpace(email.Host) ? "NotConfigured" : "Pending";

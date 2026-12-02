@@ -20,6 +20,9 @@ public sealed class EventBookingStore(WpsmDbContext db) : IEventBookingStore
     public Task<Slot?> GetSlotAsync(int hallId, string slotName, CancellationToken cancellationToken = default) =>
         db.Slots.SingleOrDefaultAsync(x => x.HallId == hallId && x.SlotName == slotName, cancellationToken);
 
+    public Task<ServicePackage?> GetPackageAsync(int packageId, CancellationToken cancellationToken = default) =>
+        db.ServicePackages.AsNoTracking().FirstOrDefaultAsync(x => x.PackageId == packageId, cancellationToken);
+
     public Task<bool> IsSlotTakenAsync(int slotId, DateOnly eventDate, CancellationToken cancellationToken = default) =>
         db.WeddingProjects.AnyAsync(x => x.SlotId == slotId && x.EventDate == eventDate && x.Status != EventStatus.Cancelled, cancellationToken);
 

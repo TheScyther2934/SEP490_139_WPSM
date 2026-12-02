@@ -14,6 +14,8 @@ public interface IConfigurationStore
     /// <summary>The price frame with its service.</summary>
     Task<PriceFrame?> GetPriceFrameAsync(int priceFrameId, CancellationToken cancellationToken = default);
     Task<PriceFrame?> GetPriceFrameAsync(int itemId, DateOnly effectiveFrom, CancellationToken cancellationToken = default);
+    /// <summary>The frame of the service in force on the day, then the frames scheduled after it, by date.</summary>
+    Task<IReadOnlyList<PriceFrame>> GetFramesFromAsync(int itemId, DateOnly day, CancellationToken cancellationToken = default);
     void Add(PriceFrame frame);
     /// <summary>The policy in force today (latest value of each key; defaults for missing keys).</summary>
     Task<EventPolicy> GetPolicyInForceAsync(CancellationToken cancellationToken = default);
@@ -25,38 +27,88 @@ public interface IConfigurationStore
 
 internal static class CatalogViews
 {
-    public static CatalogItemView View(ServiceCatalogItem x) =>
-        new(x.ItemId.ToString(), x.Name, ServiceCategories.Display(x.Category), x.Unit, x.DefaultPrice, x.Status == ServiceCatalogItem.Active, x.RequiresSupplier);
+    public static CatalogItemView View(ServiceCatalogItem x, PriceFrame? inForce) =>
+        new(x.ItemId.ToString(), x.Name, ServiceCategories.Display(x.Category), x.Unit, x.DefaultPrice, x.Status == ServiceCatalogItem.Active, x.RequiresSupplier,
+            inForce?.MinPrice, inForce?.MaxPrice);
 }
 
-/// <summary>Use case (UC-37, A-04): the Admin adds a service to the catalog.</summary>
+/// <summary>Use case (UC-37, A-03): the Admin adds a service; its first price frame (±20% of the default price) starts today, saved together.</summary>
 public sealed class AddCatalogItem(IConfigurationStore store, IUnitOfWork unitOfWork)
 {
-    public async Task<CatalogItemView> HandleAsync(CatalogItemCommand command, CancellationToken cancellationToken = default)
+    public async Task<CatalogItemView> HandleAsync(CatalogItemCommand command, int adminId, CancellationToken cancellationToken = default)
     {
-        var category = ServiceCategories.Normalize(command.Category);
+        var category = ServiceCategories.NormalizeActive(command.Category);
         var (name, unit) = ConfigurationPolicy.ValidateCatalogItem(command.Name, command.Unit, command.BasePrice);
         ConfigurationPolicy.EnsureNameFree(await store.CatalogNameTakenAsync(category, name, null, cancellationToken));
         var item = ServiceCatalogItem.Create(name, category, unit, command.BasePrice, command.Active, command.RequiresSupplier ?? false);
+        var (min, max) = ConfigurationPolicy.InitialFrame(command.BasePrice);
+        var frame = PriceFrame.Create(0, VietnamTime.GetVietnamToday(), min, max, adminId, DateTime.UtcNow);
+        item.PriceFrames.Add(frame);   // the key of the frame is set from the new service in the same save
         store.Add(item);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return CatalogViews.View(item);
+        return CatalogViews.View(item, frame);
     }
 }
 
-/// <summary>Use case (UC-37): the Admin edits a catalog service; signed service lines are not touched.</summary>
+/// <summary>
+/// Use case (UC-37): the Admin edits a catalog service; signed service lines are not touched. The default price always stays inside the
+/// price frame: a price below the floor becomes the new floor, above the ceiling the new ceiling, in the frame in force today (as a new
+/// version from today) and in every frame scheduled later. A service without a frame gets one (±20%).
+/// </summary>
 public sealed class UpdateCatalogItem(IConfigurationStore store, IUnitOfWork unitOfWork)
 {
-    public async Task<CatalogItemView?> HandleAsync(int itemId, CatalogItemCommand command, CancellationToken cancellationToken = default)
+    public async Task<CatalogItemView?> HandleAsync(int itemId, CatalogItemCommand command, int adminId, CancellationToken cancellationToken = default)
     {
         var item = await store.GetCatalogItemAsync(itemId, cancellationToken);
         if (item is null) return null;
-        var category = ServiceCategories.Normalize(command.Category);
+        var category = ServiceCategories.NormalizeActive(command.Category);
         var (name, unit) = ConfigurationPolicy.ValidateCatalogItem(command.Name, command.Unit, command.BasePrice);
         ConfigurationPolicy.EnsureNameFree(await store.CatalogNameTakenAsync(category, name, itemId, cancellationToken));
         item.Edit(name, category, unit, command.BasePrice, command.Active, command.RequiresSupplier);
+        var inForce = await KeepPriceInFramesAsync(itemId, command.BasePrice, adminId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return CatalogViews.View(item);
+        return CatalogViews.View(item, inForce);
+    }
+
+    /// <summary>Widens the frames from today to contain the price; returns the frame in force today after the change.</summary>
+    private async Task<PriceFrame> KeepPriceInFramesAsync(int itemId, decimal price, int adminId, CancellationToken cancellationToken)
+    {
+        var today = VietnamTime.GetVietnamToday();
+        var now = DateTime.UtcNow;
+        var frames = await store.GetFramesFromAsync(itemId, today, cancellationToken);
+        if (frames.Count == 0 || frames[0].EffectiveFrom > today)
+        {
+            var (min, max) = ConfigurationPolicy.InitialFrame(price);
+            var created = PriceFrame.Create(itemId, today, min, max, adminId, now);
+            store.Add(created);
+            foreach (var later in frames) Widen(later);
+            return created;
+        }
+
+        PriceFrame? inForce = null;
+        foreach (var frame in frames)
+        {
+            var (min, max) = ConfigurationPolicy.WidenToInclude(frame.MinPrice, frame.MaxPrice, price);
+            var changed = min != frame.MinPrice || max != frame.MaxPrice;
+            if (frame.EffectiveFrom < today)
+            {
+                // The frame in force started earlier: it is history for contracts signed under it, so the change is a new version from today.
+                inForce = changed ? PriceFrame.Create(itemId, today, min, max, adminId, now) : frame;
+                if (changed) store.Add(inForce);
+            }
+            else
+            {
+                if (changed) frame.Change(min, max, adminId, now);
+                inForce ??= frame;
+            }
+        }
+        return inForce!;
+
+        void Widen(PriceFrame frame)
+        {
+            var (min, max) = ConfigurationPolicy.WidenToInclude(frame.MinPrice, frame.MaxPrice, price);
+            if (min != frame.MinPrice || max != frame.MaxPrice) frame.Change(min, max, adminId, now);
+        }
     }
 }
 
@@ -68,8 +120,10 @@ public sealed class SetCatalogItemStatus(IConfigurationStore store, IUnitOfWork 
         var item = await store.GetCatalogItemAsync(itemId, cancellationToken);
         if (item is null) return null;
         item.SetActive(active);
+        var today = VietnamTime.GetVietnamToday();
+        var frames = await store.GetFramesFromAsync(itemId, today, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return CatalogViews.View(item);
+        return CatalogViews.View(item, frames.FirstOrDefault(f => f.EffectiveFrom <= today));
     }
 }
 
@@ -84,6 +138,7 @@ public sealed class UpdatePriceFrame(IConfigurationStore store, IUnitOfWork unit
         var effective = ConfigurationPolicy.ValidatePriceFrame(command.MinPrice, command.MaxPrice, command.EffectiveFrom, VietnamTime.GetVietnamToday());
         var current = await store.GetPriceFrameAsync(priceFrameId, cancellationToken);
         if (current is null) return null;
+        ConfigurationPolicy.EnsureFrameContainsDefaultPrice(command.MinPrice, command.MaxPrice, current.Item.DefaultPrice);
         var now = DateTime.UtcNow;
         var target = await store.GetPriceFrameAsync(current.ItemId, effective, cancellationToken);
         if (target is null)
@@ -94,7 +149,7 @@ public sealed class UpdatePriceFrame(IConfigurationStore store, IUnitOfWork unit
         else target.Change(command.MinPrice, command.MaxPrice, adminId, now);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new PriceFrameView(target.PriceFrameId.ToString(), current.Item.Name, ServiceCategories.Display(current.Item.Category),
-            target.MinPrice, target.MaxPrice, "VND", current.ItemId);
+            target.MinPrice, target.MaxPrice, "VND", current.ItemId, current.Item.DefaultPrice);
     }
 }
 

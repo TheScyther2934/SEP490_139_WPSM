@@ -6,7 +6,7 @@ import { frameFor, lineError } from "../rules";
 import { money, moneyInput } from "../../../../utils/format";
 
 // Editable service lines; when `readOnly` (services locked) every input is disabled.
-export default function SpecTable({ rows, priceFrames, catalog, readOnly, onChange, onRemove, total, isNew = () => true }) {
+export default function SpecTable({ rows, priceFrames, catalog, readOnly, onChange, onRemove, total, isNew = () => true, signedPrice = () => undefined }) {
   return (
     <Card>
       <TableContainer>
@@ -22,7 +22,7 @@ export default function SpecTable({ rows, priceFrames, catalog, readOnly, onChan
               <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4 }}>Chưa có dịch vụ.</TableCell></TableRow>
             ) : rows.map((row, index) => {
               const frame = frameFor(priceFrames, row.catalogItemId);
-              const error = readOnly ? null : lineError(row, priceFrames, catalog, isNew(row.catalogItemId));
+              const error = readOnly ? null : lineError(row, priceFrames, catalog, isNew(row.catalogItemId), signedPrice(row.catalogItemId));
               return (
                 <TableRow key={row.catalogItemId} data-spec-item-id={row.catalogItemId} sx={{ verticalAlign: "top" }}>
                   <TableCell>{index + 1}</TableCell>
@@ -48,7 +48,10 @@ export default function SpecTable({ rows, priceFrames, catalog, readOnly, onChan
                   <TableCell align="right" sx={{ whiteSpace: "nowrap", fontWeight: 600 }}>{money(Number(row.quantity) * Number(row.unitPrice))}</TableCell>
                   <TableCell sx={{ minWidth: 170 }}>
                     <Typography variant="caption" color={error ? "error" : "success.main"} data-price-status>
-                      {error ?? (frame ? `${money(frame.minPrice)} – ${money(frame.maxPrice)}` : "—")}
+                      {error ?? (!frame ? "—"
+                        : Number(row.unitPrice) === Number(signedPrice(row.catalogItemId)) && (row.unitPrice < frame.minPrice || row.unitPrice > frame.maxPrice)
+                          ? "Giữ giá lúc ký"
+                          : `${money(frame.minPrice)} – ${money(frame.maxPrice)}`)}
                     </Typography>
                   </TableCell>
                   <TableCell>

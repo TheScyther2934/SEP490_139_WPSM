@@ -48,9 +48,9 @@ public sealed class BugReportFixTests
         await _db.SaveChangesAsync();
         var store = new ConfigurationStore(_db);
 
-        var on = await new UpdateCatalogItem(store, new UnitOfWork(_db)).HandleAsync(17, new CatalogItemCommand("Áo dài cưới", "Attire", "Bộ", 3_000_000m, true, true));
-        var kept = await new UpdateCatalogItem(store, new UnitOfWork(_db)).HandleAsync(17, new CatalogItemCommand("Áo dài cưới", "Attire", "Bộ", 3_200_000m, true));
-        var added = await new AddCatalogItem(store, new UnitOfWork(_db)).HandleAsync(new CatalogItemCommand("Xe hoa VIP", "Transport", "Chiếc", 5_000_000m, true, true));
+        var on = await new UpdateCatalogItem(store, new UnitOfWork(_db)).HandleAsync(17, new CatalogItemCommand("Áo dài cưới", "Attire", "Bộ", 3_000_000m, true, true), 1);
+        var kept = await new UpdateCatalogItem(store, new UnitOfWork(_db)).HandleAsync(17, new CatalogItemCommand("Áo dài cưới", "Attire", "Bộ", 3_200_000m, true), 1);
+        var added = await new AddCatalogItem(store, new UnitOfWork(_db)).HandleAsync(new CatalogItemCommand("Xe hoa VIP", "Transport", "Chiếc", 5_000_000m, true, true), 1);
 
         Assert.True(on!.RequiresSupplier);
         Assert.True(kept!.RequiresSupplier); // not sent: unchanged

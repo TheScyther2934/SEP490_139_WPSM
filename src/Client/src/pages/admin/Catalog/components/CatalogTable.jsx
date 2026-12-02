@@ -12,12 +12,12 @@ export default function CatalogTable({ items, total, page, pages, pageSize, onPa
           <TableHead>
             <TableRow>
               <TableCell sx={{ width: 64 }}>Mã</TableCell><TableCell>Tên dịch vụ</TableCell><TableCell>Danh mục</TableCell><TableCell>Đơn vị</TableCell>
-              <TableCell align="right">Giá mặc định</TableCell><TableCell align="center">Trạng thái</TableCell><TableCell align="right">Thao tác</TableCell>
+              <TableCell align="right">Giá mặc định</TableCell><TableCell align="right">Khung giá (hôm nay)</TableCell><TableCell align="center">Trạng thái</TableCell><TableCell align="right">Thao tác</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {items.length === 0 ? (
-              <TableRow><TableCell colSpan={7} align="center" sx={{ py: 4, color: "text.secondary" }}>Không có dịch vụ phù hợp.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4, color: "text.secondary" }}>Không có dịch vụ phù hợp.</TableCell></TableRow>
             ) : items.map((item) => (
               <TableRow key={item.id} hover data-item={item.id}>
                 <TableCell sx={{ color: "primary.main", fontWeight: 600 }}>{item.id}</TableCell>
@@ -28,6 +28,9 @@ export default function CatalogTable({ items, total, page, pages, pageSize, onPa
                 <TableCell>{item.category}</TableCell>
                 <TableCell>{item.unit}</TableCell>
                 <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>{money(item.basePrice)}</TableCell>
+                <TableCell align="right" data-frame sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", color: "text.secondary" }}>
+                  {item.minPrice == null ? "Chưa có" : `${money(item.minPrice)} – ${money(item.maxPrice)}`}
+                </TableCell>
                 <TableCell align="center">
                   <Chip size="small" label={item.active ? "Đang dùng" : "Ngừng dùng"}
                     sx={item.active ? { bgcolor: "success.light", color: "success.main" } : { bgcolor: "#eceff3", color: "text.secondary" }} />

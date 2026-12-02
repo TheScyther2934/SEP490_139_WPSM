@@ -18,6 +18,8 @@ public static class AdminEndpoints
         var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
         admin.MapGet("/dashboard", async (IAdminRepository repo, CancellationToken ct) => Results.Ok(await repo.GetDashboardAsync(ct)));
         admin.MapGet("/reports", async (DateOnly from, DateOnly to, IAdminRepository repo, CancellationToken ct) => Results.Ok(await repo.GetReportAsync(from, to, ct)));
+        admin.MapGet("/reports/net-revenue/customers", async (DateOnly from, DateOnly to, IAdminRepository repo, CancellationToken ct) =>
+            Results.Ok(await repo.GetRevenueByCustomerAsync(from, to, ct)));
         // Admin oversight of every project: search/filter list and read-only detail (creator, operators, status, contract, evidence).
         admin.MapGet("/projects", async (string? search, string? status, int? hallId, int? managerId, DateOnly? from, DateOnly? to, string? sort,
             int? page, int? pageSize, IAdminProjectRepository repo, CancellationToken ct) =>

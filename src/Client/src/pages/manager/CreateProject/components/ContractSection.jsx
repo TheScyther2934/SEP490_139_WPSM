@@ -7,7 +7,7 @@ export default function ContractSection({ form, errors, onChange, halls, hallsLo
   return (
     <Card>
       <CardContent>
-        <Typography variant="h6">2. Sảnh, ngày cưới và ca tiệc</Typography>
+        <Typography variant="h6">2. Sảnh, số bàn, ngày cưới và ca tiệc</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Chỉ ký hợp đồng khi ngày cưới cách hôm nay từ {dateVi(window.min)} đến {dateVi(window.max)} (không đặt quá sớm hay quá muộn).
         </Typography>
@@ -22,6 +22,10 @@ export default function ContractSection({ form, errors, onChange, halls, hallsLo
               <MenuItem key={h.hallId} value={h.name}>{h.name} – {h.minCapacity}~{h.maxCapacity} khách – {money(h.basePrice)}</MenuItem>
             ))}
           </TextField>
+          <TextField id="tableCount" label="Số bàn" type="number" value={form.tableCount} disabled={disabled || !hall}
+            onChange={(e) => onChange("tableCount", e.target.value)} error={!!errors.tableCount}
+            helperText={errors.tableCount ?? (hall ? `${hall.name} nhận ${hall.minTables}–${hall.maxTables} bàn (10 khách một bàn). Thực đơn, đồ uống, ghế… trong gói nhân theo số bàn.` : "Chọn sảnh trước.")}
+            slotProps={{ htmlInput: { min: hall?.minTables, max: hall?.maxTables, inputMode: "numeric" } }} />
           <Box>
             <Typography variant="body2" color="text.secondary" gutterBottom>Ca tiệc</Typography>
             {hall && form.eventDate ? (

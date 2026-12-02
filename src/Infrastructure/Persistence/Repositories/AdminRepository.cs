@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Application.Persistence;
 using Domain.Entities;
 using Domain.Rules;
+using Domain.Services;
 
 namespace Infrastructure.Persistence.Repositories;
 
@@ -33,7 +34,9 @@ public sealed class AdminRepository(WpsmDbContext db) : IAdminRepository
             .SumAsync(x => x.Amount ?? 0, cancellationToken);
         var alerts = await GetOverdueAlertsAsync(cancellationToken);
         return new AdminDashboardView(
-            await db.WeddingProjects.CountAsync(x => x.EventDate >= today && x.EventDate <= today.AddDays(30) && x.Status != "Closed" && x.Status != "Cancelled", cancellationToken),
+            // Same set as the event list opened from the card: ?status=Active&from=today&to=today+30.
+            await db.WeddingProjects.CountAsync(x => x.EventDate >= today && x.EventDate <= today.AddDays(30)
+                && (x.Status == EventStatus.Adjusting || x.Status == EventStatus.Locked), cancellationToken),
             Percent(halls.Sum(x => x.Booked), halls.Sum(x => x.Available)),
             revenue,
             await db.AddonContracts.CountAsync(x => x.Status == "PendingCustomer", cancellationToken),
@@ -42,10 +45,49 @@ public sealed class AdminRepository(WpsmDbContext db) : IAdminRepository
             alerts.Take(5).ToList());
     }
 
-    public async Task<AdminReportView> GetReportAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    private static void EnsureRange(DateOnly from, DateOnly to)
     {
         if (from > to) throw new InvalidOperationException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
         if (to.DayNumber - from.DayNumber > 731) throw new InvalidOperationException("Khoảng thời gian báo cáo tối đa 2 năm.");
+    }
+
+    /// <summary>The events counted in net revenue: held in the range and not cancelled (monthly rows and the customer table).</summary>
+    private IQueryable<WeddingProject> RevenueProjects(DateOnly from, DateOnly to) =>
+        db.WeddingProjects.AsNoTracking().Where(x => x.EventDate >= from && x.EventDate <= to && x.Status != "Cancelled");
+
+    public async Task<IReadOnlyList<CustomerRevenueRow>> GetRevenueByCustomerAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        EnsureRange(from, to);
+        var projects = await RevenueProjects(from, to).OrderBy(x => x.EventDate)
+            .Select(x => new
+            {
+                x.CustomerId, CustomerName = x.Customer.FullName, x.Customer.Phone, x.Customer.Email,
+                x.ProjectCode, Hall = x.Hall.Name, Slot = x.Slot.SlotName, x.EventDate, x.Status, ContractValue = x.CurrentTotal,
+                Addons = x.AddonContracts.Where(a => a.Status == "Confirmed").SelectMany(a => a.Items).Sum(i => (decimal?)(i.Quantity * i.UnitPrice)) ?? 0,
+                Payments = x.Payments.Where(p => p.Status == "Paid").OrderBy(p => p.PaidDate)
+                    .Select(p => new { p.PaymentType, p.PaymentMethod, Amount = p.Amount ?? 0, p.PaidDate, RecordedBy = p.RecordedByNavigation!.FullName })
+                    .ToList()
+            }).ToListAsync(cancellationToken);
+
+        return projects.GroupBy(x => x.CustomerId).Select(g =>
+        {
+            var events = g.Select(p =>
+            {
+                var received = p.Payments.Sum(x => x.Amount);
+                return new CustomerRevenueEventView(p.ProjectCode, p.Hall, p.Slot, p.EventDate, p.Status, p.ContractValue, p.Addons, received,
+                    Math.Max(0, p.ContractValue + p.Addons - received));
+            }).ToList();
+            var payments = g.SelectMany(p => p.Payments.Select(x =>
+                new CustomerRevenuePaymentView(p.ProjectCode, PaymentKinds.Label(x.PaymentType), x.PaymentMethod, x.Amount, x.PaidDate, x.RecordedBy))).ToList();
+            var first = g.First();
+            return new CustomerRevenueRow(g.Key, first.CustomerName, first.Phone, first.Email,
+                events.Sum(e => e.ContractValue), events.Sum(e => e.AddonValue), events.Sum(e => e.Received), events.Sum(e => e.Outstanding), events, payments);
+        }).OrderByDescending(x => x.Outstanding).ThenBy(x => x.CustomerName).ToList();
+    }
+
+    public async Task<AdminReportView> GetReportAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        EnsureRange(from, to);
         var halls = await GetHallUtilizationAsync(from, to, cancellationToken);
         var revenue = await GetNetRevenueAsync(from, to, cancellationToken);
         var (addons, events) = await GetEventStatisticsAsync(from, to, cancellationToken);
@@ -72,7 +114,7 @@ public sealed class AdminRepository(WpsmDbContext db) : IAdminRepository
 
     private async Task<IReadOnlyList<NetRevenueRow>> GetNetRevenueAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
-        var projects = await db.WeddingProjects.AsNoTracking().Where(x => x.EventDate >= from && x.EventDate <= to && x.Status != "Cancelled")
+        var projects = await RevenueProjects(from, to)
             .Select(x => new
             {
                 x.EventDate, ContractValue = x.CurrentTotal,

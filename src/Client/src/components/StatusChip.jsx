@@ -9,6 +9,8 @@ const PROJECT = {
   Settled: { label: "Đã tất toán", color: "success" },
   Closed: { label: "Đã đóng", color: "default" },
   Cancelled: { label: "Đã hủy", color: "error" },
+  // List filter only (Admin event list): Adjusting or Locked, never stored on an event.
+  Active: { label: "Đang chuẩn bị (điều chỉnh, đã chốt)", color: "info" },
 };
 const TASK = {
   Done: { label: "Đã hoàn thành", color: "success" },

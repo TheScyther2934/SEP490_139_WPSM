@@ -78,4 +78,12 @@ public partial class WeddingProject
     public virtual SettlementInvoice? SettlementInvoice { get; set; }
 
     public virtual EventTerms? Terms { get; set; }
+
+    /// <summary>The combo the contract started from (null: services chosen one by one). The lines may differ from it.</summary>
+    public int? PackageId { get; set; }
+
+    /// <summary>Tables booked at signing (10 guests a table); null for events signed before packages.</summary>
+    public int? TableCount { get; set; }
+
+    public virtual ServicePackage? Package { get; set; }
 }

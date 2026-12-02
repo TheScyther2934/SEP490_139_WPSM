@@ -16,7 +16,7 @@ export default function PriceFrameTable({ frames, onEdit, onHistory }) {
           {frames.length === 0 ? (
             <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4, color: "text.secondary" }}>Không có khung giá phù hợp.</TableCell></TableRow>
           ) : frames.map((f) => (
-            <TableRow key={f.id} hover>
+            <TableRow key={f.id} hover data-frame-item={f.catalogItemId}>
               <TableCell sx={{ color: "primary.main", fontWeight: 600 }}>{f.id}</TableCell>
               <TableCell sx={{ fontWeight: 500 }}>{f.serviceName}</TableCell>
               <TableCell>{f.variant}</TableCell>

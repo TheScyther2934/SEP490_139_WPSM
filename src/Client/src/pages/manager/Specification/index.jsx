@@ -42,7 +42,9 @@ export default function Specification() {
 
   const readOnly = !project.canAdjust;
   const savedIds = new Set((project.specification ?? []).map((s) => Number(s.catalogItemId)));
-  const rowsValid = rows.length > 0 && rows.every((r) => !lineError(r, priceFrames, catalog, !savedIds.has(Number(r.catalogItemId))));
+  // Price each service was signed with: a line kept at it is not checked against the price frame again.
+  const signedPrice = (id) => (project.specification ?? []).find((s) => Number(s.catalogItemId) === Number(id))?.unitPrice;
+  const rowsValid = rows.length > 0 && rows.every((r) => !lineError(r, priceFrames, catalog, !savedIds.has(Number(r.catalogItemId)), signedPrice(r.catalogItemId)));
   const total = specTotal(rows);
   const belowFloor = total < project.minimumTotal;
   const dirty = JSON.stringify(rows.map((r) => [r.catalogItemId, Number(r.quantity), Number(r.unitPrice), r.description]))
@@ -105,7 +107,7 @@ export default function Specification() {
       )}
       <SpecSummary signedValue={project.baseValue} savedTotal={project.currentTotal} total={total} minimumTotal={project.minimumTotal} />
       <SpecTable rows={rows} priceFrames={priceFrames} catalog={catalog} readOnly={readOnly} onChange={change} onRemove={remove} total={total}
-        isNew={(id) => !savedIds.has(Number(id))} />
+        isNew={(id) => !savedIds.has(Number(id))} signedPrice={signedPrice} />
 
       <CatalogPickerDialog open={pickerOpen} catalog={catalog} priceFrames={priceFrames}
         selectedIds={new Set(rows.map((r) => Number(r.catalogItemId)))} onAdd={add} onClose={() => setPickerOpen(false)} />

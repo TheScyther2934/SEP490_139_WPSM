@@ -12,6 +12,8 @@ public interface IEventBookingStore
     Task<bool> IsActiveManagerAsync(int managerId, CancellationToken cancellationToken = default);
     Task<Hall?> GetActiveHallAsync(string name, CancellationToken cancellationToken = default);
     Task<Slot?> GetSlotAsync(int hallId, string slotName, CancellationToken cancellationToken = default);
+    /// <summary>The combo, untracked, or null.</summary>
+    Task<ServicePackage?> GetPackageAsync(int packageId, CancellationToken cancellationToken = default);
     /// <summary>True when an event that is not cancelled already uses this slot on this date.</summary>
     Task<bool> IsSlotTakenAsync(int slotId, DateOnly eventDate, CancellationToken cancellationToken = default);
     /// <summary>The policy in force today and the effective date of its newest row (null: built-in defaults).</summary>
@@ -55,6 +57,15 @@ public sealed class BookEvent(IEventBookingStore store, IPasswordService passwor
             ?? throw new BusinessRuleException("Không tìm thấy sảnh đang hoạt động. Hãy kiểm tra danh mục sảnh trong database.");
         var slot = await store.GetSlotAsync(hall.HallId, EventBookingPolicy.NormalizeSlot(command.Slot), cancellationToken)
             ?? throw new BusinessRuleException("Ca tiệc không tồn tại cho sảnh đã chọn.");
+        // A combo (any hall) must be on; the tables follow the hall capacity. Tables are required with a combo
+        // (the form always sends them); older API clients without a combo may leave them out.
+        if (command.PackageId is { } packageId)
+        {
+            var package = await store.GetPackageAsync(packageId, cancellationToken);
+            PackagePolicy.EnsureOffered(package is not null, package?.IsActive ?? false);
+        }
+        if (command.PackageId is not null || command.TableCount is not null)
+            PackagePolicy.EnsureTableCount(command.TableCount, hall.MinCapacity, hall.MaxCapacity, hall.Name);
         EventBookingPolicy.EnsurePaymentMethod(command.PaymentMethod);
         EventBookingPolicy.EnsureSlotFree(await store.IsSlotTakenAsync(slot.SlotId, command.EventDate, cancellationToken));
 
@@ -89,7 +100,7 @@ public sealed class BookEvent(IEventBookingStore store, IPasswordService passwor
         var code = EventBookingPolicy.NextProjectCode(now.Year, await store.GetProjectCodesAsync($"WPSM-{now.Year}-", cancellationToken));
         var described = lines.Select(l => (l, string.IsNullOrWhiteSpace(l.Description) ? names[l.CatalogItemId] : l.Description.Trim())).ToList();
         var project = WeddingProject.Book(code, account, managerId, hall.HallId, slot.SlotId, command.EventDate, described, deposit, command.PaymentMethod, now, todayVn,
-            EventTerms.Capture(policy, policyEffectiveFrom, now));
+            EventTerms.Capture(policy, policyEffectiveFrom, now), command.PackageId, command.TableCount);
         store.Add(project);
         // Saved first so the event and the account have their keys; the messages below refer to them.
         await unitOfWork.SaveChangesAsync(cancellationToken);

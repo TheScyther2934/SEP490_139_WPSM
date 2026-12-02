@@ -68,9 +68,14 @@ public static class EventStagePolicy
             throw new BusinessRuleException("Có dịch vụ không còn hoạt động trong bảng dịch vụ.");
     }
 
-    /// <summary>The unit price stays within the price frame in force (when the service has one).</summary>
-    public static void EnsureWithinFrame(string serviceName, decimal unitPrice, decimal? min, decimal? max)
+    /// <summary>
+    /// The unit price stays within the price frame in force (when the service has one). A line kept at the price it was signed with
+    /// is not checked again (<paramref name="signedPrice"/>): the hall rent is signed at the hall's own price (Halls.BasePrice), not
+    /// inside the "Hall" service frame, and a frame changed by the Admin after signing does not reopen agreed prices.
+    /// </summary>
+    public static void EnsureWithinFrame(string serviceName, decimal unitPrice, decimal? min, decimal? max, decimal? signedPrice = null)
     {
+        if (signedPrice == unitPrice) return;
         if (min is null || max is null || (unitPrice >= min && unitPrice <= max)) return;
         throw new BusinessRuleException($"Đơn giá của '{serviceName}' phải trong khoảng {min:N0} - {EventStageRules.Vnd(max.Value)}.");
     }

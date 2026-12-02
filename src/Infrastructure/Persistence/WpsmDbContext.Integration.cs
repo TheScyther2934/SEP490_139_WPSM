@@ -36,6 +36,12 @@ public partial class WpsmDbContext
 
     public virtual DbSet<EventTerms> EventTerms { get; set; }
 
+    public virtual DbSet<ServicePackage> ServicePackages { get; set; }
+
+    public virtual DbSet<ServicePackageItem> ServicePackageItems { get; set; }
+
+    public virtual DbSet<ServiceCategory> ServiceCategories { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<ProjectManager>(entity =>
@@ -215,6 +221,45 @@ public partial class WpsmDbContext
             entity.HasOne(d => d.SpecItem).WithMany().HasForeignKey(d => d.SpecItemId).OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne(d => d.File).WithMany().HasForeignKey(d => d.FileId).OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne(d => d.UploadedByNavigation).WithMany().HasForeignKey(d => d.UploadedBy).OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        // Combos shared by every hall; lines priced at the current default price of their service.
+        modelBuilder.Entity<ServicePackage>(entity =>
+        {
+            entity.ToTable("ServicePackages", t => t.HasCheckConstraint("CK_ServicePackages_Suggested", "\"SuggestedFromGuests\" BETWEEN 0 AND 5000"));
+            entity.HasKey(e => e.PackageId);
+            entity.HasIndex(e => e.Name, "UQ_ServicePackages_Name").IsUnique();
+            entity.Property(e => e.Name).HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(300);
+            entity.Property(e => e.UpdatedAt).HasPrecision(0).HasDefaultValueSql(UtcNowSql);
+            entity.HasOne<User>().WithMany().HasForeignKey(d => d.UpdatedBy).OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        // Categories of the service catalog (A-22): services store the code.
+        modelBuilder.Entity<ServiceCategory>(entity =>
+        {
+            entity.ToTable("ServiceCategories");
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasMaxLength(30);
+            entity.Property(e => e.DisplayName).HasMaxLength(50);
+            entity.HasIndex(e => e.DisplayName, "UQ_ServiceCategories_DisplayName").IsUnique();
+        });
+        modelBuilder.Entity<ServiceCatalogItem>()
+            .HasOne<ServiceCategory>().WithMany().HasForeignKey(e => e.Category).HasPrincipalKey(c => c.Code).OnDelete(DeleteBehavior.ClientSetNull);
+
+        modelBuilder.Entity<ServicePackageItem>(entity =>
+        {
+            entity.ToTable("ServicePackageItems", t => t.HasCheckConstraint("CK_ServicePackageItems_Quantity", "\"Quantity\" BETWEEN 1 AND 1000"));
+            entity.HasKey(e => e.PackageItemId);
+            entity.HasIndex(e => new { e.PackageId, e.CatalogItemId }, "UQ_ServicePackageItems_Package_Item").IsUnique();
+            entity.HasOne(d => d.Package).WithMany(p => p.Items).HasForeignKey(d => d.PackageId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(d => d.CatalogItem).WithMany().HasForeignKey(d => d.CatalogItemId).OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        modelBuilder.Entity<WeddingProject>(entity =>
+        {
+            entity.ToTable(t => t.HasCheckConstraint("CK_WeddingProjects_TableCount", "\"TableCount\" IS NULL OR \"TableCount\" > 0"));
+            entity.HasOne(d => d.Package).WithMany().HasForeignKey(d => d.PackageId).OnDelete(DeleteBehavior.ClientSetNull);
         });
 
         modelBuilder.Entity<EventTerms>(entity =>

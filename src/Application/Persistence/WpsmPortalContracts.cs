@@ -83,8 +83,11 @@ public sealed record SpecificationLineView(
     decimal LineTotal);
 
 /// <summary>RequiresSupplier: the event must carry a supplier evidence for this service (supplier tab, before settlement).</summary>
-public sealed record CatalogItemView(string Id, string Name, string Category, string Unit, decimal BasePrice, bool Active, bool RequiresSupplier = false);
-public sealed record PriceFrameView(string Id, string ServiceName, string Variant, decimal MinPrice, decimal MaxPrice, string Currency, int CatalogItemId = 0);
+/// <summary>A catalog service; MinPrice/MaxPrice is its price frame in force today (null when it has none).</summary>
+public sealed record CatalogItemView(string Id, string Name, string Category, string Unit, decimal BasePrice, bool Active, bool RequiresSupplier = false,
+    decimal? MinPrice = null, decimal? MaxPrice = null);
+public sealed record PriceFrameView(string Id, string ServiceName, string Variant, decimal MinPrice, decimal MaxPrice, string Currency, int CatalogItemId = 0,
+    decimal? DefaultPrice = null);
 /// <summary>Event rules Admin can change (PolicyConfigs) plus the hotline shown to customers.</summary>
 /// <summary>
 /// The policy in force. Stamp identifies these values: the create-event form sends it back so signing stops when the policy changed
@@ -111,7 +114,9 @@ public sealed record CreateProjectCommand(
     string PaymentMethod,
     string? ReceiptFilePath,
     IReadOnlyList<SpecificationLineCommand>? Items = null,
-    string? PolicyStamp = null);
+    string? PolicyStamp = null,
+    int? PackageId = null,
+    int? TableCount = null);
 public sealed record CreatedProjectView(WeddingProjectView Project, string? TemporaryPassword);
 
 /// <summary>Stage 2 adjustment: the new service lines and the note explaining what the customer asked for (required).</summary>
@@ -161,5 +166,7 @@ public sealed record DashboardPhotoView(
     public string ImageUrl { get; init; } = "";
 }
 
-public sealed record HallView(int HallId, string Name, int MinCapacity, int MaxCapacity, decimal BasePrice, string Status, IReadOnlyList<SlotView> Slots);
+/// <summary>A hall offered for a new contract: MinTables–MaxTables at 10 guests a table, and the combo suggested for its size.</summary>
+public sealed record HallView(int HallId, string Name, int MinCapacity, int MaxCapacity, decimal BasePrice, string Status, IReadOnlyList<SlotView> Slots,
+    int MinTables = 0, int MaxTables = 0, int? SuggestedPackageId = null);
 public sealed record SlotView(int SlotId, string SlotName, TimeOnly StartTime, TimeOnly EndTime, bool Available);

@@ -1186,6 +1186,115 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("ServiceCatalogItems");
                 });
 
+            modelBuilder.Entity("Domain.Entities.ServiceCategory", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex(new[] { "DisplayName" }, "UQ_ServiceCategories_DisplayName")
+                        .IsUnique();
+
+                    b.ToTable("ServiceCategories", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Entities.ServicePackage", b =>
+                {
+                    b.Property<int>("PackageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PackageId"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SuggestedFromGuests")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("UpdatedBy")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PackageId");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex(new[] { "Name" }, "UQ_ServicePackages_Name")
+                        .IsUnique();
+
+                    b.ToTable("ServicePackages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ServicePackages_Suggested", "\"SuggestedFromGuests\" BETWEEN 0 AND 5000");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Entities.ServicePackageItem", b =>
+                {
+                    b.Property<int>("PackageItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PackageItemId"));
+
+                    b.Property<int>("CatalogItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PackageId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("PerTable")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PackageItemId");
+
+                    b.HasIndex("CatalogItemId");
+
+                    b.HasIndex(new[] { "PackageId", "CatalogItemId" }, "UQ_ServicePackageItems_Package_Item")
+                        .IsUnique();
+
+                    b.ToTable("ServicePackageItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ServicePackageItems_Quantity", "\"Quantity\" BETWEEN 1 AND 1000");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.SettlementInvoice", b =>
                 {
                     b.Property<int>("InvoiceId")
@@ -1691,6 +1800,9 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<int>("ManagerId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PackageId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ProjectCode")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1706,11 +1818,16 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Adjusting");
 
+                    b.Property<int?>("TableCount")
+                        .HasColumnType("integer");
+
                     b.HasKey("ProjectId");
 
                     b.HasIndex("CancelledBy");
 
                     b.HasIndex("CreatedBy");
+
+                    b.HasIndex("PackageId");
 
                     b.HasIndex("SlotId", "HallId");
 
@@ -1729,7 +1846,10 @@ namespace Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasFilter("\"Status\" <> 'Cancelled'");
 
-                    b.ToTable("WeddingProjects");
+                    b.ToTable("WeddingProjects", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeddingProjects_TableCount", "\"TableCount\" IS NULL OR \"TableCount\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.AddonContract", b =>
@@ -2062,6 +2182,40 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Resource");
                 });
 
+            modelBuilder.Entity("Domain.Entities.ServiceCatalogItem", b =>
+                {
+                    b.HasOne("Domain.Entities.ServiceCategory", null)
+                        .WithMany()
+                        .HasForeignKey("Category")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Entities.ServicePackage", b =>
+                {
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Entities.ServicePackageItem", b =>
+                {
+                    b.HasOne("Domain.Entities.ServiceCatalogItem", "CatalogItem")
+                        .WithMany()
+                        .HasForeignKey("CatalogItemId")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.ServicePackage", "Package")
+                        .WithMany("Items")
+                        .HasForeignKey("PackageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CatalogItem");
+
+                    b.Navigation("Package");
+                });
+
             modelBuilder.Entity("Domain.Entities.SettlementInvoice", b =>
                 {
                     b.HasOne("Domain.Entities.WeddingProject", "Project")
@@ -2209,6 +2363,10 @@ namespace Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_Projects_Manager");
 
+                    b.HasOne("Domain.Entities.ServicePackage", "Package")
+                        .WithMany()
+                        .HasForeignKey("PackageId");
+
                     b.HasOne("Domain.Entities.Slot", "Slot")
                         .WithMany("WeddingProjects")
                         .HasForeignKey("SlotId", "HallId")
@@ -2223,6 +2381,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Hall");
 
                     b.Navigation("Manager");
+
+                    b.Navigation("Package");
 
                     b.Navigation("Slot");
                 });
@@ -2263,6 +2423,11 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("PriceFrames");
 
                     b.Navigation("SpecItems");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ServicePackage", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Domain.Entities.SettlementInvoice", b =>

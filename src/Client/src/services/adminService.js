@@ -5,6 +5,8 @@ import { ENDPOINTS } from "../api/endpoints";
 export const adminService = {
   getDashboard: () => axiosClient.get(ENDPOINTS.admin.dashboard).then((r) => r.data),
   getReport: (from, to) => axiosClient.get(ENDPOINTS.admin.reports, { params: { from, to } }).then((r) => r.data),
+  // A-11 by customer (events held in the range, all their payments).
+  getRevenueByCustomer: (from, to) => axiosClient.get(ENDPOINTS.admin.revenueByCustomer, { params: { from, to } }).then((r) => r.data),
   // Admin projects: server-side search, filters and paging.
   getProjects: (params) => axiosClient.get(ENDPOINTS.admin.projects, { params }).then((r) => r.data),
   getProjectFilters: () => axiosClient.get(ENDPOINTS.admin.projectFilters).then((r) => r.data),
@@ -30,4 +32,11 @@ export const adminService = {
   createHall: (body) => axiosClient.post(ENDPOINTS.admin.halls, body).then((r) => r.data),
   updateHall: (id, body) => axiosClient.put(ENDPOINTS.admin.hall(id), body).then((r) => r.data),
   setHallStatus: (id, active) => axiosClient.put(ENDPOINTS.admin.hallStatus(id), { active }).then((r) => r.data),
+  // A-21 combos (shared by every hall) and A-22 service categories.
+  getPackages: () => axiosClient.get(ENDPOINTS.admin.packages).then((r) => r.data),
+  createPackage: (body) => axiosClient.post(ENDPOINTS.admin.packages, body).then((r) => r.data),
+  updatePackage: (id, body) => axiosClient.put(ENDPOINTS.admin.package(id), body).then((r) => r.data),
+  getServiceCategories: () => axiosClient.get(ENDPOINTS.admin.serviceCategories).then((r) => r.data),
+  createServiceCategory: (body) => axiosClient.post(ENDPOINTS.admin.serviceCategories, body).then((r) => r.data),
+  updateServiceCategory: (code, body) => axiosClient.put(ENDPOINTS.admin.serviceCategory(code), body).then((r) => r.data),
 };
