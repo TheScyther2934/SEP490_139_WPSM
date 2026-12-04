@@ -94,7 +94,7 @@ public sealed record PriceFrameView(string Id, string ServiceName, string Varian
 /// meanwhile. EventsOnOlderTerms: running events signed with other values (they keep them).
 /// </summary>
 public sealed record PolicyView(decimal DepositRatio, decimal MaxDecreaseRatio, int BookingMinDays, int BookingMaxDays,
-    int LockDays, int SupplierDeadlineDays, int SettlementDueDays, string Hotline)
+    int LockDays, int SupplierDeadlineDays, int SettlementDueDays, string Hotline, int DepositTransferDays = 3)
 {
     public string Stamp { get; init; } = "";
     public DateOnly? EffectiveFrom { get; init; }
@@ -126,10 +126,11 @@ public sealed record SpecificationLineCommand(int CatalogItemId, string Descript
 public sealed record CatalogItemCommand(string Name, string Category, string Unit, decimal BasePrice, bool Active, bool? RequiresSupplier = null);
 public sealed record PriceFrameCommand(decimal MinPrice, decimal MaxPrice, DateOnly? EffectiveFrom = null);
 public sealed record PolicyCommand(decimal DepositRatio, decimal MaxDecreaseRatio, int BookingMinDays, int BookingMaxDays,
-    int LockDays, int SupplierDeadlineDays, int SettlementDueDays, string? Hotline = null, DateOnly? EffectiveFrom = null);
+    int LockDays, int SupplierDeadlineDays, int SettlementDueDays, string? Hotline = null, DateOnly? EffectiveFrom = null, int? DepositTransferDays = null);
 public sealed record ProfileCommand(string FullName, string Phone);
 
-public sealed record AccountView(int UserId, string Email, string FullName, string? Phone, string Role, string Status, string PasswordHash, bool MustChangePassword);
+public sealed record AccountView(int UserId, string Email, string FullName, string? Phone, string Role, string Status, string PasswordHash, bool MustChangePassword,
+    bool IsSuperAdmin = false);
 
 // ── C-01 Customer Dashboard ─────────────────────────────────────────────────
 public sealed record CustomerDashboardView(

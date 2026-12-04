@@ -42,8 +42,24 @@ public partial class WpsmDbContext
 
     public virtual DbSet<ServiceCategory> ServiceCategories { get; set; }
 
+    public virtual DbSet<PaymentAccount> PaymentAccounts { get; set; }
+
+    public virtual DbSet<PaymentRequest> PaymentRequests { get; set; }
+
+    public virtual DbSet<BankTransaction> BankTransactions { get; set; }
+
+    public virtual DbSet<PaymentLog> PaymentLogs { get; set; }
+
+    public virtual DbSet<PaymentIssue> PaymentIssues { get; set; }
+
+    public virtual DbSet<PaymentEvidence> PaymentEvidences { get; set; }
+
+    public virtual DbSet<ContractDraft> ContractDrafts { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        MapPayments(modelBuilder);
+
         modelBuilder.Entity<ProjectManager>(entity =>
         {
             entity.ToTable("ProjectManagers");
@@ -255,6 +271,9 @@ public partial class WpsmDbContext
             entity.HasOne(d => d.Package).WithMany(p => p.Items).HasForeignKey(d => d.PackageId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(d => d.CatalogItem).WithMany().HasForeignKey(d => d.CatalogItemId).OnDelete(DeleteBehavior.ClientSetNull);
         });
+
+        // Super Admin is a flag on Admin accounts only.
+        modelBuilder.Entity<User>(entity => entity.ToTable(t => t.HasCheckConstraint("CK_Users_SuperAdmin", "NOT \"IsSuperAdmin\" OR \"Role\" = 'Admin'")));
 
         modelBuilder.Entity<WeddingProject>(entity =>
         {

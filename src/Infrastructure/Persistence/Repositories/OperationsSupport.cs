@@ -98,5 +98,8 @@ public static class OperationsSupport
         public const string CustomerPayments = "/customer/payments";
         public const string CustomerOverview = "/customer/overview";
         public const string CustomerContract = "/customer/contract";
+        /// <summary>Contracts waiting for the deposit (transfer from home), or cancelled before the event existed.</summary>
+        public const string CustomerContracts = "/customer/contracts";
+        public const string ManagerHome = "/manager/dashboard";
     }
 }

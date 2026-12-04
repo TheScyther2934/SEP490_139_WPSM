@@ -33,7 +33,9 @@ public sealed class ProjectRepository(WpsmDbContext db, ProjectReadModel readMod
         var halls = await db.Halls.AsNoTracking().Where(h => h.Status == "Active").OrderBy(h => h.Name)
             .Select(h => new HallView(h.HallId, h.Name, h.MinCapacity, h.MaxCapacity, h.BasePrice, h.Status,
                 h.Slots.Select(s => new SlotView(s.SlotId, s.SlotName, s.StartTime, s.EndTime,
-                    date == null || !s.WeddingProjects.Any(p => p.EventDate == date && p.Status != "Cancelled"))).ToList(), 0, 0, null))
+                    // Free = no event and no deposit request holding it (an issued contract draft holds its slot for 3 days).
+                    date == null || (!s.WeddingProjects.Any(p => p.EventDate == date && p.Status != "Cancelled")
+                        && !db.ContractDrafts.Any(d => d.SlotId == s.SlotId && d.EventDate == date && d.Status == "Issued")))).ToList(), 0, 0, null))
             .ToListAsync(cancellationToken);
         // Combos offered now (active, with at least one active service); the hall gets the one suggested for its size.
         var combos = await db.ServicePackages.AsNoTracking().Where(p => p.IsActive && p.Items.Any(i => i.CatalogItem.Status == "Active"))

@@ -155,9 +155,10 @@ async function signIn(browser, email, errors) {
       await ctx.close();
     }
 
-    // Manager: Sảnh Pha Lê suggests Combo Cao cấp; choose Combo Thượng hạng, untick / tick / add, change hall, sign.
-    const { ctx, page } = await signIn(browser, "manager@test.local", errors);
-    await page.goto(`${BASE}/manager/projects/new`, { waitUntil: "networkidle2" });
+    // Accountant contract editor (payment flow step 2): Sảnh Pha Lê suggests Combo Cao cấp; choose Combo Thượng hạng, untick / tick / add,
+    // change hall, save the draft.
+    const { ctx, page } = await signIn(browser, "admin@test.local", errors);
+    await page.goto(`${BASE}/admin/contracts/new`, { waitUntil: "networkidle2" });
     await page.waitForSelector("#customerPhone", { visible: true, timeout: 10000 });
     await page.type("#coupleName", "Khách Chọn Combo");
     await page.type("#customerEmail", `combo${stamp}@example.com`);
@@ -167,6 +168,8 @@ async function signIn(browser, email, errors) {
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }, signDay);
     await page.waitForFunction(() => document.querySelector("#hallSelect") && !document.querySelector("#hallSelect").getAttribute("aria-disabled"), { timeout: 10000 }).catch(() => {});
+    // The hall list reloads for the new date: choosing while it reloads can miss the option.
+    await page.waitForNetworkIdle({ idleTime: 400, timeout: 10000 }).catch(() => {});
     const chooseHall = async (name) => {
       await (await page.waitForSelector("#hallSelect", { visible: true })).click();
       await click(page, `//li[@role="option"][starts-with(normalize-space(.), "${name} –")]`);
@@ -210,24 +213,26 @@ async function signIn(browser, email, errors) {
 
     const slot = await page.waitForSelector('input[type="radio"]:not([disabled])', { timeout: 8000 }).catch(() => null);
     if (slot) await slot.click();
-    await page.click("#depositPaymentMethod");
-    await click(page, '//li[@data-value="Cash"]');
+    await page.click("#draftManager");
+    await click(page, '//li[@role="option"][contains(normalize-space(.), "manager@test.local")]');
     await page.waitForFunction(() => !document.querySelector('[role="listbox"]'), { timeout: 5000 }).catch(() => {});
-    await typeInto(page, "#depositAmount", String(Math.ceil((await totalOf(page)) * 0.3)));
-    await click(page, '//button[normalize-space(.)="Xác nhận & tạo sự kiện"]');
-    const confirm = await page.waitForSelector("#createProjectConfirmSubmit", { visible: true, timeout: 8000 }).catch(() => null);
-    if (!confirm) console.log("form errors:", await page.$$eval(".Mui-error, [role=alert]", (els) => [...new Set(els.map((e) => e.innerText.trim()).filter(Boolean))].join(" | ")));
-    const summary = await page.$eval("#createProjectConfirmSummary", (e) => e.innerText).catch(() => "");
-    check("UI: the confirmation names the combo and the changes", summary.includes("Combo Thượng hạng (bỏ 1, thêm 1)") && summary.includes("35 bàn"), summary);
-    if (confirm) await confirm.click();
-    const success = await page.waitForSelector("#createProjectSuccess", { timeout: 15000 }).catch(() => null);
-    const code = success ? ((await page.$eval("#createProjectSuccess", (e) => e.innerText)).match(/Đã tạo (\S+)/) || [])[1] : null;
-    check("UI: the contract is signed", !!code);
-    const detail = code ? (await api(manager, `projects/${code}`)).body : null;
-    const ids = (detail?.specification ?? []).map((s) => s.catalogItemId);
+    await page.click("#saveDraft");
+    const saved = await page.waitForFunction(() => /\/admin\/contracts\/\d+$/.test(location.pathname), { timeout: 15000 }).then(() => true).catch(() => false);
+    if (!saved) console.log("form errors:", await page.$$eval(".Mui-error, [role=alert]", (els) => [...new Set(els.map((e) => e.innerText.trim()).filter(Boolean))].join(" | ")));
+    check("UI: the contract draft is saved", saved);
+    const draftId = saved ? await page.evaluate(() => location.pathname.split("/").pop()) : null;
+    const draft = draftId ? (await api(admin, `admin/contract-drafts/${draftId}`)).body : null;
+    const items = draft?.contract?.items ?? [];
+    const ids = items.map((s) => s.catalogItemId);
     const menu = lux.items.find((i) => i.perTable && i.quantity === 1 && i.category === "Ẩm thực");
-    check("API: the signed lines drop the car, add the standard menu, follow 35 tables", !ids.includes(car.catalogItemId) && ids.includes(Number(standardMenu.id))
-      && detail.specification.find((s) => s.catalogItemId === menu.catalogItemId)?.quantity === 35, JSON.stringify(detail?.specification?.map((s) => [s.catalogItemId, s.quantity])));
+    check("API: the saved lines drop the car, add the standard menu, follow 35 tables", !ids.includes(car.catalogItemId) && ids.includes(Number(standardMenu.id))
+      && items.find((s) => s.catalogItemId === menu.catalogItemId)?.quantity === 35 && draft?.contract?.packageId === lux.packageId && draft?.contract?.tableCount === 35,
+      JSON.stringify(items.map((s) => [s.catalogItemId, s.quantity])));
+    // Opening the draft again shows the combo with the same changes.
+    await page.goto(`${BASE}/admin/contracts/${draftId}/edit`, { waitUntil: "networkidle2" });
+    await page.waitForSelector("#comboStatus", { visible: true, timeout: 10000 }).catch(() => {});
+    check("UI: editing the draft shows the combo and the added service", !!(await page.$(`[data-line="${standardMenu.id}"] [data-added]`))
+      && (await page.$eval("#comboStatus", (e) => e.innerText).catch(() => "")).includes("thêm 1 dịch vụ"));
     await ctx.close();
     check("UI: no page errors", errors.length === 0, errors.join(" | "));
   } finally {

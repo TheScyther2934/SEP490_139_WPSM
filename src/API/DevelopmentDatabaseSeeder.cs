@@ -95,7 +95,8 @@ public sealed class DevelopmentDatabaseSeeder(
                      (EventPolicy.Keys.DepositRatio, defaults.DepositRatio), (EventPolicy.Keys.MaxDecreaseRatio, defaults.MaxDecreaseRatio),
                      (EventPolicy.Keys.BookingMinDays, defaults.BookingMinDays), (EventPolicy.Keys.BookingMaxDays, defaults.BookingMaxDays),
                      (EventPolicy.Keys.LockDays, defaults.LockDays), (EventPolicy.Keys.SupplierDeadlineDays, defaults.SupplierDeadlineDays),
-                     (EventPolicy.Keys.SettlementDueDays, defaults.SettlementDueDays)
+                     (EventPolicy.Keys.SettlementDueDays, defaults.SettlementDueDays),
+                     (EventPolicy.Keys.DepositTransferDays, defaults.DepositTransferDays)
                  })
             if (!await db.PolicyConfigs.AnyAsync(x => x.PolicyType == key, cancellationToken))
                 db.PolicyConfigs.Add(new PolicyConfig { PolicyType = key, Value = value, EffectiveFrom = new DateOnly(2026, 1, 1), UpdatedBy = admin.UserId, UpdatedAt = DateTime.UtcNow });

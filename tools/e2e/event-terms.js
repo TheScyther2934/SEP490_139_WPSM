@@ -3,6 +3,7 @@
 // Runs against the React build served by an API with the development seed (manager@test.local / admin@test.local, password in TEST_PW),
 // on a throwaway PostgreSQL database: it changes the policy in force.
 const puppeteer = require("puppeteer-core");
+const { bookEvent, saveDraft } = require("./lib/book");
 const BASE = process.env.REACT_BASE || "http://localhost:5300";
 const PW = process.env.TEST_PW;
 let bad = 0;
@@ -109,12 +110,12 @@ async function signing(manager, stamp, daysAway) {
       await ctx.close();
     }
 
-    // 3. A form opened before the change cannot sign with the old terms; with the new stamp it signs under the new policy.
-    const stale = await api(manager, "projects", "POST", await signing(manager, before.stamp, 40));
-    check("3 API: signing with the stamp of the old policy is refused", stale.status === 400 && stale.text.includes("vừa được thay đổi"), `${stale.status} ${stale.text.slice(0, 200)}`);
-    const fresh = await api(manager, "projects", "POST", await signing(manager, after.stamp, 41));
-    const created = fresh.body?.project;
-    check("3 API: signing with the current stamp works", fresh.status === 201 && !!created, `${fresh.status} ${fresh.text.slice(0, 300)}`);
+    // 3. An event signed after the change (accountant flow: draft, deposit request, deposit; the deposit is recomputed on the current
+    //    policy when the draft is saved, so there is no stale form stamp any more) follows the new policy.
+    const adminToken = (await api(null, "auth/token", "POST", { email: "admin@test.local", password: PW })).body?.accessToken;
+    const fresh = await bookEvent(BASE, adminToken, await signing(manager, after.stamp, 41));
+    const created = fresh.projectCode ? (await api(manager, `projects/${encodeURIComponent(fresh.projectCode)}`)).body : null;
+    check("3 API: an event is signed after the change", fresh.status === 200 && !!created, `${fresh.step} ${fresh.text?.slice(0, 300)}`);
     check("3 API: the new event uses the new lock days", created?.terms?.lockDays === newLock && created?.terms?.differsFromCurrent === false, JSON.stringify(created?.terms));
     check("3 API: its lock date follows the new policy", created?.lockDate === isoDay(41 - newLock), `${created?.lockDate} vs ${isoDay(41 - newLock)}`);
 

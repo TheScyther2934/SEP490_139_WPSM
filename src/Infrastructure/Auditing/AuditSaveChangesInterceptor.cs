@@ -25,7 +25,8 @@ public interface IAuditActor
 public sealed class AuditSaveChangesInterceptor(IAuditActor actor) : SaveChangesInterceptor
 {
     // Technical tables: noise for people reading the audit log.
-    private static readonly HashSet<Type> Ignored = [typeof(AuditLog), typeof(Notification), typeof(EmailOutboxMessage), typeof(RefreshToken)];
+    // PaymentLog is a log of its own; BankTransaction is the raw provider data (its match is in the payment log).
+    private static readonly HashSet<Type> Ignored = [typeof(AuditLog), typeof(Notification), typeof(EmailOutboxMessage), typeof(RefreshToken), typeof(PaymentLog), typeof(BankTransaction)];
     // Columns that change on their own (reminder stamps, concurrency tokens) or must never be shown.
     private static readonly HashSet<string> SkippedProperties = ["RowVersion", "RemindedAt", "OverdueFlaggedAt"];
     private static readonly HashSet<string> MaskedProperties = ["PasswordHash", "TokenHash", "SecurityStamp"];
@@ -52,6 +53,11 @@ public sealed class AuditSaveChangesInterceptor(IAuditActor actor) : SaveChanges
         [typeof(Payment)] = ("Payment", "Thanh toán"),
         [typeof(SettlementInvoice)] = ("Payment", "Hóa đơn tất toán"),
         [typeof(SettlementInvoiceLine)] = ("Payment", "Dòng hóa đơn"),
+        [typeof(PaymentAccount)] = ("Payment", "Tài khoản nhận tiền"),
+        [typeof(ContractDraft)] = ("Project", "Hợp đồng chờ cọc"),
+        [typeof(PaymentRequest)] = ("Payment", "Phiếu đề nghị thanh toán"),
+        [typeof(PaymentIssue)] = ("Payment", "Vấn đề thanh toán"),
+        [typeof(PaymentEvidence)] = ("Payment", "Chứng từ thanh toán"),
         [typeof(AddonContract)] = ("Addon", "Hợp đồng phát sinh"),
         [typeof(AddonContractItem)] = ("Addon", "Dòng phát sinh"),
         [typeof(ExecutionPhoto)] = ("Upload", "Ảnh minh chứng"),

@@ -27,6 +27,7 @@ export default function PolicyCards({ policy: p, onEdit }) {
           <Row label="Lần 1 · Đặt cọc khi ký hợp đồng" value={`${p.depositRatio}%`} />
           <Row label="Lần 2 · Tất toán sau ngày cưới" value="Phần còn lại + phát sinh" />
           <Row label="Hạn tất toán" value={`${p.settlementDueDays} ngày sau ngày cưới`} />
+          <Row label="Giữ sảnh chờ khách về nhà chuyển khoản cọc" value={<span data-field="deposit-transfer-days">{p.depositTransferDays} ngày</span>} />
         </CardContent>
       </Card>
       <Card>

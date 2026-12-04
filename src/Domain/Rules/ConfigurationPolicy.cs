@@ -163,6 +163,8 @@ public static class ConfigurationPolicy
             throw new BusinessRuleException("Mốc khóa phải ≥ hạn đặt nhà cung cấp và nhỏ hơn số ngày ký tối thiểu.");
         if (p.SettlementDueDays is < 0 or > 90)
             throw new BusinessRuleException("Hạn tất toán phải từ 0 đến 90 ngày sau ngày cưới.");
+        if (p.DepositTransferDays is < 1 or > 30)
+            throw new BusinessRuleException("Số ngày giữ sảnh chờ khách chuyển khoản cọc phải từ 1 đến 30 ngày.");
         return effective;
     }
 
@@ -175,7 +177,8 @@ public static class ConfigurationPolicy
         [EventPolicy.Keys.BookingMaxDays] = p.BookingMaxDays,
         [EventPolicy.Keys.LockDays] = p.LockDays,
         [EventPolicy.Keys.SupplierDeadlineDays] = p.SupplierDeadlineDays,
-        [EventPolicy.Keys.SettlementDueDays] = p.SettlementDueDays
+        [EventPolicy.Keys.SettlementDueDays] = p.SettlementDueDays,
+        [EventPolicy.Keys.DepositTransferDays] = p.DepositTransferDays
     };
 
     /// <summary>Null when not given (the hotline is left as it is); otherwise digits, spaces, dots or +, at most 20 characters.</summary>

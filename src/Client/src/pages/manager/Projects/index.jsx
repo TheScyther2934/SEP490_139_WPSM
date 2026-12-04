@@ -1,13 +1,10 @@
-import { useSearchParams, Link as RouterLink } from "react-router-dom";
-import { Button } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
+import { useSearchParams } from "react-router-dom";
 import PageHeader from "../../../components/PageHeader";
 import DataState from "../../../components/DataState";
 import ProjectFilters from "./components/ProjectFilters";
 import ProjectTable from "./components/ProjectTable";
 import { useAsync } from "../../../hooks/useAsync";
 import { projectService } from "../../../services/projectService";
-import { PATHS } from "../../../routes/paths";
 
 const PAGE_SIZE = 10;
 const KEYS = ["q", "status", "hall", "month"];
@@ -36,7 +33,8 @@ export default function Projects() {
   return (
     <>
       <PageHeader code="M-02" title="Sự kiện đám cưới" subtitle={data ? `${projects.length} sự kiện được phân công` : "Danh sách đám cưới bạn đang phụ trách."}
-        actions={<Button variant="contained" startIcon={<AddIcon />} component={RouterLink} to={PATHS.manager.newProject}>Khởi tạo hợp đồng gốc</Button>} />
+        // New events are signed by the accountant once the deposit is paid; the Manager receives them here.
+        actions={null} />
       <ProjectFilters filters={filters} halls={halls} months={months}
         onChange={(key, value) => update({ ...filters, [key]: value })} onReset={() => update({})} />
       <DataState loading={loading} error={error} onRetry={reload}>

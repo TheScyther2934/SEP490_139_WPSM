@@ -86,7 +86,11 @@ const login = async (page, email, password) => {
     // ADMIN-UI: one horizontal bar instead of the sidebar on desktop; the drawer only opens from the menu button.
     await page.setViewport({ width: 1440, height: 900 });
     const nav = await page.$$eval('header nav[aria-label="Điều hướng chính"] a', (links) => links.map((a) => ({ text: a.innerText.trim(), active: a.classList.contains("active") })));
-    check("admin top bar lists the 11 admin screens (Dự án, Nhật ký; no photo feed)", nav.length === 11 && nav.some((n) => n.text === "Dự án") && nav.some((n) => n.text === "Nhật ký") && !nav.some((n) => n.text === "Ảnh minh chứng"), JSON.stringify(nav.map((n) => n.text)));
+    // Links plus drop-down groups (Giám sát, Thanh toán, Hệ thống — the last one only for a Super Admin; admin@test.local is one in the test run).
+    const groups = await page.$$eval('header nav[aria-label="Điều hướng chính"] button', (b) => b.map((x) => x.innerText.trim()));
+    check("admin top bar lists 8 screens and the Giám sát / Thanh toán / Hệ thống groups (no photo feed)",
+      nav.length === 8 && nav.some((n) => n.text === "Sự kiện") && ["Giám sát", "Thanh toán", "Hệ thống"].every((g) => groups.includes(g))
+      && !nav.some((n) => n.text === "Ảnh minh chứng"), JSON.stringify([nav.map((n) => n.text), groups]));
     check("top bar marks the current screen", nav.find((n) => n.active)?.text === "Tổng quan", JSON.stringify(nav.filter((n) => n.active)));
     check("admin has no permanent sidebar", !(await page.$(".MuiDrawer-docked")));
     check("A-01 has six KPI cards and the overdue strip", await page.$$eval("#a01Kpis > *", (c) => c.length) === 6 && !!(await page.$("#a01Overdue")));
@@ -125,8 +129,9 @@ const login = async (page, email, password) => {
     // Dialogs close with a fade; a click before the backdrop is gone lands on the backdrop (L-18).
     const dialogGone = () => page.waitForFunction(() => !document.querySelector('[role="dialog"]') && !document.querySelector(".MuiBackdrop-root:not(.MuiBackdrop-invisible)"), { timeout: 8000 }).catch(() => {});
     await dialogGone();
-    await page.click('header nav a[href="/admin/accounts"]');
-    check("top bar link opens A-19", await waitPath(page, "/admin/accounts"));
+    await (await page.waitForSelector('::-p-xpath(//header//nav[@aria-label="Điều hướng chính"]//button[contains(normalize-space(.), "Hệ thống")])')).click();
+    await (await page.waitForSelector('[role="menu"] a[href="/admin/accounts"]', { visible: true })).click();
+    check("Hệ thống menu opens A-19", await waitPath(page, "/admin/accounts"));
     await page.waitForSelector("#accountTable");
     check("A-19 marks the admin's own row and disables its lock",
       await page.$eval('[data-account="admin@test.local"]', (r) => r.innerText.includes("(bạn)") && r.querySelector("button:last-child").disabled).catch(() => false));

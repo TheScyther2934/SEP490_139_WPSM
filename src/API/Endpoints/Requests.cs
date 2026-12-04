@@ -13,7 +13,7 @@ public sealed record SpecificationRequest(string Summary, int GuestCount, IReadO
 public sealed record CatalogItemRequest(string Name, string Category, string Unit, decimal BasePrice, bool Active, bool? RequiresSupplier = null);
 public sealed record PriceFrameRequest(decimal MinPrice, decimal MaxPrice, DateOnly? EffectiveFrom = null);
 public sealed record PolicyRequest(decimal DepositRatio, decimal MaxDecreaseRatio, int BookingMinDays, int BookingMaxDays, int LockDays,
-    int SupplierDeadlineDays, int SettlementDueDays, string? Hotline = null, DateOnly? EffectiveFrom = null);
+    int SupplierDeadlineDays, int SettlementDueDays, string? Hotline = null, DateOnly? EffectiveFrom = null, int? DepositTransferDays = null);
 public sealed record ProfileRequest(string FullName, string Phone);
 public sealed record LoginRequest(string Email, string Password);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword, string ConfirmPassword);

@@ -3,6 +3,7 @@
 // Covers the happy path in Chrome (add, edit price, turn off), the refusals (name taken, booked slot, hall with an event to come)
 // and the permission (a Manager cannot manage halls).
 const puppeteer = require("puppeteer-core");
+const { bookEvent, saveDraft } = require("./lib/book");
 const BASE = process.env.REACT_BASE || "http://localhost:5300";
 const PW = process.env.TEST_PW;
 let bad = 0;
@@ -108,14 +109,15 @@ const rowText = (page, name) => page.$eval(`[data-hall="${name}"]`, (e) => e.inn
     const service = catalog.find((c) => c.active && c.category !== "Sảnh");
     const frames = (await api(manager, "price-frames")).body ?? [];
     const frame = frames.find((f) => f.catalogItemId === Number(service?.id));
-    const signed = await api(manager, "projects", "POST", {
+    // Signed through the accountant flow (payment flow step 2): draft, deposit request, cash deposit.
+    const booked = await bookEvent(BASE, admin, {
       coupleName: "Khách Sảnh Mới", customerEmail: `hall${stamp}@example.com`, customerPhone: "0912345678", hall: newName, slot: "Lunch",
-      eventDate: isoIn(40), baseValue: 0, depositAmount: 0, paymentMethod: "Cash",
+      eventDate: isoIn(40), baseValue: 0, depositAmount: 0,
       items: [{ catalogItemId: Number(service?.id), description: "", quantity: 1, unitPrice: frame ? frame.minPrice : service?.basePrice }],
     });
-    check("API: a contract is signed in the new hall", signed.status === 201, JSON.stringify(signed.body));
-    const hallLine = signed.body?.project?.specification?.find((s) => s.description === `Thuê ${newName}`)
-      ?? (await api(manager, `projects/${signed.body?.project?.id}`)).body?.specification?.find((s) => s.description === `Thuê ${newName}`);
+    const signed = { status: booked.status, body: { project: { id: booked.projectCode } } };
+    check("API: a contract is signed in the new hall", booked.status === 200 && !!booked.projectCode, `${booked.step} ${booked.text?.slice(0, 300)}`);
+    const hallLine = (await api(manager, `projects/${booked.projectCode}`)).body?.specification?.find((s) => s.description === `Thuê ${newName}`);
     check("API: its hall line uses the edited price", Number(hallLine?.unitPrice) === 47000000, JSON.stringify(hallLine));
 
     // A booked slot cannot be removed; a hall with an event to come cannot be turned off.

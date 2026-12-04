@@ -3,6 +3,9 @@ using Domain.Services;
 
 namespace Domain.Entities;
 
+/// <summary>A deposit already paid when the event is created (accountant flow): how, by whom, when, and the receipt file if any.</summary>
+public sealed record PaidDeposit(string Method, int RecordedBy, DateOnly PaidDate, string? ReceiptKey = null, string? ReceiptName = null, string? ReceiptContentType = null);
+
 public partial class WeddingProject
 {
     /// <summary>
@@ -12,7 +15,7 @@ public partial class WeddingProject
     /// </summary>
     public static WeddingProject Book(string projectCode, User customer, int managerId, int hallId, int slotId, DateOnly eventDate,
         IReadOnlyList<(BookingLine Line, string Description)> lines, decimal deposit, string paymentMethod, DateTime nowUtc, DateOnly todayVn,
-        EventTerms? terms = null, int? packageId = null, int? tableCount = null)
+        EventTerms? terms = null, int? packageId = null, int? tableCount = null, int? createdBy = null, PaidDeposit? paid = null)
     {
         var contractValue = EventBookingPolicy.ContractValue(lines.Select(x => x.Line).ToList());
         var project = new WeddingProject
@@ -20,7 +23,8 @@ public partial class WeddingProject
             ProjectCode = projectCode,
             Customer = customer,
             ManagerId = managerId,
-            CreatedBy = managerId,
+            // The accountant who took the deposit when created from a contract draft; the Manager in the older flow.
+            CreatedBy = createdBy ?? managerId,
             HallId = hallId,
             SlotId = slotId,
             EventDate = eventDate,
@@ -36,10 +40,28 @@ public partial class WeddingProject
             TableCount = tableCount
         };
         // The creator is the Primary operator; co-managers are added later from M-04 or by an Admin.
-        project.ProjectManagers.Add(new ProjectManager { ManagerId = managerId, Role = "Primary", AssignedBy = managerId, AssignedAt = nowUtc, Reason = "Người tạo sự kiện" });
+        project.ProjectManagers.Add(new ProjectManager { ManagerId = managerId, Role = "Primary", AssignedBy = createdBy ?? managerId, AssignedAt = nowUtc,
+            Reason = createdBy is null ? "Người tạo sự kiện" : "Kế toán giao khi nhận cọc" });
         foreach (var (line, description) in lines)
             project.SpecItems.Add(new SpecItem { CatalogItemId = line.CatalogItemId, Description = description, Quantity = line.Quantity, UnitPrice = line.UnitPrice });
 
+        if (paid is not null)
+        {
+            project.Payments.Add(new Payment
+            {
+                PaymentType = "Deposit",
+                Status = "Paid",
+                DueDate = paid.PaidDate,
+                Amount = deposit,
+                PaymentMethod = paid.Method,
+                PaidDate = paid.PaidDate,
+                RecordedBy = paid.RecordedBy,
+                ReceiptFilePath = paid.ReceiptKey,
+                ReceiptFileName = paid.ReceiptName,
+                ReceiptContentType = paid.ReceiptContentType
+            });
+            return project;
+        }
         var paidInCash = paymentMethod == EventBookingPolicy.Cash;
         project.Payments.Add(new Payment
         {

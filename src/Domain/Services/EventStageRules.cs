@@ -54,11 +54,15 @@ public sealed record EventPolicy(
     int BookingMaxDays = 90,
     int LockDays = 10,
     int SupplierDeadlineDays = 8,
-    int SettlementDueDays = 7)
+    int SettlementDueDays = 7,
+    int DepositTransferDays = 3)
 {
     public static readonly EventPolicy Default = new();
 
-    /// <summary>Identifies the values (same values, same stamp); the signing form sends it back to detect a policy change.</summary>
+    /// <summary>
+    /// Identifies the event terms (same values, same stamp); the signing form sends it back to detect a policy change. DepositTransferDays
+    /// is left out: it only rules the hall hold before the event exists, it is not a term of the event (EventTerms does not copy it).
+    /// </summary>
     public string Stamp() => string.Join("|", new[] { DepositRatio, MaxDecreaseRatio, BookingMinDays, BookingMaxDays, LockDays, SupplierDeadlineDays, SettlementDueDays }
         .Select(v => v.ToString("G29", System.Globalization.CultureInfo.InvariantCulture)));
 
@@ -71,9 +75,11 @@ public sealed record EventPolicy(
         public const string LockDays = "LOCK_DAYS";
         public const string SupplierDeadlineDays = "SUPPLIER_DEADLINE_DAYS";
         public const string SettlementDueDays = "SETTLEMENT_DUE_DAYS";
+        /// <summary>Days the hall is held while the customer transfers the deposit from home (third deposit option).</summary>
+        public const string DepositTransferDays = "DEPOSIT_TRANSFER_DAYS";
 
         public static readonly IReadOnlyList<string> All =
-            [DepositRatio, MaxDecreaseRatio, BookingMinDays, BookingMaxDays, LockDays, SupplierDeadlineDays, SettlementDueDays];
+            [DepositRatio, MaxDecreaseRatio, BookingMinDays, BookingMaxDays, LockDays, SupplierDeadlineDays, SettlementDueDays, DepositTransferDays];
     }
 
     /// <summary>Builds the policy from the latest value of each key; missing keys keep the default.</summary>
@@ -88,7 +94,8 @@ public sealed record EventPolicy(
             (int)Get(Keys.BookingMaxDays, d.BookingMaxDays),
             (int)Get(Keys.LockDays, d.LockDays),
             (int)Get(Keys.SupplierDeadlineDays, d.SupplierDeadlineDays),
-            (int)Get(Keys.SettlementDueDays, d.SettlementDueDays));
+            (int)Get(Keys.SettlementDueDays, d.SettlementDueDays),
+            (int)Get(Keys.DepositTransferDays, d.DepositTransferDays));
     }
 }
 

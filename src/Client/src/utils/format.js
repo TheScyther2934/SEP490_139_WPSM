@@ -53,7 +53,11 @@ export const countdownLabel = (value) => {
 
 export const slotLabel = (slot) => (slot === "Evening" || slot === "Tối" ? "Tối" : "Trưa");
 
-export const roleLabel = (role) => ({ Admin: "Quản trị viên", Manager: "Quản lý vận hành", Customer: "Khách hàng" })[role] ?? role;
+// Admin accounts are the accountants; a Super Admin is an Admin account with isSuperAdmin (role option "SuperAdmin").
+export const roleLabel = (role) =>
+  ({ SuperAdmin: "Super Admin", Admin: "Kế toán", Manager: "Quản lý vận hành", Customer: "Khách hàng", System: "Hệ thống" })[role] ?? role;
+// The role option of a signed-in user or an account row: "SuperAdmin" for a flagged Admin, the stored role otherwise.
+export const roleOption = (u) => (u?.role === "Admin" && u?.isSuperAdmin ? "SuperAdmin" : u?.role);
 
 export const initials = (name) =>
   (name || "WPSM").split(" ").filter(Boolean).slice(-2).map((w) => w[0]).join("").toUpperCase();

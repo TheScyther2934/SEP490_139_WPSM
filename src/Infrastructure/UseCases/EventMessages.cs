@@ -26,6 +26,50 @@ public sealed class EventMessages(WpsmDbContext db, IEmailOutbox emailOutbox, Em
         return Task.CompletedTask;
     }
 
+    public Task DepositAwaitingTransferAsync(DepositNotice notice, string? temporaryPassword, CancellationToken cancellationToken = default)
+    {
+        var deadline = VietnamTime.ConvertUtcToVietnam(notice.HoldUntil);
+        if (notice.CustomerId is { } customerId)
+            OperationsSupport.Notify(db, customerId, NotificationTypes.Payment,
+                $"Hợp đồng {notice.HallName} ngày {notice.EventDate:dd/MM/yyyy} chờ bạn chuyển khoản cọc {EventStageRules.Vnd(notice.Amount)} (nội dung {notice.PaymentCode}) trước {deadline:HH:mm dd/MM/yyyy}.",
+                OperationsSupport.Links.CustomerContracts);
+        // The Manager is told now (not when the money arrives) so they can prepare; the event appears once the deposit is paid.
+        OperationsSupport.Notify(db, notice.ManagerId, NotificationTypes.Delegation,
+            $"Hợp đồng mới cho bạn điều hành: {notice.CustomerName}, {notice.HallName} {notice.SlotName} ngày {notice.EventDate:dd/MM/yyyy}. Đang chờ khách chuyển khoản cọc đến {deadline:HH:mm dd/MM/yyyy}.",
+            OperationsSupport.Links.ManagerHome);
+        emailOutbox.Enqueue(notice.CustomerEmail, $"Hợp đồng tiệc cưới ngày {notice.EventDate:dd/MM/yyyy}: chuyển khoản tiền cọc",
+            EmailTemplates.DepositAwaitingTransfer(notice.CustomerName, notice.CustomerEmail, temporaryPassword, notice.HallName, notice.SlotName, notice.EventDate,
+                notice.Amount, notice.PaymentCode, notice.BankName, notice.AccountNumber, notice.AccountHolder, deadline, notice.QrUrl, BaseUrl),
+            temporaryPassword is null ? "PaymentRequest" : "Credentials", null);
+        return Task.CompletedTask;
+    }
+
+    public Task DepositTransferReminderAsync(DepositNotice notice, CancellationToken cancellationToken = default)
+    {
+        var deadline = VietnamTime.ConvertUtcToVietnam(notice.HoldUntil);
+        if (notice.CustomerId is { } customerId)
+            OperationsSupport.Notify(db, customerId, NotificationTypes.Payment,
+                $"Còn chưa đến 1 ngày để chuyển khoản cọc {EventStageRules.Vnd(notice.Amount)} (nội dung {notice.PaymentCode}). Hạn giữ sảnh: {deadline:HH:mm dd/MM/yyyy}.",
+                OperationsSupport.Links.CustomerContracts);
+        emailOutbox.Enqueue(notice.CustomerEmail, $"Nhắc chuyển khoản tiền cọc trước {deadline:HH:mm dd/MM/yyyy}",
+            EmailTemplates.DepositAwaitingTransfer(notice.CustomerName, notice.CustomerEmail, null, notice.HallName, notice.SlotName, notice.EventDate,
+                notice.Amount, notice.PaymentCode, notice.BankName, notice.AccountNumber, notice.AccountHolder, deadline, notice.QrUrl, BaseUrl, reminder: true),
+            "PaymentRequest", null);
+        return Task.CompletedTask;
+    }
+
+    public Task DepositExpiredAsync(DepositNotice notice, CancellationToken cancellationToken = default)
+    {
+        if (notice.CustomerId is { } customerId)
+            OperationsSupport.Notify(db, customerId, NotificationTypes.Payment,
+                $"Hợp đồng {notice.HallName} ngày {notice.EventDate:dd/MM/yyyy} đã hủy vì quá hạn chuyển khoản cọc. Nếu bạn vẫn muốn tổ chức hoặc đã chuyển tiền, hãy liên hệ trung tâm.",
+                OperationsSupport.Links.CustomerContracts);
+        OperationsSupport.Notify(db, notice.ManagerId, NotificationTypes.Delegation,
+            $"Hợp đồng của {notice.CustomerName} ({notice.HallName} ngày {notice.EventDate:dd/MM/yyyy}) đã hủy: khách không chuyển khoản cọc đúng hạn.",
+            OperationsSupport.Links.ManagerHome);
+        return Task.CompletedTask;
+    }
+
     public Task DepositReceiptRecordedAsync(EventParty party, CancellationToken cancellationToken = default)
     {
         OperationsSupport.Notify(db, party.CustomerId, NotificationTypes.Payment,

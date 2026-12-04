@@ -22,12 +22,24 @@ public interface IUnitOfWorkTransaction : IAsyncDisposable
 /// <summary>The event as the use cases see it: who the customer is and where the event stands.</summary>
 public sealed record EventParty(int ProjectId, string ProjectCode, string Status, DateOnly EventDate, int CustomerId, string CustomerName, string CustomerEmail);
 
+/// <summary>A deposit request waiting for its money, as the messages need it. CustomerId: only when the account exists before the event.</summary>
+public sealed record DepositNotice(int ContractDraftId, int? CustomerId, string CustomerName, string CustomerEmail, int ManagerId, string HallName, string SlotName,
+    DateOnly EventDate, string PaymentCode, decimal Amount, string? BankName, string? AccountNumber, string? AccountHolder, DateTime HoldUntil, string? QrUrl);
+
 /// <summary>
 /// In-app notifications and emails of the business events. Wording, links and email templates are a delivery detail (Infrastructure);
 /// the use cases only say what happened. Staged with the use case's changes and committed by IUnitOfWork.
 /// </summary>
 public interface IEventMessages
 {
+    /// <summary>Transfer from home: the customer gets the account (temporary password when new), the amount, the transfer code and the
+    /// deadline; the Manager chosen to operate the event is told a contract is coming.</summary>
+    Task DepositAwaitingTransferAsync(DepositNotice notice, string? temporaryPassword, CancellationToken cancellationToken = default);
+    /// <summary>Less than a day left to transfer the deposit.</summary>
+    Task DepositTransferReminderAsync(DepositNotice notice, CancellationToken cancellationToken = default);
+    /// <summary>The hold ran out without the money: the customer (account made before the event) and the Manager are told; the customer
+    /// can still sign in, see the cancelled contract and call the centre.</summary>
+    Task DepositExpiredAsync(DepositNotice notice, CancellationToken cancellationToken = default);
     Task CoordinationSheetApprovedAsync(EventParty party, int version, CancellationToken cancellationToken = default);
     Task AddonAwaitingConfirmationAsync(EventParty party, string addonCode, string title, decimal total, CancellationToken cancellationToken = default);
     Task AddonCancelledAsync(EventParty party, string addonCode, string reason, CancellationToken cancellationToken = default);

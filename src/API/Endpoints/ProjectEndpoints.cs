@@ -25,18 +25,7 @@ public static class ProjectEndpoints
             await repo.GetProjectAsync(id, ct) is { } project ? Results.Ok(project) : Results.NotFound())
             .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
 
-        api.MapPost("/projects", async (CreateProjectRequest request, BookEvent book, EmailOptions email, IWebHostEnvironment environment, ClaimsPrincipal user, CancellationToken ct) =>
-        {
-            var created = await book.HandleAsync(new CreateProjectCommand(request.CoupleName, request.CustomerEmail, request.CustomerPhone,
-                request.Hall, request.Slot, request.EventDate, request.BaseValue, request.DepositAmount, request.PaymentMethod, request.ReceiptFilePath, request.Items,
-                request.PolicyStamp, request.PackageId, request.TableCount),
-                UserId(user), ct);
-            // Without SMTP the credentials email is only saved as a file: say so, the Manager hands the password over.
-            var emailStatus = created.TemporaryPassword is null ? "ExistingAccount" : string.IsNullOrWhiteSpace(email.Host) ? "NotConfigured" : "Pending";
-            // The password travels only by email once SMTP is configured; the screen shows it only in Development without SMTP.
-            var shownPassword = ShowsPasswordOnScreen(environment, email) ? created.TemporaryPassword : null;
-            return Results.Created($"/api/wpsm/projects/{created.Project.Id}", new CreatedProjectResponse(created.Project, shownPassword, emailStatus));
-        }).RequireAuthorization(policy => policy.RequireRole("Manager"));
+        // Signing a new event is the accountant's job now (contract drafts, deposit first): POST /admin/contract-drafts.
 
         api.MapPost("/projects/{id}/resend-credentials", async (string id, ResendCustomerCredentials resend, EmailOptions email, IWebHostEnvironment environment, ClaimsPrincipal user, CancellationToken ct) =>
             await resend.HandleAsync(id, UserId(user), ct) is { } temporaryPassword
@@ -60,8 +49,9 @@ public static class ProjectEndpoints
             return Results.Ok(new { message = "Đã lưu biên nhận tiền đặt cọc.", paymentStatus = "Paid" });
         }).RequireAuthorization(policy => policy.RequireRole("Manager")).DisableAntiforgery();
 
+        // Halls with free slots for a date: the accountant drafts contracts on them (payment flow step 2); the Manager reads them too.
         api.MapGet("/halls", async (DateOnly? date, IProjectRepository repo, CancellationToken ct) => Results.Ok(await repo.GetHallsAsync(date, ct)))
-            .RequireAuthorization(policy => policy.RequireRole("Manager"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
 
         api.MapGet("/projects/{id}/deposit-receipt", async (string id, IProjectRepository repo, IFileService files, ClaimsPrincipal user, CancellationToken ct) =>
         {

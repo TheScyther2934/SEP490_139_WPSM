@@ -31,6 +31,12 @@ import NetRevenue from "../pages/admin/NetRevenue";
 import AdminProjects from "../pages/admin/Projects";
 import AdminProjectDetail from "../pages/admin/ProjectDetail";
 import AuditLogs from "../pages/admin/AuditLogs";
+import PaymentAccount from "../pages/admin/PaymentAccount";
+import PaymentLogs from "../pages/admin/PaymentLogs";
+import Contracts from "../pages/admin/Contracts";
+import ContractEditor from "../pages/admin/ContractEditor";
+import ContractDetail from "../pages/admin/ContractDetail";
+import SepayConnection from "../pages/admin/SepayConnection";
 import PhotoAudit from "../pages/admin/PhotoAudit";
 import AdminOverdueAlerts from "../pages/admin/OverdueAlerts";
 import EscalatedComplaints from "../pages/admin/EscalatedComplaints";
@@ -57,6 +63,7 @@ import ConflictDetail from "../pages/manager/ConflictDetail";
 import ManagerOverdueAlerts from "../pages/manager/OverdueAlerts";
 
 import Overview from "../pages/customer/Overview";
+import PendingContracts from "../pages/customer/PendingContracts";
 import CustomerPayments from "../pages/customer/Payments";
 import LivePhotos from "../pages/customer/LivePhotos";
 import PostEvent from "../pages/customer/PostEvent";
@@ -102,15 +109,22 @@ export default function AppRoutes() {
           <Route path="net-revenue" element={<NetRevenue />} />
           <Route path="addons" element={<AddonStatistics />} />
         </Route>
+        <Route path="contracts" element={<Contracts />} />
+        <Route path="contracts/new" element={<ContractEditor />} />
+        <Route path="contracts/:id" element={<ContractDetail />} />
+        <Route path="contracts/:id/edit" element={<ContractEditor />} />
         <Route path="projects" element={<AdminProjects />} />
         <Route path="projects/:projectCode" element={<AdminProjectDetail />} />
         <Route path="photos/:photoId" element={<PhotoAudit />} />
         <Route path="overdue-alerts" element={<AdminOverdueAlerts />} />
         <Route path="complaints" element={<EscalatedComplaints />} />
         <Route path="exception-requests" element={<ExceptionRequests />} />
-        <Route path="accounts" element={<Accounts />} />
+        <Route path="accounts" element={<RequireRole superAdmin><Accounts /></RequireRole>} />
         <Route path="halls" element={<Halls />} />
-        <Route path="audit-logs" element={<AuditLogs />} />
+        <Route path="audit-logs" element={<RequireRole superAdmin><AuditLogs /></RequireRole>} />
+        <Route path="payment-account" element={<PaymentAccount />} />
+        <Route path="payment-logs" element={<PaymentLogs />} />
+        <Route path="sepay-connection" element={<RequireRole superAdmin><SepayConnection /></RequireRole>} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -141,6 +155,7 @@ export default function AppRoutes() {
       <Route path="/customer" element={<RequireRole roles={[ROLES.CUSTOMER]}><CustomerLayout /></RequireRole>}>
         <Route index element={<Navigate to="overview" replace />} />
         <Route path="overview" element={<Overview />} />
+        <Route path="contracts" element={<PendingContracts />} />
         <Route path="event" element={<BookedEvent />} />
         <Route path="contract" element={<Navigate to="/customer/event" replace />} />
         <Route path="payments" element={<CustomerPayments />} />

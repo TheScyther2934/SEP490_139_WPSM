@@ -1,4 +1,8 @@
 // Every API path in one place; services build requests from these.
+
+// SignalR hub of payment events (served by the API next to /api, proxied by Vite in development).
+export const PAYMENT_HUB = "/hubs/payments";
+
 export const ENDPOINTS = {
   auth: {
     token: "/auth/token",
@@ -73,6 +77,19 @@ export const ENDPOINTS = {
     account: (id) => `/admin/accounts/${id}`,
     accountStatus: (id) => `/admin/accounts/${id}/status`,
     accountResetPassword: (id) => `/admin/accounts/${id}/reset-password`,
+    paymentAccounts: "/admin/payment-accounts",
+    contractDrafts: "/admin/contract-drafts",
+    contractDraft: (id) => `/admin/contract-drafts/${id}`,
+    contractDraftIssue: (id) => `/admin/contract-drafts/${id}/issue`,
+    contractDraftConfirm: (id) => `/admin/contract-drafts/${id}/confirm`,
+    contractDraftChangeOption: (id) => `/admin/contract-drafts/${id}/change-option`,
+    contractDraftCancel: (id) => `/admin/contract-drafts/${id}/cancel`,
+    contractDraftManagers: "/admin/contract-drafts/managers",
+    paymentAccount: "/admin/payment-account",
+    paymentAccountVerify: "/admin/payment-account/verify",
+    paymentLogs: "/admin/payment-logs",
+    sepayConnection: "/admin/sepay-connection",
+    sepayConnectionTest: "/admin/sepay-connection/test",
     halls: "/admin/halls",
     hall: (id) => `/admin/halls/${id}`,
     hallStatus: (id) => `/admin/halls/${id}/status`,
@@ -85,6 +102,7 @@ export const ENDPOINTS = {
   manager: {
     dashboard: "/manager/dashboard",
     overdueAlerts: "/manager/overdue-alerts",
+    pendingContracts: "/manager/pending-contracts",
   },
   managerPayments: {
     getPayments: (code) => `/projects/${encodeURIComponent(code)}/payments`,
@@ -95,6 +113,7 @@ export const ENDPOINTS = {
   },
   customer: {
     dashboard: "/customer/dashboard",
+    contracts: "/customer/contracts",
     events: "/customer/events",
     event: "/customer/event",
     confirmAddon: (addon) => `/customer/addons/${encodeURIComponent(addon)}/confirm`,

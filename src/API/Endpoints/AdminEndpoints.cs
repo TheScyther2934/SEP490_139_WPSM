@@ -16,6 +16,8 @@ public static class AdminEndpoints
     public static RouteGroupBuilder MapAdminEndpoints(this RouteGroupBuilder api)
     {
         var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
+        // Accounts and the system audit log: Super Admin only (an Admin account with Users.IsSuperAdmin, which also carries the Admin role).
+        var superAdmin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("SuperAdmin"));
         admin.MapGet("/dashboard", async (IAdminRepository repo, CancellationToken ct) => Results.Ok(await repo.GetDashboardAsync(ct)));
         admin.MapGet("/reports", async (DateOnly from, DateOnly to, IAdminRepository repo, CancellationToken ct) => Results.Ok(await repo.GetReportAsync(from, to, ct)));
         admin.MapGet("/reports/net-revenue/customers", async (DateOnly from, DateOnly to, IAdminRepository repo, CancellationToken ct) =>
@@ -36,14 +38,14 @@ public static class AdminEndpoints
                 })
                 : Results.NotFound(new { message = "Không tìm thấy sự kiện." }));
         // Audit log: who changed what (append-only); same filters for the list and the CSV export.
-        admin.MapGet("/audit-logs", async (string? search, string? action, string? impact, string? role, int? userId, string? projectCode,
+        superAdmin.MapGet("/audit-logs", async (string? search, string? action, string? impact, string? role, int? userId, string? projectCode,
             DateOnly? from, DateOnly? to, int? page, int? pageSize, IAuditLogRepository repo, CancellationToken ct) =>
         {
             if (from is { } f && to is { } t && f > t) return Results.BadRequest(new { message = "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." });
             return Results.Ok(await repo.SearchAsync(new AuditLogQuery(search, action, impact, role, userId, projectCode, from, to, page ?? 1, pageSize ?? 25), ct));
         });
-        admin.MapGet("/audit-logs/filters", async (IAuditLogRepository repo, CancellationToken ct) => Results.Ok(await repo.GetFilterOptionsAsync(ct)));
-        admin.MapGet("/audit-logs/export", async (string? search, string? action, string? impact, string? role, int? userId, string? projectCode,
+        superAdmin.MapGet("/audit-logs/filters", async (IAuditLogRepository repo, CancellationToken ct) => Results.Ok(await repo.GetFilterOptionsAsync(ct)));
+        superAdmin.MapGet("/audit-logs/export", async (string? search, string? action, string? impact, string? role, int? userId, string? projectCode,
             DateOnly? from, DateOnly? to, IAuditLogRepository repo, CancellationToken ct) =>
         {
             var rows = await repo.ExportAsync(new AuditLogQuery(search, action, impact, role, userId, projectCode, from, to), 10_000, ct);
@@ -62,20 +64,20 @@ public static class AdminEndpoints
         admin.MapPost("/exception-requests/{requestId:int}/decision", async (int requestId, ExceptionDecisionRequest request, DecideExceptionRequest useCase, ClaimsPrincipal user, CancellationToken ct) =>
             await useCase.HandleAsync(requestId, request.Approve, request.Note, UserId(user), ct) ? Results.NoContent() : Results.NotFound());
 
-        // A-19 account management: list, create (Manager/Admin), edit, lock/unlock (never delete), reissue password.
-        admin.MapGet("/accounts", async (IUserAccountRepository repo, CancellationToken ct) => Results.Ok(await repo.GetAccountsAsync(ct)));
-        admin.MapPost("/accounts", async (AccountRequest request, CreateStaffAccount useCase, EmailOptions email, IWebHostEnvironment environment, CancellationToken ct) =>
+        // A-19 account management (Super Admin): list, create (Manager, Admin, Super Admin), edit, lock/unlock (never delete), reissue password.
+        superAdmin.MapGet("/accounts", async (IUserAccountRepository repo, CancellationToken ct) => Results.Ok(await repo.GetAccountsAsync(ct)));
+        superAdmin.MapPost("/accounts", async (AccountRequest request, CreateStaffAccount useCase, EmailOptions email, IWebHostEnvironment environment, CancellationToken ct) =>
         {
             var created = await useCase.HandleAsync(new UserAccountCommand(request.FullName, request.Email, request.Phone, request.Role), ct);
             return Results.Created($"/api/wpsm/admin/accounts/{created.Account.Id}",
                 new AccountCredentialResponse(created.Account, ShowsPasswordOnScreen(environment, email) ? created.TemporaryPassword : null));
         });
-        admin.MapPut("/accounts/{userId:int}", async (int userId, AccountRequest request, UpdateAccount useCase, ClaimsPrincipal user, CancellationToken ct) =>
+        superAdmin.MapPut("/accounts/{userId:int}", async (int userId, AccountRequest request, UpdateAccount useCase, ClaimsPrincipal user, CancellationToken ct) =>
             await useCase.HandleAsync(userId, new UserAccountCommand(request.FullName, request.Email, request.Phone, request.Role), UserId(user), ct) is { } account
                 ? Results.Ok(account) : Results.NotFound());
-        admin.MapPost("/accounts/{userId:int}/status", async (int userId, AccountStatusRequest request, SetAccountStatus useCase, ClaimsPrincipal user, CancellationToken ct) =>
+        superAdmin.MapPost("/accounts/{userId:int}/status", async (int userId, AccountStatusRequest request, SetAccountStatus useCase, ClaimsPrincipal user, CancellationToken ct) =>
             await useCase.HandleAsync(userId, request.Active, UserId(user), ct) is { } account ? Results.Ok(account) : Results.NotFound());
-        admin.MapPost("/accounts/{userId:int}/reset-password", async (int userId, ResetAccountPassword useCase, EmailOptions email, IWebHostEnvironment environment, CancellationToken ct) =>
+        superAdmin.MapPost("/accounts/{userId:int}/reset-password", async (int userId, ResetAccountPassword useCase, EmailOptions email, IWebHostEnvironment environment, CancellationToken ct) =>
             await useCase.HandleAsync(userId, ct) is { } reset
                 ? Results.Ok(new AccountCredentialResponse(reset.Account, ShowsPasswordOnScreen(environment, email) ? reset.TemporaryPassword : null))
                 : Results.NotFound());

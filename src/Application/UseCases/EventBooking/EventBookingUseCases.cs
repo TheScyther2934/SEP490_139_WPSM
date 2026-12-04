@@ -41,17 +41,20 @@ internal static class Parties
         new(project.ProjectId, project.ProjectCode, project.Status, project.EventDate, customer.UserId, customer.FullName, customer.Email);
 }
 
+/// <summary>Everything checked for an event before it is created: customer, hall, slot, date, lines with descriptions, value, deposit, policy.</summary>
+public sealed record BookingPlan(BookingCustomer Customer, Hall Hall, Slot Slot, DateOnly EventDate, IReadOnlyList<(BookingLine Line, string Description)> Lines,
+    decimal ContractValue, decimal Deposit, EventPolicy Policy, DateOnly? PolicyEffectiveFrom, int? PackageId, int? TableCount);
+
 /// <summary>
-/// Use case (M-03, UC-03): the Manager signs an event with the customer. Checks the customer, the slot, the booking window, the services and
-/// their price frames and the deposit; creates the customer account when needed (temporary password by email) and the event in stage 2.
+/// Checks a contract form (UC-03 rules) without saving anything: customer, hall and slot, combo and tables, booking window, services and
+/// their price frames on <paramref name="priceDay"/>, deposit. Used to sign directly and, in the accountant flow, to save a draft, to issue
+/// its deposit request and to create the event once paid (then with the prices and the deposit frozen at issue).
 /// </summary>
-public sealed class BookEvent(IEventBookingStore store, IPasswordService passwords, IEventMessages messages, IUnitOfWork unitOfWork, IProjectRepository projects)
+public sealed class EventBookingPlanner(IEventBookingStore store)
 {
-    public async Task<CreatedProjectView> HandleAsync(CreateProjectCommand command, int managerId, CancellationToken cancellationToken = default)
+    public async Task<BookingPlan> PlanAsync(CreateProjectCommand command, DateOnly priceDay, bool checkPolicyStamp, decimal? frozenDeposit = null,
+        CancellationToken cancellationToken = default)
     {
-        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-        if (!await store.IsActiveManagerAsync(managerId, cancellationToken))
-            throw new BusinessRuleException("Tài khoản quản lý không hợp lệ hoặc đã bị vô hiệu hóa.");
         var customer = EventBookingPolicy.ValidateCustomer(command.CoupleName, command.CustomerEmail, command.CustomerPhone);
         var hall = await store.GetActiveHallAsync((command.Hall ?? "").Trim(), cancellationToken)
             ?? throw new BusinessRuleException("Không tìm thấy sảnh đang hoạt động. Hãy kiểm tra danh mục sảnh trong database.");
@@ -66,13 +69,10 @@ public sealed class BookEvent(IEventBookingStore store, IPasswordService passwor
         }
         if (command.PackageId is not null || command.TableCount is not null)
             PackagePolicy.EnsureTableCount(command.TableCount, hall.MinCapacity, hall.MaxCapacity, hall.Name);
-        EventBookingPolicy.EnsurePaymentMethod(command.PaymentMethod);
-        EventBookingPolicy.EnsureSlotFree(await store.IsSlotTakenAsync(slot.SlotId, command.EventDate, cancellationToken));
 
         var (policy, policyEffectiveFrom) = await store.GetPolicyInForceAsync(cancellationToken);
-        EventBookingPolicy.EnsurePolicyUnchanged(command.PolicyStamp, policy);
-        var todayVn = VietnamTime.GetVietnamToday();
-        EventBookingPolicy.EnsureBookingDate(command.EventDate, todayVn, policy);
+        if (checkPolicyStamp) EventBookingPolicy.EnsurePolicyUnchanged(command.PolicyStamp, policy);
+        EventBookingPolicy.EnsureBookingDate(command.EventDate, priceDay, policy);
         var chosen = (command.Items ?? []).Select(i => new BookingLine(i.CatalogItemId, i.Description, i.Quantity, i.UnitPrice)).ToList();
         var ids = chosen.Select(l => l.CatalogItemId).Distinct().ToArray();
         if (await store.AnyHallServiceAsync(ids, cancellationToken)) throw new BusinessRuleException(EventBookingPolicy.HallAddedByHand);
@@ -82,33 +82,64 @@ public sealed class BookEvent(IEventBookingStore store, IPasswordService passwor
         EventBookingPolicy.ValidateLines(lines);
         var names = await store.GetActiveServiceNamesAsync(ids, cancellationToken);
         if (names.Count != ids.Length) throw new BusinessRuleException("Có dịch vụ không còn hoạt động trong bảng dịch vụ.");
-        var frames = await store.GetPriceFramesAsync(ids, todayVn, cancellationToken);
+        var frames = await store.GetPriceFramesAsync(ids, priceDay, cancellationToken);
         foreach (var line in lines)
             if (frames.TryGetValue(line.CatalogItemId, out var frame)) EventBookingPolicy.EnsurePriceInRange(names[line.CatalogItemId], line.UnitPrice, frame);
-        var deposit = EventBookingPolicy.Deposit(EventBookingPolicy.ContractValue(lines), command.DepositAmount, policy);
+        var value = EventBookingPolicy.ContractValue(lines);
+        var deposit = frozenDeposit ?? EventBookingPolicy.Deposit(value, command.DepositAmount, policy);
+        var described = lines.Select(l => (l, string.IsNullOrWhiteSpace(l.Description) ? names[l.CatalogItemId] : l.Description.Trim())).ToList();
+        return new BookingPlan(customer, hall, slot, command.EventDate, described, value, deposit, policy, policyEffectiveFrom, command.PackageId, command.TableCount);
+    }
+}
 
+/// <summary>Creates a planned event: the customer account (new, or an existing customer reactivated), the event code, the event itself.</summary>
+public sealed class EventCreator(IEventBookingStore store, IPasswordService passwords, IUnitOfWork unitOfWork)
+{
+    /// <summary>Saves once so the event and the account have their keys. The caller owns the transaction.</summary>
+    public async Task<(WeddingProject Project, User Account, string? TemporaryPassword)> CreateAsync(BookingPlan plan, int managerId, string paymentMethod,
+        int? createdBy = null, PaidDeposit? paid = null, CancellationToken cancellationToken = default)
+    {
         var now = DateTime.UtcNow;
         string? temporaryPassword = null;
-        var account = await store.FindUserByEmailAsync(customer.Email, cancellationToken);
+        var account = await store.FindUserByEmailAsync(plan.Customer.Email, cancellationToken);
         if (account is not null) account.PrepareForNewBooking();
         else
         {
             temporaryPassword = passwords.NewTemporaryPassword();
-            account = User.NewCustomer(customer, passwords.Hash(temporaryPassword), now);
+            account = User.NewCustomer(plan.Customer, passwords.Hash(temporaryPassword), now);
         }
-
         var code = EventBookingPolicy.NextProjectCode(now.Year, await store.GetProjectCodesAsync($"WPSM-{now.Year}-", cancellationToken));
-        var described = lines.Select(l => (l, string.IsNullOrWhiteSpace(l.Description) ? names[l.CatalogItemId] : l.Description.Trim())).ToList();
-        var project = WeddingProject.Book(code, account, managerId, hall.HallId, slot.SlotId, command.EventDate, described, deposit, command.PaymentMethod, now, todayVn,
-            EventTerms.Capture(policy, policyEffectiveFrom, now), command.PackageId, command.TableCount);
+        var project = WeddingProject.Book(code, account, managerId, plan.Hall.HallId, plan.Slot.SlotId, plan.EventDate, plan.Lines, plan.Deposit, paymentMethod, now,
+            VietnamTime.GetVietnamToday(), EventTerms.Capture(plan.Policy, plan.PolicyEffectiveFrom, now), plan.PackageId, plan.TableCount, createdBy, paid);
         store.Add(project);
-        // Saved first so the event and the account have their keys; the messages below refer to them.
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        return (project, account, temporaryPassword);
+    }
+}
+
+/// <summary>
+/// Use case (M-03, UC-03): sign an event directly. Older flow, kept for tests and data tools: the screens use the contract drafts of the
+/// accountant. Checks the customer, the slot, the booking window, the services and their price frames and the deposit; creates the customer
+/// account when needed (temporary password by email) and the event in stage 2.
+/// </summary>
+public sealed class BookEvent(IEventBookingStore store, IPasswordService passwords, IEventMessages messages, IUnitOfWork unitOfWork, IProjectRepository projects)
+{
+    public async Task<CreatedProjectView> HandleAsync(CreateProjectCommand command, int managerId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        if (!await store.IsActiveManagerAsync(managerId, cancellationToken))
+            throw new BusinessRuleException("Tài khoản quản lý không hợp lệ hoặc đã bị vô hiệu hóa.");
+        EventBookingPolicy.EnsurePaymentMethod(command.PaymentMethod);
+        var plan = await new EventBookingPlanner(store).PlanAsync(command, VietnamTime.GetVietnamToday(), checkPolicyStamp: true, cancellationToken: cancellationToken);
+        EventBookingPolicy.EnsureSlotFree(await store.IsSlotTakenAsync(plan.Slot.SlotId, command.EventDate, cancellationToken));
+
+        var (project, account, temporaryPassword) = await new EventCreator(store, passwords, unitOfWork)
+            .CreateAsync(plan, managerId, command.PaymentMethod!, cancellationToken: cancellationToken);
         await messages.EventBookedAsync(Parties.Of(project, account), command.PaymentMethod == EventBookingPolicy.Cash, temporaryPassword, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        var view = await projects.GetProjectAsync(code, cancellationToken) ?? throw new InvalidOperationException("Sự kiện vừa tạo không đọc lại được.");
+        var view = await projects.GetProjectAsync(project.ProjectCode, cancellationToken) ?? throw new InvalidOperationException("Sự kiện vừa tạo không đọc lại được.");
         return new CreatedProjectView(view, temporaryPassword);
     }
 }
