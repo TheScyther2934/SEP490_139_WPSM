@@ -1,21 +1,31 @@
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
-  AppBar, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem, Toolbar, Tooltip, Typography,
+  AppBar, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Toolbar, Tooltip,
+  Typography,
 } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
 import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { logout, selectUser } from "../store/authSlice";
 import { PATHS } from "../routes/paths";
-import { roleLabel } from "../utils/format";
+import { roleLabel, roleOption } from "../utils/format";
 
 // Frame with the navigation as one horizontal bar (mockups A-01..A-08); below `lg` the same items open in a drawer.
-// `items` = [{ label, icon, to, end? }].
+// `items` = [{ label, icon, to, end? }] or a group [{ label, icon, children: [{ label, icon, to }] }] shown as a drop-down
+// (the drawer lists its children under the group name). Buttons never shrink: a long bar scrolls instead of overlapping.
 export default function TopNavShell({ brand, items, barColor }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [group, setGroup] = useState(null); // { label, anchor }
+  const { pathname } = useLocation();
+  const inGroup = (children) => children.some((c) => pathname === c.to || pathname.startsWith(`${c.to}/`));
+  const barButton = {
+    px: 1.5, py: 0.75, whiteSpace: "nowrap", flexShrink: 0, fontWeight: 500, color: "rgba(255,255,255,0.85)", borderRadius: 1,
+    "&:hover": { bgcolor: "rgba(255,255,255,0.12)" },
+    "&.active": { bgcolor: "#fff", color: barColor, fontWeight: 700 },
+  };
   const user = useSelector(selectUser);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -40,17 +50,25 @@ export default function TopNavShell({ brand, items, barColor }) {
 
           <Box component="nav" aria-label="Điều hướng chính"
             sx={{ display: { xs: "none", lg: "flex" }, flex: 1, gap: 0.5, overflowX: "auto", scrollbarWidth: "none" }}>
-            {items.map(({ label, to, end }) => (
-              <Button key={to} component={NavLink} to={to} end={end} color="inherit" size="small"
-                sx={{
-                  px: 1.5, py: 0.75, whiteSpace: "nowrap", fontWeight: 500, color: "rgba(255,255,255,0.85)", borderRadius: 1,
-                  "&:hover": { bgcolor: "rgba(255,255,255,0.12)" },
-                  "&.active": { bgcolor: "#fff", color: barColor, fontWeight: 700 },
-                }}>
+            {items.map(({ label, to, end, children }) => (children ? (
+              <Button key={label} color="inherit" size="small" endIcon={<ArrowDropDownIcon />} className={inGroup(children) ? "active" : undefined}
+                aria-haspopup="menu" onClick={(e) => setGroup({ label, anchor: e.currentTarget })} sx={barButton}>
                 {label}
               </Button>
-            ))}
+            ) : (
+              <Button key={to} component={NavLink} to={to} end={end} color="inherit" size="small" sx={barButton}>
+                {label}
+              </Button>
+            )))}
           </Box>
+          <Menu anchorEl={group?.anchor} open={!!group} onClose={() => setGroup(null)}>
+            {items.find((i) => i.label === group?.label)?.children?.map(({ label, icon: Icon, to }) => (
+              <MenuItem key={to} component={NavLink} to={to} onClick={() => setGroup(null)} selected={pathname.startsWith(to)}>
+                <ListItemIcon><Icon fontSize="small" /></ListItemIcon>
+                <ListItemText>{label}</ListItemText>
+              </MenuItem>
+            ))}
+          </Menu>
           <Box sx={{ flex: { xs: 1, lg: "0 0 auto" } }} />
 
           <Tooltip title="Thông báo">
@@ -58,7 +76,7 @@ export default function TopNavShell({ brand, items, barColor }) {
           </Tooltip>
           <Button color="inherit" endIcon={<ArrowDropDownIcon />} onClick={(e) => setMenuAnchor(e.currentTarget)} aria-label="Tài khoản"
             sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-            {roleLabel(user?.role)}
+            {roleLabel(roleOption(user))}
           </Button>
           <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => setMenuAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}>
@@ -77,13 +95,15 @@ export default function TopNavShell({ brand, items, barColor }) {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} sx={{ display: { lg: "none" }, "& .MuiDrawer-paper": { width: 264 } }}>
         <Toolbar sx={{ bgcolor: barColor, color: "#fff" }}><Typography fontWeight={800}>{brand}</Typography></Toolbar>
         <List component="nav" aria-label="Điều hướng chính">
-          {items.map(({ label, icon: Icon, to, end }) => (
-            <ListItemButton key={to} component={NavLink} to={to} end={end} onClick={() => setDrawerOpen(false)}
+          {items.flatMap((item) => (item.children
+            ? [<ListSubheader key={item.label}>{item.label}</ListSubheader>, ...item.children]
+            : [item])).map((entry) => (entry.to ? (
+            <ListItemButton key={entry.to} component={NavLink} to={entry.to} end={entry.end} onClick={() => setDrawerOpen(false)}
               sx={{ mx: 1, borderRadius: 1, "&.active": { bgcolor: barColor, color: "#fff", "& .MuiListItemIcon-root": { color: "inherit" } } }}>
-              <ListItemIcon sx={{ minWidth: 40 }}><Icon fontSize="small" /></ListItemIcon>
-              <ListItemText primary={label} />
+              <ListItemIcon sx={{ minWidth: 40 }}>{entry.icon ? <entry.icon fontSize="small" /> : null}</ListItemIcon>
+              <ListItemText primary={entry.label} />
             </ListItemButton>
-          ))}
+          ) : entry))}
         </List>
       </Drawer>
 

@@ -27,7 +27,7 @@ public static class ConfigurationEndpoints
             .RequireAuthorization();
         api.MapPut("/policies", async (PolicyRequest request, UpdateEventPolicies useCase, ClaimsPrincipal user, CancellationToken ct) =>
             Results.Ok(await useCase.HandleAsync(new PolicyCommand(request.DepositRatio, request.MaxDecreaseRatio, request.BookingMinDays, request.BookingMaxDays,
-                request.LockDays, request.SupplierDeadlineDays, request.SettlementDueDays, request.Hotline, request.EffectiveFrom), UserId(user), ct)))
+                request.LockDays, request.SupplierDeadlineDays, request.SettlementDueDays, request.Hotline, request.EffectiveFrom, request.DepositTransferDays), UserId(user), ct)))
             .RequireAuthorization(policy => policy.RequireRole("Admin"));
 
         return api;

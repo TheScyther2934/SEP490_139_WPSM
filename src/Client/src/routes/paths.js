@@ -25,14 +25,21 @@ export const PATHS = {
     netRevenue: "/admin/reports/net-revenue", // A-11
     addonStatistics: "/admin/reports/addons", // addon contracts and events by status
     projects: "/admin/projects", // Admin oversight of every event
+    contracts: "/admin/contracts", // Accountant contracts before the deposit (outside the SRS: payment flow step 2)
+    contractNew: "/admin/contracts/new",
+    contract: (id) => `/admin/contracts/${seg(id)}`,
+    contractEdit: (id) => `/admin/contracts/${seg(id)}/edit`,
     project: (code, tab) => `/admin/projects/${seg(code)}${tab ? `?tab=${tab}` : ""}`,
     photo: (photoId) => `/admin/photos/${seg(photoId)}`, // A-14, opened from the project evidence tab
     overdueAlerts: "/admin/overdue-alerts", // A-15
     complaints: "/admin/complaints", // A-16, A-17
     exceptionRequests: "/admin/exception-requests", // A-18
-    accounts: "/admin/accounts", // A-19 (outside the SRS: account management)
+    accounts: "/admin/accounts", // A-19 (outside the SRS: account management), Super Admin only
     halls: "/admin/halls", // A-20 (outside the SRS: halls, prices and slots)
-    auditLogs: "/admin/audit-logs", // Audit log (outside the SRS: who changed what)
+    auditLogs: "/admin/audit-logs", // Audit log (outside the SRS: who changed what), Super Admin only
+    paymentAccount: "/admin/payment-account", // Receiving bank account (outside the SRS); Super Admin edits, accountant reads
+    paymentLogs: "/admin/payment-logs",
+    sepayConnection: "/admin/sepay-connection", // SePay token and webhook secret (outside the SRS), Super Admin only // Payment log (outside the SRS): every step from request to SePay webhook
   },
 
   manager: {
@@ -60,6 +67,7 @@ export const PATHS = {
   customer: {
     root: "/customer",
     overview: "/customer/overview", // C-01
+    contracts: "/customer/contracts", // contracts awaiting the deposit transferred from home (before the event exists)
     event: "/customer/event", // booked services, stages, addon contracts to confirm, contacts
     payments: "/customer/payments", // C-10
     livePhotos: "/customer/live-photos", // C-11

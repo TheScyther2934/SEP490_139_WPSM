@@ -14,7 +14,44 @@ public static class AccountPolicy
     public const string Customer = "Customer";
     public const string Manager = "Manager";
     public const string Admin = "Admin";
+    /// <summary>
+    /// Not a stored role: an Admin account with <c>Users.IsSuperAdmin</c>. Used as the role option of account forms and as an extra role claim,
+    /// so every Admin check still passes for a Super Admin.
+    /// </summary>
+    public const string SuperAdmin = "SuperAdmin";
     public static readonly IReadOnlyList<string> StaffRoles = [Manager, Admin];
+    public static readonly IReadOnlyList<string> StaffRoleOptions = [Manager, Admin, SuperAdmin];
+
+    /// <summary>The role option shown for an account: SuperAdmin for a flagged Admin, the stored role otherwise.</summary>
+    public static string RoleOption(string role, bool isSuperAdmin) => role == Admin && isSuperAdmin ? SuperAdmin : role;
+
+    /// <summary>A staff role option split into the stored role and the Super Admin flag.</summary>
+    public static (string Role, bool SuperAdmin) ParseStaffRole(string? option)
+    {
+        var value = option?.Trim() ?? "";
+        if (!StaffRoleOptions.Contains(value))
+            throw new BusinessRuleException("Chỉ tạo được tài khoản Quản lý, Kế toán hoặc Super Admin. Tài khoản khách hàng được tạo khi lập hợp đồng.");
+        return value == SuperAdmin ? (Admin, true) : (value, false);
+    }
+
+    /// <summary>
+    /// Granting or removing Super Admin: never on one's own account, and never removing the last active Super Admin
+    /// (<paramref name="otherActiveSuperAdmins"/> excludes the account itself).
+    /// </summary>
+    public static void EnsureCanChangeSuperAdmin(bool isSuperAdmin, bool becomesSuperAdmin, bool isSelf, int otherActiveSuperAdmins)
+    {
+        if (isSuperAdmin == becomesSuperAdmin) return;
+        if (isSelf) throw new BusinessRuleException("Bạn không thể tự đổi quyền Super Admin của chính mình.");
+        if (isSuperAdmin && otherActiveSuperAdmins < 1)
+            throw new BusinessRuleException("Đây là Super Admin cuối cùng đang hoạt động. Hãy cấp quyền Super Admin cho người khác trước.");
+    }
+
+    /// <summary>The last active Super Admin cannot be locked: nobody could manage accounts any more.</summary>
+    public static void EnsureNotLastSuperAdmin(bool isSuperAdmin, int otherActiveSuperAdmins)
+    {
+        if (isSuperAdmin && otherActiveSuperAdmins < 1)
+            throw new BusinessRuleException("Đây là Super Admin cuối cùng đang hoạt động nên không thể khóa.");
+    }
     public const int MinPasswordLength = 8;
 
     /// <summary>An optional phone, normalized and checked by <see cref="PhonePolicy"/>.</summary>

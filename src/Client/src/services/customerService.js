@@ -10,6 +10,8 @@ const orNullOn404 = (request) => request.then((r) => r.data).catch((error) => {
 // The API resolves the customer's own events.
 export const customerService = {
   getDashboard: () => orNullOn404(axiosClient.get(ENDPOINTS.customer.dashboard)),
+  // Contracts made for this account before the event exists (transfer the deposit from home), waiting or cancelled.
+  getContracts: () => axiosClient.get(ENDPOINTS.customer.contracts).then((r) => r.data),
   // The booked event (read-only once locked), addon contracts to confirm, who to contact.
   getEvents: () => axiosClient.get(ENDPOINTS.customer.events).then((r) => r.data),
   getEvent: (code) => orNullOn404(axiosClient.get(ENDPOINTS.customer.event, { params: code ? { code } : {} })),

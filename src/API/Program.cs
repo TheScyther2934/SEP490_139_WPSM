@@ -1,3 +1,4 @@
+using Application.UseCases.Payments;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Hangfire;
@@ -114,6 +115,46 @@ builder.Services.AddScoped<IPackageStore, PackageStore>();
 builder.Services.AddScoped<ListPackages>();
 builder.Services.AddScoped<SavePackage>();
 builder.Services.AddScoped<IServiceCategoryStore, ServiceCategoryStore>();
+// Payments: log, receiving account (Super Admin), reads.
+builder.Services.AddScoped<IPaymentLog, PaymentLogWriter>();
+builder.Services.AddScoped<IPaymentMessages, PaymentMessages>();
+builder.Services.AddScoped<IPaymentAccountStore, PaymentAccountStore>();
+builder.Services.AddScoped<SetPaymentAccount>();
+// SePay: secrets encrypted with Payments:SecretsKey (same key on every API of the team), user API client.
+builder.Services.AddSingleton<ISecretProtector, Infrastructure.Payments.AesGcmSecretProtector>();
+builder.Services.AddScoped<ISepaySettingsStore, Infrastructure.Payments.SepaySettingsStore>();
+builder.Services.AddHttpClient<ISepayClient, Infrastructure.Payments.SepayClient>(c =>
+{
+    c.BaseAddress = new Uri(Infrastructure.Payments.SepayClient.BaseAddress);
+    c.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<SetSepayConnection>();
+builder.Services.AddScoped<VerifyPaymentAccount>();
+// SePay webhook: receive (signature, duplicate guard, raw transaction), match by transfer code; payment events pushed with SignalR.
+builder.Services.AddScoped<IBankTransactionStore, BankTransactionStore>();
+builder.Services.AddScoped<ReceiveSepayWebhook>();
+builder.Services.AddScoped<MatchBankTransaction>();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<IPaymentNotifier, API.Hubs.SignalRPaymentNotifier>();
+// Behind ngrok (or any local reverse proxy) the caller's address and https come in X-Forwarded-*; only the loopback proxy is trusted (default).
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto);
+// Accountant contracts: draft, deposit request with its way to pay (cash / counter transfer: hall held until the end of the day; transfer
+// from home: the policy's days, customer account at once, event created by itself when the money arrives), deposit confirmed -> event; job.
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.IContractDraftStore, ContractDraftStore>();
+builder.Services.AddScoped<IContractDraftRepository, ContractDraftRepository>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.SaveContractDraft>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.IssueDepositRequest>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.ChangeDepositOption>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.ConfirmDeposit>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.ConvertPaidDeposit>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.RecordAutoConvertFailure>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.CancelContractDraft>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.ExpireDepositRequests>();
+builder.Services.AddScoped<Application.UseCases.ContractDrafts.RemindDepositTransfers>();
+builder.Services.AddScoped<ExpireDepositRequestsJob>();
+builder.Services.AddScoped<TestSepayConnection>();
+builder.Services.AddScoped<IPaymentReadRepository, PaymentReadRepository>();
 builder.Services.AddScoped<ListServiceCategories>();
 builder.Services.AddScoped<AddServiceCategory>();
 builder.Services.AddScoped<UpdateServiceCategory>();
@@ -263,6 +304,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     // Re-express the short JWT claims with the claim types the endpoints already read.
     options.Events = new JwtBearerEvents
     {
+        // Browsers cannot set headers on the SignalR WebSocket: the access token comes in the query string for the hubs only.
+        OnMessageReceived = context =>
+        {
+            var token = context.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs")) context.Token = token;
+            return Task.CompletedTask;
+        },
         OnTokenValidated = async context =>
         {
             var token = context.Principal!;
@@ -283,6 +331,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 new Claim("MustChangePassword", token.FindFirstValue(JwtTokenService.MustChangePasswordClaim) == "true" ? bool.TrueString : bool.FalseString)
             ], JwtBearerDefaults.AuthenticationScheme);
             if (sessionId is { } current) identity.AddClaim(new Claim(JwtTokenService.SessionClaim, current.ToString("N")));
+            // Second role claim: RequireRole("SuperAdmin") passes, and FindFirstValue(ClaimTypes.Role) still reads "Admin" everywhere else.
+            if (token.FindFirstValue(JwtTokenService.SuperAdminClaim) == "true" && token.FindFirstValue("role") == "Admin")
+                identity.AddClaim(new Claim(ClaimTypes.Role, "SuperAdmin"));
             context.Principal = new ClaimsPrincipal(identity);
         }
     };
@@ -344,10 +395,23 @@ if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Wps
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<DevelopmentDatabaseSeeder>().SeedAsync();
 }
+// First Super Admin: while none is active, the Admin account whose email is Wpsm:SuperAdminEmail (.env) is promoted. Never fatal.
+try
+{
+    await using var superAdminScope = app.Services.CreateAsyncScope();
+    await SuperAdminBootstrap.EnsureAsync(superAdminScope.ServiceProvider.GetRequiredService<WpsmDbContext>(),
+        builder.Configuration["Wpsm:SuperAdminEmail"], app.Logger);
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "Super Admin bootstrap skipped. Run the pending migrations.");
+}
 if (backgroundJobsEnabled)
 {
     var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
     recurringJobs.AddOrUpdate<EmailDispatchJob>("job-07-email-dispatch", job => job.RunAsync(CancellationToken.None), "*/1 * * * *");
+    // Deposit requests past their 3-day hall hold (and the grace period) are cancelled and the slot freed.
+    recurringJobs.AddOrUpdate<ExpireDepositRequestsJob>("job-09-expire-deposit-requests", job => job.RunAsync(CancellationToken.None), "*/15 * * * *");
     // Stage 3 starts at 00:05: lock events on their lock date, remind operators past the supplier deadline.
     recurringJobs.AddOrUpdate<EventStageJob>(
         "job-01-event-stages",
@@ -382,6 +446,7 @@ if (backgroundJobsEnabled)
         recurringJobs.RemoveIfExists(legacyId);
 }
 
+app.UseForwardedHeaders();
 app.UseCors();
 app.Use(async (context, next) =>
 {
@@ -418,6 +483,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapWpsmApi();
+app.MapHub<API.Hubs.PaymentHub>(API.Hubs.PaymentHub.Path);
 app.MapSpaFallback();
 
 // Merges have repeatedly mapped the same route twice, which only fails when the route is called (AmbiguousMatchException).

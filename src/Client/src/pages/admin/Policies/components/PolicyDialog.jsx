@@ -10,6 +10,7 @@ const FIELDS = [
   { key: "lockDays", label: "Tự khóa dịch vụ trước ngày cưới (ngày)", min: 1, max: 365, integer: true },
   { key: "supplierDeadlineDays", label: "Hạn đặt nhà cung cấp trước ngày cưới (ngày)", min: 1, max: 365, integer: true },
   { key: "settlementDueDays", label: "Hạn tất toán sau ngày cưới (ngày)", min: 0, max: 90, integer: true },
+  { key: "depositTransferDays", label: "Giữ sảnh chờ khách về nhà chuyển khoản cọc (ngày)", min: 1, max: 30, integer: true },
 ];
 const HOTLINE = /^[0-9 .+]{6,20}$/;
 

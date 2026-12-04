@@ -23,6 +23,9 @@ namespace Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "citext");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("PaymentCodeSerial")
+                .HasMax(99999999L);
+
             modelBuilder.Entity("Domain.Entities.AddonContract", b =>
                 {
                     b.Property<int>("AddonId")
@@ -206,6 +209,150 @@ namespace Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Domain.Entities.BankTransaction", b =>
+                {
+                    b.Property<int>("BankTransactionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("BankTransactionId"));
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal?>("Accumulated")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Content")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Gateway")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("MatchNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("MatchStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<DateTime?>("MatchedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("MatchedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PaymentRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ProviderAlternateId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ProviderTransactionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("RawPayload")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<string>("ReferenceCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SubAccount")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("TransactionDate")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<string>("TransferType")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(3)");
+
+                    b.HasKey("BankTransactionId");
+
+                    b.HasIndex("MatchedBy");
+
+                    b.HasIndex(new[] { "MatchStatus", "TransactionDate" }, "IX_BankTransactions_Match_Date");
+
+                    b.HasIndex(new[] { "PaymentRequestId" }, "IX_BankTransactions_Request");
+
+                    b.HasIndex(new[] { "Provider", "ProviderAlternateId" }, "UQ_BankTransactions_Provider_AltId")
+                        .IsUnique()
+                        .HasFilter("\"ProviderAlternateId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "Provider", "ProviderTransactionId" }, "UQ_BankTransactions_Provider_Id")
+                        .IsUnique();
+
+                    b.ToTable("BankTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BankTransactions_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_BankTransactions_Match", "\"MatchStatus\" IN ('Pending', 'Matched', 'Unmatched', 'Ignored')");
+
+                            t.HasCheckConstraint("CK_BankTransactions_Matched", "\"MatchStatus\" <> 'Matched' OR (\"PaymentRequestId\" IS NOT NULL AND \"MatchedAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_BankTransactions_Source", "\"Source\" IN ('Webhook', 'Reconcile', 'Simulator')");
+
+                            t.HasCheckConstraint("CK_BankTransactions_Type", "\"TransferType\" IN ('in', 'out')");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.Beo", b =>
                 {
                     b.Property<int>("Beoid")
@@ -365,6 +512,176 @@ namespace Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Complaints");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ContractDraft", b =>
+                {
+                    b.Property<int>("ContractDraftId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ContractDraftId"));
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("CancelledBy")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("ContractValue")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<DateTime?>("ConvertedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<string>("CoupleName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CustomerEmail")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("CustomerPhone")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<int?>("CustomerUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("DepositAmount")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<DateOnly>("EventDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("HallId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("HoldUntil")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<DateTime?>("IssuedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("IssuedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ManagerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PaymentOption")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly?>("PriceDay")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("SlotId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("TransferDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("TransferRemindedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ContractDraftId");
+
+                    b.HasIndex("CancelledBy");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("IssuedBy");
+
+                    b.HasIndex("ManagerId");
+
+                    b.HasIndex("SlotId");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex(new[] { "CustomerUserId" }, "IX_ContractDrafts_Customer");
+
+                    b.HasIndex(new[] { "Status", "HoldUntil" }, "IX_ContractDrafts_Status_Hold");
+
+                    b.HasIndex(new[] { "HallId", "SlotId", "EventDate" }, "UQ_ContractDrafts_HeldSlot")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Issued'");
+
+                    b.HasIndex(new[] { "ProjectId" }, "UQ_ContractDrafts_Project")
+                        .IsUnique()
+                        .HasFilter("\"ProjectId\" IS NOT NULL");
+
+                    b.ToTable("ContractDrafts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ContractDrafts_Cancelled", "\"Status\" <> 'Cancelled' OR (\"CancelledAt\" IS NOT NULL AND \"CancelReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ContractDrafts_Converted", "\"Status\" <> 'Converted' OR \"ProjectId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ContractDrafts_Issued", "\"Status\" NOT IN ('Issued', 'Converted') OR (\"IssuedAt\" IS NOT NULL AND \"HoldUntil\" IS NOT NULL AND \"PriceDay\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ContractDrafts_IssuedOption", "\"Status\" NOT IN ('Issued', 'Converted') OR \"PaymentOption\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ContractDrafts_LaterTransfer", "\"PaymentOption\" IS DISTINCT FROM 'LaterTransfer' OR (\"CustomerUserId\" IS NOT NULL AND \"TransferDays\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ContractDrafts_Money", "\"ContractValue\" > 0 AND \"DepositAmount\" > 0 AND \"DepositAmount\" <= \"ContractValue\"");
+
+                            t.HasCheckConstraint("CK_ContractDrafts_PaymentOption", "\"PaymentOption\" IS NULL OR \"PaymentOption\" IN ('Cash', 'CounterTransfer', 'LaterTransfer')");
+
+                            t.HasCheckConstraint("CK_ContractDrafts_Status", "\"Status\" IN ('Draft', 'Issued', 'Converted', 'Cancelled')");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.DayOfTask", b =>
@@ -817,6 +1134,565 @@ namespace Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Payments");
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentAccount", b =>
+                {
+                    b.Property<int>("PaymentAccountId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PaymentAccountId"));
+
+                    b.Property<string>("AccountHolder")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("BankBin")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(6)");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ProviderVerifiedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("UpdatedBy")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PaymentAccountId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("UpdatedBy");
+
+                    b.HasIndex(new[] { "IsActive" }, "UQ_PaymentAccounts_Active")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\"");
+
+                    b.ToTable("PaymentAccounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentAccounts_Bin", "\"BankBin\" ~ '^[0-9]{6}$'");
+
+                            t.HasCheckConstraint("CK_PaymentAccounts_Number", "\"AccountNumber\" ~ '^[0-9A-Za-z]{4,30}$'");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentEvidence", b =>
+                {
+                    b.Property<int>("PaymentEvidenceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PaymentEvidenceId"));
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("PaymentIssueId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PaymentRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int?>("UploadedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UploaderName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("PaymentEvidenceId");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("UploadedBy");
+
+                    b.HasIndex(new[] { "PaymentIssueId" }, "IX_PaymentEvidences_Issue");
+
+                    b.HasIndex(new[] { "PaymentRequestId" }, "IX_PaymentEvidences_Request");
+
+                    b.ToTable("PaymentEvidences", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentEvidences_Kind", "\"Kind\" IN ('TransferProof', 'CashReceipt', 'SignedContract', 'RefundProof', 'IssueEvidence')");
+
+                            t.HasCheckConstraint("CK_PaymentEvidences_Owner", "\"PaymentRequestId\" IS NOT NULL OR \"PaymentIssueId\" IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentIssue", b =>
+                {
+                    b.Property<int>("PaymentIssueId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PaymentIssueId"));
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<int?>("AssignedTo")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BankTransactionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime?>("LastRemindedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<DateTime>("OpenedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int?>("OpenedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PaymentRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RelatedIssueId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("ResolvedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("PaymentIssueId");
+
+                    b.HasIndex("AssignedTo");
+
+                    b.HasIndex("BankTransactionId");
+
+                    b.HasIndex("OpenedBy");
+
+                    b.HasIndex("PaymentRequestId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("RelatedIssueId");
+
+                    b.HasIndex("ResolvedBy");
+
+                    b.HasIndex(new[] { "Status", "Severity", "OpenedAt" }, "IX_PaymentIssues_Status");
+
+                    b.ToTable("PaymentIssues", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentIssues_Kind", "\"Kind\" IN ('UnmatchedTransfer', 'Overpaid', 'Underpaid', 'DoublePayment', 'PaidAfterCancel', 'PaidAfterHold', 'ManualWithoutBank', 'AmountMismatch', 'WebhookRejected', 'MissedWebhook', 'Reversal')");
+
+                            t.HasCheckConstraint("CK_PaymentIssues_Resolved", "\"Status\" <> 'Resolved' OR (\"ResolvedAt\" IS NOT NULL AND \"ResolvedBy\" IS NOT NULL AND length(trim(\"Resolution\")) >= 10)");
+
+                            t.HasCheckConstraint("CK_PaymentIssues_Severity", "\"Severity\" IN ('Normal', 'Critical')");
+
+                            t.HasCheckConstraint("CK_PaymentIssues_Status", "\"Status\" IN ('Open', 'InProgress', 'Resolved')");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentLog", b =>
+                {
+                    b.Property<long>("PaymentLogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PaymentLogId"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ActorRole")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("ActorUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BankTransactionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3)
+                        .HasColumnType("timestamp(3) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<string>("PaymentCode")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("PaymentIssueId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PaymentRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PaymentLogId");
+
+                    b.HasIndex(new[] { "CorrelationId" }, "IX_PaymentLogs_Correlation");
+
+                    b.HasIndex(new[] { "OccurredAt" }, "IX_PaymentLogs_OccurredAt");
+
+                    b.HasIndex(new[] { "ProjectId", "OccurredAt" }, "IX_PaymentLogs_Project");
+
+                    b.HasIndex(new[] { "PaymentRequestId", "OccurredAt" }, "IX_PaymentLogs_Request");
+
+                    b.ToTable("PaymentLogs", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentRequest", b =>
+                {
+                    b.Property<int>("PaymentRequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PaymentRequestId"));
+
+                    b.Property<string>("AccountHolder")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("ApprovedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BankBin")
+                        .HasMaxLength(6)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(6)");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("BankVerification")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("NotRequired");
+
+                    b.Property<string>("CancelKind")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("CancelledBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("CollectedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ContractDraftId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CustomerReportedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("HoldUntil")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<DateTime?>("IssuedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("IssuedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("LinkExpiresAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal>("OverpaidAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18, 2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<string>("PaidMethod")
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("PaymentAccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PublicTokenHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal?>("ReceivedAmount")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<string>("RefundStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("None");
+
+                    b.Property<DateTime?>("RefundedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("RefundedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("PaymentRequestId");
+
+                    b.HasIndex("ApprovedBy");
+
+                    b.HasIndex("CancelledBy");
+
+                    b.HasIndex("CollectedBy");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("IssuedBy");
+
+                    b.HasIndex("PaymentAccountId");
+
+                    b.HasIndex("RefundedBy");
+
+                    b.HasIndex(new[] { "Status", "HoldUntil" }, "IX_PaymentRequests_Status_Hold");
+
+                    b.HasIndex(new[] { "Code" }, "UQ_PaymentRequests_Code")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "ContractDraftId" }, "UQ_PaymentRequests_OpenPerDraft")
+                        .IsUnique()
+                        .HasFilter("\"ContractDraftId\" IS NOT NULL AND \"Status\" IN ('Draft', 'Issued', 'AwaitingApproval')");
+
+                    b.HasIndex(new[] { "ProjectId", "Kind" }, "UQ_PaymentRequests_OpenPerKind")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Draft', 'Issued', 'AwaitingApproval')");
+
+                    b.HasIndex(new[] { "PublicTokenHash" }, "UQ_PaymentRequests_Token")
+                        .IsUnique()
+                        .HasFilter("\"PublicTokenHash\" IS NOT NULL");
+
+                    b.ToTable("PaymentRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentRequests_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_CancelKind", "\"CancelKind\" IS NULL OR \"CancelKind\" IN ('Manual', 'Expired')");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Cancelled", "\"Status\" <> 'Cancelled' OR (\"CancelledAt\" IS NOT NULL AND \"CancelKind\" IS NOT NULL AND \"CancelReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Code", "\"Code\" ~ '^[A-Z]{2,5}(DC|TT)[0-9]{8}[A-Z0-9]{4}$'");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_CodeKind", "(\"Kind\" = 'Deposit' AND \"Code\" ~ '^[A-Z]{2,5}DC') OR (\"Kind\" = 'Settlement' AND \"Code\" ~ '^[A-Z]{2,5}TT')");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_IssuedAccount", "\"Status\" = 'Draft' OR (\"AccountNumber\" IS NOT NULL AND \"BankBin\" IS NOT NULL AND \"IssuedAt\" IS NOT NULL) OR \"Status\" = 'Cancelled'");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Kind", "\"Kind\" IN ('Deposit', 'Settlement')");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Method", "\"PaidMethod\" IS NULL OR \"PaidMethod\" IN ('Bank', 'Cash')");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Overpaid", "(\"OverpaidAmount\" = 0) = (\"RefundStatus\" = 'None')");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Owner", "(\"Kind\" = 'Deposit' AND \"ContractDraftId\" IS NOT NULL) OR (\"Kind\" = 'Settlement' AND \"ProjectId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Paid", "\"Status\" <> 'Paid' OR (\"PaidMethod\" IS NOT NULL AND \"PaidAt\" IS NOT NULL AND \"ReceivedAmount\" >= \"Amount\")");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Refund", "\"RefundStatus\" IN ('None', 'Pending', 'Refunded') AND \"OverpaidAmount\" >= 0");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Status", "\"Status\" IN ('Draft', 'Issued', 'AwaitingApproval', 'Paid', 'Cancelled')");
+
+                            t.HasCheckConstraint("CK_PaymentRequests_Verification", "\"BankVerification\" IN ('NotRequired', 'AwaitingBank', 'Verified')");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.PolicyConfig", b =>
@@ -1665,6 +2541,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<bool>("IsSuperAdmin")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("MustChangePassword")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -1696,7 +2575,10 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "Email" }, "UQ_Users_Email")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_SuperAdmin", "NOT \"IsSuperAdmin\" OR \"Role\" = 'Admin'");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.UserSession", b =>
@@ -1886,6 +2768,19 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("CatalogItem");
                 });
 
+            modelBuilder.Entity("Domain.Entities.BankTransaction", b =>
+                {
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("MatchedBy");
+
+                    b.HasOne("Domain.Entities.PaymentRequest", "PaymentRequest")
+                        .WithMany("Transactions")
+                        .HasForeignKey("PaymentRequestId");
+
+                    b.Navigation("PaymentRequest");
+                });
+
             modelBuilder.Entity("Domain.Entities.Beo", b =>
                 {
                     b.HasOne("Domain.Entities.User", "ApprovedByNavigation")
@@ -1933,6 +2828,59 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Beo");
 
                     b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ContractDraft", b =>
+                {
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledBy");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerUserId");
+
+                    b.HasOne("Domain.Entities.Hall", "Hall")
+                        .WithMany()
+                        .HasForeignKey("HallId")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedBy");
+
+                    b.HasOne("Domain.Entities.User", "Manager")
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.WeddingProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId");
+
+                    b.HasOne("Domain.Entities.Slot", "Slot")
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Hall");
+
+                    b.Navigation("Manager");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("Slot");
                 });
 
             modelBuilder.Entity("Domain.Entities.DayOfTask", b =>
@@ -2054,6 +3002,121 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("RecordedByNavigation");
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentAccount", b =>
+                {
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy");
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentEvidence", b =>
+                {
+                    b.HasOne("Domain.Entities.StoredFile", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.PaymentIssue", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentIssueId");
+
+                    b.HasOne("Domain.Entities.PaymentRequest", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentRequestId");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedBy");
+
+                    b.Navigation("File");
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentIssue", b =>
+                {
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedTo");
+
+                    b.HasOne("Domain.Entities.BankTransaction", "BankTransaction")
+                        .WithMany()
+                        .HasForeignKey("BankTransactionId");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OpenedBy");
+
+                    b.HasOne("Domain.Entities.PaymentRequest", "PaymentRequest")
+                        .WithMany()
+                        .HasForeignKey("PaymentRequestId");
+
+                    b.HasOne("Domain.Entities.WeddingProject", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId");
+
+                    b.HasOne("Domain.Entities.PaymentIssue", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedIssueId");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedBy");
+
+                    b.Navigation("BankTransaction");
+
+                    b.Navigation("PaymentRequest");
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentRequest", b =>
+                {
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedBy");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledBy");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CollectedBy");
+
+                    b.HasOne("Domain.Entities.ContractDraft", "ContractDraft")
+                        .WithMany()
+                        .HasForeignKey("ContractDraftId");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("IssuedBy");
+
+                    b.HasOne("Domain.Entities.PaymentAccount", "PaymentAccount")
+                        .WithMany()
+                        .HasForeignKey("PaymentAccountId");
+
+                    b.HasOne("Domain.Entities.WeddingProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RefundedBy");
+
+                    b.Navigation("ContractDraft");
+
+                    b.Navigation("PaymentAccount");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Domain.Entities.PolicyConfig", b =>
@@ -2411,6 +3474,11 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Slots");
 
                     b.Navigation("WeddingProjects");
+                });
+
+            modelBuilder.Entity("Domain.Entities.PaymentRequest", b =>
+                {
+                    b.Navigation("Transactions");
                 });
 
             modelBuilder.Entity("Domain.Entities.Resource", b =>

@@ -47,6 +47,8 @@ public interface IFileService
     /// converted to JPEG), size (10 MB), strips photo metadata, names it "{event}/{purpose}/{fileId}" and records it in StoredFiles.
     /// </summary>
     Task<StoredFileView> StoreAsync(int projectId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken cancellationToken = default);
+    /// <summary>Same checks, for a contract draft that has no event yet ("contract-drafts/{id}/{purpose}/{fileId}", no event in StoredFiles).</summary>
+    Task<StoredFileView> StoreForDraftAsync(int contractDraftId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken cancellationToken = default);
     /// <summary>Serves a stored file by key: images from cloud storage as a short-lived redirect, everything else as bytes.</summary>
     Task<FileContent?> OpenAsync(string storageKey, string contentType, string fileName, CancellationToken cancellationToken = default);
     /// <summary>The bytes of a stored file (receipts and documents the API returns itself); null when missing.</summary>

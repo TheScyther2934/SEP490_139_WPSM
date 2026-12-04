@@ -44,7 +44,7 @@ public sealed class ConfigurationRepository(WpsmDbContext db) : IConfigurationRe
             .ToListAsync(cancellationToken);
         var stamp = p.Stamp();
         return new PolicyView(p.DepositRatio, p.MaxDecreaseRatio, p.BookingMinDays, p.BookingMaxDays, p.LockDays, p.SupplierDeadlineDays,
-            p.SettlementDueDays, await EventFlowSupport.LoadHotlineAsync(db, cancellationToken))
+            p.SettlementDueDays, await EventFlowSupport.LoadHotlineAsync(db, cancellationToken), p.DepositTransferDays)
         {
             Stamp = stamp,
             EffectiveFrom = effectiveFrom,

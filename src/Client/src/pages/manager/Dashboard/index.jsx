@@ -8,6 +8,7 @@ import ManagerKpis from "./components/ManagerKpis";
 import UpcomingEvents from "./components/UpcomingEvents";
 import AlertPanel from "./components/AlertPanel";
 import MyTasks from "./components/MyTasks";
+import PendingContracts from "./components/PendingContracts";
 import { useAsync, usePolling } from "../../../hooks/useAsync";
 import { managerService } from "../../../services/managerService";
 import { PATHS } from "../../../routes/paths";
@@ -39,7 +40,7 @@ export default function ManagerDashboard() {
               component={RouterLink}
               to={PATHS.manager.newProject}
             >
-              Khởi tạo hợp đồng
+              Hợp đồng phát sinh
             </Button>
           </Stack>
         }
@@ -48,6 +49,7 @@ export default function ManagerDashboard() {
         {data && (
           <>
             <ManagerKpis kpis={data.kpis} />
+            <PendingContracts />
 
             <Box
               sx={{

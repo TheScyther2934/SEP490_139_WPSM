@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Chip, Stack, Typography } from "@mui/material";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import DescriptionIcon from "@mui/icons-material/Description";
+import QrCodeIcon from "@mui/icons-material/QrCode2";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import PhotoLibraryIcon from "@mui/icons-material/PhotoLibrary";
 import CelebrationIcon from "@mui/icons-material/Celebration";
@@ -18,6 +19,7 @@ const SECTIONS = [
   {
     items: [
       { label: "Tổng quan", icon: DashboardIcon, to: C.overview },
+      { label: "Hợp đồng chờ đặt cọc", icon: QrCodeIcon, to: C.contracts },
       { label: "Dịch vụ đã đặt", icon: DescriptionIcon, to: C.event },
       { label: "Thanh toán và công nợ", icon: PaymentsIcon, to: C.payments },
       { label: "Ảnh minh chứng", icon: PhotoLibraryIcon, to: C.livePhotos },

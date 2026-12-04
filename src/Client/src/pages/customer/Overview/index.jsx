@@ -1,4 +1,6 @@
-import { Alert, Box, Stack } from "@mui/material";
+import { Alert, Box, Button, Stack } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
+import { PATHS } from "../../../routes/paths";
 import PageHeader from "../../../components/PageHeader";
 import DataState from "../../../components/DataState";
 import EventStages from "../../../components/EventStages";
@@ -17,7 +19,10 @@ export default function Overview() {
       <PageHeader title="Tổng quan sự kiện" />
       <DataState loading={loading} error={error} onRetry={reload}>
         {data === null ? (
-          <Alert severity="info">Chưa có sự kiện nào được gắn với tài khoản của bạn.</Alert>
+          <Alert severity="info" id="noEventYet"
+            action={<Button component={RouterLink} to={PATHS.customer.contracts} color="inherit" size="small">Xem hợp đồng</Button>}>
+            Chưa có sự kiện nào được gắn với tài khoản của bạn. Nếu bạn vừa ký hợp đồng và sẽ chuyển khoản tiền cọc, mở "Hợp đồng chờ đặt cọc" để xem mã QR.
+          </Alert>
         ) : data && (
           <>
             <CountdownBanner dashboard={data} />

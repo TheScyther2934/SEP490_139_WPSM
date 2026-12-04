@@ -19,7 +19,7 @@ export const IMPACTS = {
   Other: "Khác",
 };
 
-export const ROLES = { Admin: "Quản trị viên", Manager: "Manager", Customer: "Khách hàng", System: "Hệ thống" };
+export const ROLES = { SuperAdmin: "Super Admin", Admin: "Kế toán", Manager: "Quản lý", Customer: "Khách hàng", System: "Hệ thống" };
 
 // Most frequent column names; anything else is shown as stored.
 export const FIELDS = {

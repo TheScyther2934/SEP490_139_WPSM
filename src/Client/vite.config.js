@@ -9,7 +9,11 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { "/api": { target: "http://localhost:5128", changeOrigin: false } },
+    proxy: {
+      "/api": { target: "http://localhost:5128", changeOrigin: false },
+      // SignalR (payment events): WebSocket upgrade passes through.
+      "/hubs": { target: "http://localhost:5128", changeOrigin: false, ws: true },
+    },
   },
   build: { outDir: "../API/wwwroot", emptyOutDir: true },
 });

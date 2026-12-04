@@ -22,6 +22,28 @@ internal static class EmailTemplates
         <p>Vui lòng <a href="{WebUtility.HtmlEncode(baseUrl.TrimEnd('/'))}/login">đăng nhập</a> và đổi mật khẩu ngay trong lần đầu sử dụng.</p>
         """;
 
+    /// <summary>Transfer from home: account (temporary password when new), what to transfer, to which account, before when; or the reminder.</summary>
+    internal static string DepositAwaitingTransfer(string fullName, string email, string? temporaryPassword, string hallName, string slotName, DateOnly eventDate,
+        decimal amount, string paymentCode, string? bankName, string? accountNumber, string? accountHolder, DateTime deadlineVn, string? qrUrl, string baseUrl,
+        bool reminder = false)
+    {
+        var site = WebUtility.HtmlEncode(baseUrl.TrimEnd('/'));
+        var account = temporaryPassword is null
+            ? $"<p>Bạn đăng nhập bằng email <strong>{WebUtility.HtmlEncode(email)}</strong> để xem hợp đồng và mã QR.</p>"
+            : $"<p>Tài khoản WPSM của bạn đã được tạo.<br>Email đăng nhập: <strong>{WebUtility.HtmlEncode(email)}</strong><br>Mật khẩu tạm: <strong>{WebUtility.HtmlEncode(temporaryPassword)}</strong><br>Vui lòng đổi mật khẩu ngay trong lần đăng nhập đầu tiên.</p>";
+        var qr = qrUrl is null ? "" : $"<p><img src=\"{WebUtility.HtmlEncode(qrUrl)}\" alt=\"Mã QR chuyển khoản\" width=\"220\" height=\"220\"></p>";
+        return $"""
+        <p>Xin chào {WebUtility.HtmlEncode(fullName)},</p>
+        <p>{(reminder ? "Hạn chuyển khoản tiền cọc của hợp đồng sắp hết." : "Cảm ơn bạn đã ký hợp đồng tiệc cưới tại trung tâm.")} Sảnh <strong>{WebUtility.HtmlEncode(hallName)}</strong> ({WebUtility.HtmlEncode(slotName)} ngày {eventDate:dd/MM/yyyy}) đang được giữ cho bạn đến <strong>{deadlineVn:HH:mm dd/MM/yyyy}</strong>.</p>
+        <p>Vui lòng chuyển khoản đúng:<br>Số tiền: <strong>{EventStageRules.Vnd(amount)}</strong><br>Nội dung: <strong>{WebUtility.HtmlEncode(paymentCode)}</strong><br>Tài khoản: {WebUtility.HtmlEncode(bankName ?? "")} · {WebUtility.HtmlEncode(accountNumber ?? "")} · {WebUtility.HtmlEncode(accountHolder ?? "")}</p>
+        {qr}
+        {account}
+        <p><a href="{site}/customer/contracts">Mở hợp đồng chờ đặt cọc</a>. Khi tiền về, sự kiện được tạo và bạn theo dõi mọi bước trên tài khoản.</p>
+        <p>Quá hạn mà chưa nhận được tiền, hợp đồng sẽ tự hủy và sảnh được nhả.</p>
+        <p>Trân trọng,<br>Trung tâm tiệc cưới WPSM</p>
+        """;
+    }
+
     internal static string EventLocked(string fullName, string projectCode, DateOnly eventDate, string contacts, string hotline, string baseUrl) =>
         $"""
         <p>Xin chào <strong>{WebUtility.HtmlEncode(fullName)}</strong>,</p>

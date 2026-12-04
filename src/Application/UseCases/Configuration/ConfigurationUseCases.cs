@@ -162,12 +162,14 @@ public sealed class UpdateEventPolicies(IConfigurationStore store, IConfiguratio
     public async Task<PolicyView> HandleAsync(PolicyCommand command, int adminId, CancellationToken cancellationToken = default)
     {
         var today = VietnamTime.GetVietnamToday();
+        var inForce = await store.GetPolicyInForceAsync(cancellationToken);
+        // Older clients do not send the deposit transfer days: the value in force is kept.
         var wanted = new EventPolicy(command.DepositRatio, command.MaxDecreaseRatio, command.BookingMinDays, command.BookingMaxDays,
-            command.LockDays, command.SupplierDeadlineDays, command.SettlementDueDays);
+            command.LockDays, command.SupplierDeadlineDays, command.SettlementDueDays, command.DepositTransferDays ?? inForce.DepositTransferDays);
         var effective = ConfigurationPolicy.ValidateEventPolicy(wanted, command.EffectiveFrom, today);
         var hotline = ConfigurationPolicy.ValidateHotline(command.Hotline);
 
-        var current = ConfigurationPolicy.Values(await store.GetPolicyInForceAsync(cancellationToken));
+        var current = ConfigurationPolicy.Values(inForce);
         var now = DateTime.UtcNow;
         foreach (var (type, value) in ConfigurationPolicy.Values(wanted))
         {

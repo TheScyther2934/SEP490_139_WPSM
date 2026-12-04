@@ -2,6 +2,7 @@
 // Runs against the React build served by an API with the development seed (manager@test.local, password in TEST_PW),
 // on a throwaway PostgreSQL database. The contract is created through the API, the form is checked in Chrome.
 const puppeteer = require("puppeteer-core");
+const { bookEvent, saveDraft } = require("./lib/book");
 const BASE = process.env.REACT_BASE || "http://localhost:5300";
 const PW = process.env.TEST_PW;
 let bad = 0;
@@ -24,6 +25,8 @@ async function api(token, p, method = "GET", body) {
 (async () => {
   const manager = (await api(null, "auth/token", "POST", { email: "manager@test.local", password: PW })).body?.accessToken;
   check("manager signs in", !!manager);
+  const admin = (await api(null, "auth/token", "POST", { email: "admin@test.local", password: PW })).body?.accessToken;
+  check("admin (accountant) signs in", !!admin);
   const catalog = (await api(manager, "catalog")).body ?? [];
   const frames = (await api(manager, "price-frames")).body ?? [];
   const priceOf = (c) => { const f = frames.find((x) => x.catalogItemId === Number(c.id)); return f ? f.minPrice : c.basePrice; };
@@ -43,14 +46,15 @@ async function api(token, p, method = "GET", body) {
   const line = { catalogItemId: Number(service?.id), description: "", quantity: 2, unitPrice: priceOf(service ?? {}) };
 
   // API: a Hall-category service added by hand is refused (the hall would be counted twice).
-  const twice = await api(manager, "projects", "POST", { ...base, customerEmail: `hall2x${Date.now()}@example.com`,
+  // Contracts are drafted by the accountant (payment flow step 2); the same rules apply to the draft.
+  const twice = await saveDraft(BASE, admin, { ...base, customerEmail: `hall2x${Date.now()}@example.com`,
     items: [{ catalogItemId: Number(hallService?.id), description: "", quantity: 1, unitPrice: priceOf(hallService ?? {}) }, line] });
   check("API: a Hall service added by hand is refused", twice.status === 400 && /Tiền sảnh được tính tự động/.test(twice.body?.message ?? ""), JSON.stringify(twice.body));
 
   // API: the contract value includes the hall price, as its own line.
-  const created = await api(manager, "projects", "POST", { ...base, customerEmail: `hall${Date.now()}@example.com`, items: [line] });
-  check("API: contract is created", created.status === 201, JSON.stringify(created.body));
-  const project = created.body?.project;
+  const created = await bookEvent(BASE, admin, { ...base, customerEmail: `hall${Date.now()}@example.com`, items: [line] });
+  check("API: contract is created (draft, deposit request, cash deposit)", created.status === 200 && !!created.projectCode, `${created.step} ${created.text?.slice(0, 300)}`);
+  const project = (await api(manager, `projects/${created.projectCode}`)).body;
   const expected = Number(hall?.basePrice) + line.quantity * line.unitPrice;
   check("API: contract value = hall price + services", Number(project?.baseValue) === expected, `${project?.baseValue} != ${expected}`);
   check("API: deposit is 30% of the value with the hall", Number(project?.depositAmount) === Math.round(expected * 0.3), `${project?.depositAmount}`);
@@ -65,11 +69,11 @@ async function api(token, p, method = "GET", body) {
     const page = await browser.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
-    await page.type("#email", "manager@test.local");
+    await page.type("#email", "admin@test.local");
     await page.type("#password", PW);
     await (await page.waitForSelector('::-p-xpath(//button[normalize-space(.)="Đăng nhập"])', { visible: true })).click();
     await page.waitForFunction(() => location.pathname !== "/login", { timeout: 10000 }).catch(() => {});
-    await page.goto(`${BASE}/manager/projects/new`, { waitUntil: "networkidle2" });
+    await page.goto(`${BASE}/admin/contracts/new`, { waitUntil: "networkidle2" });
     await page.waitForSelector("#eventDate", { visible: true, timeout: 10000 });
     await page.$eval("#eventDate", (el, value) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, value);

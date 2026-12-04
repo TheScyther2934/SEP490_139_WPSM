@@ -19,5 +19,5 @@ public sealed class UserAccountRepository(WpsmDbContext db) : IUserAccountReposi
     private IQueryable<UserAccountView> Views(IQueryable<User>? source = null) =>
         (source ?? db.Users).AsNoTracking().Select(x => new UserAccountView(x.UserId, x.Email, x.FullName, x.Phone ?? "", x.Role, x.Status == "Active",
             x.MustChangePassword, x.CreatedAt,
-            db.WeddingProjects.Count(p => (p.CustomerId == x.UserId || (p.ManagerId == x.UserId || p.ProjectManagers.Any(pm => pm.ManagerId == x.UserId && pm.RemovedAt == null))) && !ClosedStatuses.Contains(p.Status))));
+            db.WeddingProjects.Count(p => (p.CustomerId == x.UserId || (p.ManagerId == x.UserId || p.ProjectManagers.Any(pm => pm.ManagerId == x.UserId && pm.RemovedAt == null))) && !ClosedStatuses.Contains(p.Status)), x.IsSuperAdmin));
 }

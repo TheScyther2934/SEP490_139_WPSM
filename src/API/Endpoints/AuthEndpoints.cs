@@ -109,7 +109,7 @@ public static class AuthEndpoints
     {
         accessToken = token.Token,
         expiresAt = token.ExpiresAt,
-        user = new { account.UserId, account.Email, account.FullName, account.Role, account.MustChangePassword }
+        user = new { account.UserId, account.Email, account.FullName, account.Role, account.MustChangePassword, account.IsSuperAdmin }
     };
 
     // HttpOnly so scripts never read it; Strict + a narrow path so only the token endpoints receive it.

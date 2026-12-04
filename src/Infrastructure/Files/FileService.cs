@@ -24,7 +24,7 @@ public sealed class FileService(WpsmDbContext db, IFileStorage storage, FileStor
     private static readonly Dictionary<string, string> Folders = new()
     {
         ["ProofPhoto"] = "proof", ["Thumbnail"] = "proof",
-        ["DepositReceipt"] = "receipts", ["PaymentReceipt"] = "receipts", ["SettlementReceipt"] = "receipts",
+        ["DepositReceipt"] = "receipts", ["PaymentReceipt"] = "receipts", ["SettlementReceipt"] = "receipts", ["PaymentEvidence"] = "payments",
         ["SupplierEvidence"] = "suppliers", ["BeoSheet"] = "beo"
     };
 
@@ -43,6 +43,18 @@ public sealed class FileService(WpsmDbContext db, IFileStorage storage, FileStor
 
     public async Task<StoredFileView> StoreAsync(int projectId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken cancellationToken = default)
     {
+        var projectCode = await db.WeddingProjects.AsNoTracking().Where(x => x.ProjectId == projectId).Select(x => x.ProjectCode).SingleAsync(cancellationToken);
+        return await StoreCoreAsync(projectId, projectCode, purpose, originalName, content, uploadedBy, cancellationToken);
+    }
+
+    /// <summary>A file of a contract draft (no event yet): stored under the draft, attached to the event when it is created.</summary>
+    public Task<StoredFileView> StoreForDraftAsync(int contractDraftId, string purpose, string originalName, byte[] content, int? uploadedBy,
+        CancellationToken cancellationToken = default) =>
+        StoreCoreAsync(null, $"contract-drafts/{contractDraftId}", purpose, originalName, content, uploadedBy, cancellationToken);
+
+    private async Task<StoredFileView> StoreCoreAsync(int? projectId, string ownerFolder, string purpose, string originalName, byte[] content, int? uploadedBy,
+        CancellationToken cancellationToken)
+    {
         if (!Folders.TryGetValue(purpose, out var folder)) throw new InvalidOperationException("Loại tệp không hợp lệ.");
         if (content.LongLength is 0 or > MaxBytes) throw new InvalidOperationException("Tệp phải có dung lượng từ 1 byte đến 10 MB (MSG17).");
         var type = FileTypes.Detect(content) ?? throw new InvalidOperationException(FileTypes.Refusal);
@@ -52,12 +64,11 @@ public sealed class FileService(WpsmDbContext db, IFileStorage storage, FileStor
         if (type.ContentType == "image/jpeg") content = ImageMetadataStripper.StripJpeg(content);
         else if (type.ContentType == "image/png") content = ImageMetadataStripper.StripPng(content);
 
-        var projectCode = await db.WeddingProjects.AsNoTracking().Where(x => x.ProjectId == projectId).Select(x => x.ProjectCode).SingleAsync(cancellationToken);
         var fileId = Guid.NewGuid();
         var name = Path.GetFileName(originalName.Replace('\\', '/'));
         StoredObject stored;
         using (var stream = new MemoryStream(content, writable: false))
-            stored = await storage.UploadAsync(stream, $"{projectCode}/{folder}/{fileId:N}{type.Extension}", type.ContentType, cancellationToken);
+            stored = await storage.UploadAsync(stream, $"{ownerFolder}/{folder}/{fileId:N}{type.Extension}", type.ContentType, cancellationToken);
         // A converted photo keeps the user's name with the new extension (IMG_0012.HEIC -> IMG_0012.jpg).
         if (stored.ContentType != type.ContentType) name = Path.ChangeExtension(name, Path.GetExtension(stored.Key));
 
@@ -88,8 +99,14 @@ public sealed class FileService(WpsmDbContext db, IFileStorage storage, FileStor
 
     public async Task<SignedFileUrl?> GetSignedUrlAsync(Guid fileId, int userId, string? role, CancellationToken cancellationToken = default)
     {
-        var allowed = await db.StoredFiles.AsNoTracking().AnyAsync(x => x.FileId == fileId && x.Project != null &&
-            ((role == "Customer" && x.Project.CustomerId == userId) || (role == "Manager" && (x.Project.ManagerId == userId || x.Project.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null)))), cancellationToken);
+        var allowed = await db.StoredFiles.AsNoTracking().AnyAsync(x => x.FileId == fileId && (
+            (x.Project != null &&
+                ((role == "Customer" && x.Project.CustomerId == userId) || (role == "Manager" && (x.Project.ManagerId == userId || x.Project.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null)))))
+            // The accountant checks payment evidence (signed contract, transfer screenshots, receipts) of every event and contract draft.
+            || (role == "Admin" && (x.Purpose == "PaymentEvidence" || x.Purpose == "DepositReceipt" || x.Purpose == "PaymentReceipt"))
+            // Before the event exists (transfer from home): the customer sees the evidence of the contract drafts made for their account.
+            || (x.Project == null && role == "Customer" && db.PaymentEvidences.Any(e => e.FileId == x.FileId && e.PaymentRequestId != null
+                && db.PaymentRequests.Any(r => r.PaymentRequestId == e.PaymentRequestId && r.ContractDraft != null && r.ContractDraft.CustomerUserId == userId)))), cancellationToken);
         if (!allowed) return null;
         var expiresAt = DateTimeOffset.UtcNow.Add(options.UrlLifetime);
         var expires = expiresAt.ToUnixTimeSeconds();
