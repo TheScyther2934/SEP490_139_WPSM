@@ -45,7 +45,7 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | SEPAY-CONNECTION | Kết nối SePay (token mã hóa, thử trước khi lưu) và đối chiếu tài khoản nhận tiền với SePay | ✅ Xong, chờ áp migration lên database chính (unit 289/289, e2e 21/21 với SePay thật) | 100% | 1.5 | 2026-12-03 | [SEPAY-CONNECTION.md](SEPAY-CONNECTION.md) |
 | DEPOSIT-FLOW | Kế toán lập hợp đồng (bản nháp), phiếu cọc giữ sảnh 3 ngày, xác nhận cọc rồi mới tạo sự kiện và tài khoản khách (bước 2 luồng thanh toán) | ✅ Xong, đã lên database chính (unit 296/296, e2e 33/33 + 5 bộ cũ) | 100% | 4 | 2026-12-03 | [DEPOSIT-FLOW.md](DEPOSIT-FLOW.md) |
 | SEPAY-WEBHOOK | Mã QR SePay trên phiếu, webhook SePay tự nhận tiền, SignalR (bước 3 luồng thanh toán) | 🔄 Đang làm (QR, webhook, SignalR xong và đã test; còn đối soát, link khách) | 80% | 3 | 2026-12-03 | [SEPAY-WEBHOOK.md](SEPAY-WEBHOOK.md) |
-| DEPOSIT-OPTIONS | Ba cách đặt cọc: tiền mặt tại quầy, chuyển khoản tại quầy, về nhà chuyển khoản (tạo tài khoản khách trước, hạn giữ sảnh theo chính sách Admin) | ✅ Xong trên database tạm, migration chưa lên database chính (unit 319/319, e2e `deposit-options.js` + 6 bộ cũ) | 100% | 4 | 2026-12-04 | [DEPOSIT-OPTIONS.md](DEPOSIT-OPTIONS.md) |
+| DEPOSIT-OPTIONS | Ba cách đặt cọc: tiền mặt tại quầy, chuyển khoản tại quầy, về nhà chuyển khoản (tạo tài khoản khách trước, hạn giữ sảnh theo chính sách Admin) | ✅ Xong, đã lên database chính 04/12 14:39 (unit 319/319, e2e `deposit-options.js` + 6 bộ cũ) | 100% | 4 | 2026-12-04 | [DEPOSIT-OPTIONS.md](DEPOSIT-OPTIONS.md) |
 
 **Tổng ước lượng phần được giao:** 9.5 PD. C-09 làm thêm, không tính vào tổng.
 
