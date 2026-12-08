@@ -3,7 +3,7 @@
 // Covers the happy path in Chrome (add, edit price, turn off), the refusals (name taken, booked slot, hall with an event to come)
 // and the permission (a Manager cannot manage halls).
 const puppeteer = require("puppeteer-core");
-const { bookEvent, saveDraft } = require("./lib/book");
+const { bookEvent, saveDraft, accountantToken } = require("./lib/book");
 const BASE = process.env.REACT_BASE || "http://localhost:5300";
 const PW = process.env.TEST_PW;
 let bad = 0;
@@ -110,7 +110,7 @@ const rowText = (page, name) => page.$eval(`[data-hall="${name}"]`, (e) => e.inn
     const frames = (await api(manager, "price-frames")).body ?? [];
     const frame = frames.find((f) => f.catalogItemId === Number(service?.id));
     // Signed through the accountant flow (payment flow step 2): draft, deposit request, cash deposit.
-    const booked = await bookEvent(BASE, admin, {
+    const booked = await bookEvent(BASE, await accountantToken(BASE), {
       coupleName: "Khách Sảnh Mới", customerEmail: `hall${stamp}@example.com`, customerPhone: "0912345678", hall: newName, slot: "Lunch",
       eventDate: isoIn(40), baseValue: 0, depositAmount: 0,
       items: [{ catalogItemId: Number(service?.id), description: "", quantity: 1, unitPrice: frame ? frame.minPrice : service?.basePrice }],

@@ -237,6 +237,7 @@ public sealed class CoordinationTaskTests : IDisposable
         }
 
         public Task<StoredFileView> StoreForDraftAsync(int draftId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<StoredFileView> StoreForPaymentIssueAsync(int paymentIssueId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<StoredFileView?> UploadAsync(FileUploadCommand command, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<SignedFileUrl?> GetSignedUrlAsync(Guid fileId, int userId, string? role, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<FileContent?> OpenSignedAsync(Guid fileId, long expires, string signature, CancellationToken cancellationToken = default) => throw new NotSupportedException();

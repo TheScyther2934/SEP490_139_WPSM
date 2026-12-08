@@ -14,7 +14,7 @@ public static class ManagerPaymentEndpoints
     public static RouteGroupBuilder MapManagerPaymentEndpoints(this RouteGroupBuilder api)
     {
         var group = api.MapGroup("/projects/{id}")
-            .RequireAuthorization(p => p.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(p => p.RequireRole("Manager", "Admin", "Accountant"));
 
         // GET /api/wpsm/projects/{id}/payments
         group.MapGet("/payments", async (
@@ -29,69 +29,19 @@ public static class ManagerPaymentEndpoints
                 : Results.Ok(overview);
         });
 
-        // POST /api/wpsm/projects/{id}/payments/record
-        // Multipart form with fields: paymentType, amount, paymentDate, method, receipt (file)
-        group.MapPost("/payments/record", async (
-            string id,
-            HttpRequest httpRequest,
-            RecordSettlement useCase,
-            ClaimsPrincipal user,
-            CancellationToken ct) =>
+        // POST /api/wpsm/projects/{id}/settlement/report-done  { note }
+        // The Manager in charge reports the event operated: the settlement request (MSKTT) is drafted for the Accountant. The Manager no longer
+        // records money (cash is recorded by the Accountant, transfers by SePay).
+        group.MapPost("/settlement/report-done", async (string id, ReportDoneRequest? request, ReportOperationsDone useCase, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            if (!httpRequest.HasFormContentType)
-            {
-                return Results.BadRequest(new { message = "Yêu cầu phải ở định dạng multipart/form-data." });
-            }
+            var code = await useCase.HandleAsync(id, UserId(user), request?.Note, ct);
+            return code is null ? Results.NotFound(new { message = "Không tìm thấy sự kiện." })
+                : Results.Ok(new { code, message = $"Đã báo điều hành xong. Phiếu tất toán {code} chờ kế toán duyệt." });
+        }).RequireAuthorization(p => p.RequireRole("Manager"));
 
-            var form = await httpRequest.ReadFormAsync(ct);
-            var paymentType = form["paymentType"].ToString();
-            var rawAmount = form["amount"].ToString();
-            var rawPaymentDate = form["paymentDate"].ToString();
-            var method = form["method"].ToString();
-
-            if (!decimal.TryParse(rawAmount, out var amount))
-            {
-                return Results.BadRequest(new { message = "Số tiền thanh toán không hợp lệ." });
-            }
-
-            DateOnly paymentDate;
-            if (string.IsNullOrWhiteSpace(rawPaymentDate) || !DateOnly.TryParse(rawPaymentDate, out paymentDate))
-            {
-                paymentDate = PaymentCalculator.GetVietnamToday();
-            }
-
-            byte[]? receiptBytes = null;
-            string? receiptFileName = null;
-            string? receiptContentType = null;
-
-            var file = form.Files.GetFile("receipt");
-            if (file is { Length: > 0 })
-            {
-                using var ms = new MemoryStream();
-                await file.CopyToAsync(ms, ct);
-                receiptBytes = ms.ToArray();
-                receiptFileName = file.FileName;
-                receiptContentType = file.ContentType;
-            }
-
-            var command = new RecordPaymentCommand(
-                PaymentType: paymentType,
-                Amount: amount,
-                PaymentDate: paymentDate,
-                Method: method,
-                ReceiptBytes: receiptBytes,
-                ReceiptFileName: receiptFileName,
-                ReceiptContentType: receiptContentType
-            );
-
-            var result = await useCase.HandleAsync(id, UserId(user), Role(user), command, ct);
-            if (!result.Success)
-            {
-                return Results.BadRequest(new { message = result.Message });
-            }
-
-            return Results.Ok(result);
-        }).DisableAntiforgery();
+        // GET /api/wpsm/projects/{id}/settlement/request: the latest settlement request of the event (Manager in charge or co-operator, office).
+        group.MapGet("/settlement/request", async (string id, ISettlementRequestReads reads, ClaimsPrincipal user, CancellationToken ct) =>
+            Results.Ok(await reads.GetLatestForEventAsync(id, UserId(user), Role(user), ct)));
 
         // GET /api/wpsm/projects/{id}/settlement
         group.MapGet("/settlement", async (
@@ -107,7 +57,7 @@ public static class ManagerPaymentEndpoints
         });
 
         // POST /api/wpsm/projects/{id}/settlement/receipt
-        // Generates receipt, marks project as Settled
+        // Accountant: nothing left to pay (no settlement request needed): generates the receipt, marks the event settled.
         group.MapPost("/settlement/receipt", async (
             string id,
             IssueSettlementReceipt useCase,
@@ -119,7 +69,7 @@ public static class ManagerPaymentEndpoints
             return receipt is null
                 ? Results.NotFound(new { message = "Không tìm thấy sự kiện." })
                 : Results.Ok(receipt);
-        });
+        }).RequireAuthorization(p => p.RequireRole("Accountant"));
 
         // GET /api/wpsm/projects/{id}/settlement/receipt
         // Downloads or previews the final settlement receipt PDF

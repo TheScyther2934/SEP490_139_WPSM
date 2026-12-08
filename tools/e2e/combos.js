@@ -157,8 +157,8 @@ async function signIn(browser, email, errors) {
 
     // Accountant contract editor (payment flow step 2): Sảnh Pha Lê suggests Combo Cao cấp; choose Combo Thượng hạng, untick / tick / add,
     // change hall, save the draft.
-    const { ctx, page } = await signIn(browser, "admin@test.local", errors);
-    await page.goto(`${BASE}/admin/contracts/new`, { waitUntil: "networkidle2" });
+    const { ctx, page } = await signIn(browser, "accountant@test.local", errors);
+    await page.goto(`${BASE}/accountant/contracts/new`, { waitUntil: "networkidle2" });
     await page.waitForSelector("#customerPhone", { visible: true, timeout: 10000 });
     await page.type("#coupleName", "Khách Chọn Combo");
     await page.type("#customerEmail", `combo${stamp}@example.com`);
@@ -217,7 +217,7 @@ async function signIn(browser, email, errors) {
     await click(page, '//li[@role="option"][contains(normalize-space(.), "manager@test.local")]');
     await page.waitForFunction(() => !document.querySelector('[role="listbox"]'), { timeout: 5000 }).catch(() => {});
     await page.click("#saveDraft");
-    const saved = await page.waitForFunction(() => /\/admin\/contracts\/\d+$/.test(location.pathname), { timeout: 15000 }).then(() => true).catch(() => false);
+    const saved = await page.waitForFunction(() => /\/accountant\/contracts\/\d+$/.test(location.pathname), { timeout: 15000 }).then(() => true).catch(() => false);
     if (!saved) console.log("form errors:", await page.$$eval(".Mui-error, [role=alert]", (els) => [...new Set(els.map((e) => e.innerText.trim()).filter(Boolean))].join(" | ")));
     check("UI: the contract draft is saved", saved);
     const draftId = saved ? await page.evaluate(() => location.pathname.split("/").pop()) : null;
@@ -229,7 +229,7 @@ async function signIn(browser, email, errors) {
       && items.find((s) => s.catalogItemId === menu.catalogItemId)?.quantity === 35 && draft?.contract?.packageId === lux.packageId && draft?.contract?.tableCount === 35,
       JSON.stringify(items.map((s) => [s.catalogItemId, s.quantity])));
     // Opening the draft again shows the combo with the same changes.
-    await page.goto(`${BASE}/admin/contracts/${draftId}/edit`, { waitUntil: "networkidle2" });
+    await page.goto(`${BASE}/accountant/contracts/${draftId}/edit`, { waitUntil: "networkidle2" });
     await page.waitForSelector("#comboStatus", { visible: true, timeout: 10000 }).catch(() => {});
     check("UI: editing the draft shows the combo and the added service", !!(await page.$(`[data-line="${standardMenu.id}"] [data-added]`))
       && (await page.$eval("#comboStatus", (e) => e.innerText).catch(() => "")).includes("thêm 1 dịch vụ"));

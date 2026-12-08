@@ -11,7 +11,7 @@ import DataState from "../../../../components/DataState";
 import StatusChip from "../../../../components/StatusChip";
 import { useAsync } from "../../../../hooks/useAsync";
 import { adminService } from "../../../../services/adminService";
-import { PATHS } from "../../../../routes/paths";
+import useOfficePaths from "../../../../hooks/useOfficePaths";
 import { dateVi, money, slotLabel } from "../../../../utils/format";
 
 const METHOD = { Cash: "Tiền mặt", Bank: "Chuyển khoản" };
@@ -122,6 +122,7 @@ export default function CustomerRevenueTable({ from, to }) {
 
 // The events of one customer and every payment received for them.
 function CustomerDetail({ customer }) {
+  const paths = useOfficePaths();
   return (
     <Box data-customer-detail={customer.customerId} sx={{ py: 2, pl: 7, pr: 2, display: "grid", gap: 2.5, maxWidth: 1100 }}>
       <Box>
@@ -136,7 +137,7 @@ function CustomerDetail({ customer }) {
           <TableBody>
             {customer.events.map((e) => (
               <TableRow key={e.projectCode}>
-                <TableCell sx={{ whiteSpace: "nowrap" }}><Link component={RouterLink} to={PATHS.admin.project(e.projectCode)} onClick={(ev) => ev.stopPropagation()}>{e.projectCode}</Link></TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}><Link component={RouterLink} to={paths.project(e.projectCode)} onClick={(ev) => ev.stopPropagation()}>{e.projectCode}</Link></TableCell>
                 <TableCell>{e.hall} · {slotLabel(e.slot)}</TableCell>
                 <TableCell>{dateVi(e.eventDate)}</TableCell>
                 <TableCell><StatusChip kind="project" status={e.status} /></TableCell>

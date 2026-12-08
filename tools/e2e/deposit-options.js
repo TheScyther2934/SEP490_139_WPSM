@@ -1,6 +1,6 @@
 // Three ways to pay the deposit (DEPOSIT-OPTIONS): cash at the counter, transfer at the counter, transfer from home.
-// Runs on a throwaway database with the development seed (admin@test.local Super Admin, manager@test.local), a receiving account set by
-// super-admin.js / sepay.js, the React build and Chrome, with Smtp empty (the temporary password is then returned on screen).
+// Runs on a throwaway database with the development seed (admin@test.local Admin, accountant@test.local Accountant, manager@test.local), a receiving account set by
+// roles.js / sepay.js, the React build and Chrome, with Smtp empty (the temporary password is then returned on screen).
 // Covers: the policy key (read, range, saved), issue refusals (unknown option, from home without the signed contract), transfer from home
 // (account at once, hold for the policy days, Manager told and listed, customer sees QR and contract, other customer sees nothing, signed
 // contract file only for its customer), change of the way to pay (reason, contract needed, same code, refused once paid), SePay paying a
@@ -33,15 +33,15 @@ const dialogShown = (page) => page.waitForFunction(() => {
 const photo = () => new Blob([PNG], { type: "image/png" });
 
 let dayOffset = 30 + (Number(stamp) % 40);
-async function draftFor(admin, email, name) {
+async function draftFor(acct, email, name) {
   for (let tries = 0; tries < 10; tries++) {
     const day = isoIn(dayOffset++);
-    const halls = (await call(BASE, admin, `halls?date=${day}`)).body ?? [];
+    const halls = (await call(BASE, acct, `halls?date=${day}`)).body ?? [];
     const hall = halls.filter((h) => h.slots.some((s) => s.available)).sort((a, b) => a.maxTables - b.maxTables)[0];
     if (!hall) continue;
-    const combo = ((await call(BASE, admin, "packages")).body ?? []).find((c) => c.packageId === hall.suggestedPackageId);
+    const combo = ((await call(BASE, acct, "packages")).body ?? []).find((c) => c.packageId === hall.suggestedPackageId);
     const tables = hall.minTables;
-    const draft = await saveDraft(BASE, admin, {
+    const draft = await saveDraft(BASE, acct, {
       coupleName: name, customerEmail: email, customerPhone: "0912345678", hall: hall.name, slot: hall.slots.find((s) => s.available).slotName,
       eventDate: day, baseValue: 0, depositAmount: 0, packageId: combo.packageId, tableCount: tables,
       items: combo.items.map((i) => ({ catalogItemId: i.catalogItemId, description: i.name, quantity: i.perTable ? i.quantity * tables : i.quantity, unitPrice: i.unitPrice })),
@@ -50,19 +50,19 @@ async function draftFor(admin, email, name) {
   }
   throw new Error("no free slot for a draft");
 }
-const issue = (admin, id, option, withContract = false, note = "") => {
+const issue = (acct, id, option, withContract = false, note = "") => {
   const form = new FormData();
   form.append("option", option);
   if (withContract) form.append("signedContract", photo(), "hop-dong-da-ky.png");
   if (note) form.append("note", note);
-  return call(BASE, admin, `admin/contract-drafts/${id}/issue`, "POST", form);
+  return call(BASE, acct, `admin/contract-drafts/${id}/issue`, "POST", form);
 };
-const changeOption = (admin, id, option, reason, withContract = false) => {
+const changeOption = (acct, id, option, reason, withContract = false) => {
   const form = new FormData();
   form.append("option", option);
   form.append("reason", reason);
   if (withContract) form.append("signedContract", photo(), "hop-dong-da-ky.png");
-  return call(BASE, admin, `admin/contract-drafts/${id}/change-option`, "POST", form);
+  return call(BASE, acct, `admin/contract-drafts/${id}/change-option`, "POST", form);
 };
 // A customer created with a temporary password: changes it to the test password so the UI can sign in.
 async function customerToken(email, temporaryPassword) {
@@ -75,8 +75,9 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
 
 (async () => {
   const admin = await token("admin@test.local");
+  const acct = await token("accountant@test.local");
   const manager = await token("manager@test.local");
-  check("setup: admin and manager sign in", !!admin && !!manager);
+  check("setup: admin, accountant and manager sign in", !!admin && !!acct && !!manager);
   const saved = await call(BASE, admin, "admin/sepay-connection", "PUT", { webhookSecret: SECRET });
   check("setup: webhook secret saved", saved.status === 200, saved.text.slice(0, 200));
 
@@ -94,15 +95,15 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
 
   // Issue refusals.
   const homeEmail = `nha${stamp}@example.com`;
-  const homeId = await draftFor(admin, homeEmail, `Khách Về Nhà ${stamp}`);
-  check("API: an unknown way to pay is refused", (await issue(admin, homeId, "Bitcoin")).status === 400);
-  const noContract = await issue(admin, homeId, "LaterTransfer");
+  const homeId = await draftFor(acct, homeEmail, `Khách Về Nhà ${stamp}`);
+  check("API: an unknown way to pay is refused", (await issue(acct, homeId, "Bitcoin")).status === 400);
+  const noContract = await issue(acct, homeId, "LaterTransfer");
   check("API: transfer from home without the signed contract is refused", noContract.status === 400 && /ảnh hợp đồng/.test(noContract.body?.message ?? ""), noContract.text);
   check("API: no account was created by the refusal", !((await call(BASE, admin, "admin/accounts")).body ?? []).some((a) => a.email === homeEmail));
 
   // Transfer from home.
   const before = Date.now();
-  const home = await issue(admin, homeId, "LaterTransfer", true, "Khách về nhà chuyển");
+  const home = await issue(acct, homeId, "LaterTransfer", true, "Khách về nhà chuyển");
   const homeDeposit = home.body?.draft?.deposit;
   check("API: transfer from home issues, creates the account and returns the temporary password (no Smtp)",
     home.status === 200 && home.body?.newCustomerAccount === true && !!home.body?.temporaryPassword && home.body?.draft?.summary?.paymentOption === "LaterTransfer"
@@ -115,7 +116,7 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
   check("API: the Manager sees the contract awaiting the deposit", pending.some((p) => p.id === homeId && p.paymentOption === "LaterTransfer"), JSON.stringify(pending).slice(0, 200));
   const managerNotes = (await call(BASE, manager, "notifications")).body;
   check("API: the Manager is told at once", JSON.stringify(managerNotes ?? "").includes(`Khách Về Nhà ${stamp}`));
-  check("API: the accountant cannot read the Manager list (403)", (await call(BASE, admin, "manager/pending-contracts")).status === 403);
+  check("API: the accountant cannot read the Manager list (403)", (await call(BASE, acct, "manager/pending-contracts")).status === 403);
 
   const customer = await customerToken(homeEmail, home.body?.temporaryPassword);
   check("setup: the new customer signs in and sets a password", !!customer);
@@ -129,24 +130,24 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
 
   // Another customer sees nothing of it.
   const otherEmail = `khac${stamp}@example.com`;
-  const otherId = await draftFor(admin, otherEmail, `Khách Khác ${stamp}`);
-  const other = await issue(admin, otherId, "LaterTransfer", true);
+  const otherId = await draftFor(acct, otherEmail, `Khách Khác ${stamp}`);
+  const other = await issue(acct, otherId, "LaterTransfer", true);
   const otherCustomer = await customerToken(otherEmail, other.body?.temporaryPassword);
   check("API: another customer only sees their own contract (GBR-12)",
     ((await call(BASE, otherCustomer, "customer/contracts")).body ?? []).every((x) => x.id === otherId));
   check("API: another customer cannot open the signed contract (404)", (await call(BASE, otherCustomer, `files/${signedFile?.fileId}`)).status === 404);
-  check("API: the accountant opens the signed contract before the event exists", (await call(BASE, admin, `files/${signedFile?.fileId}`)).status === 200);
+  check("API: the accountant opens the signed contract before the event exists", (await call(BASE, acct, `files/${signedFile?.fileId}`)).status === 200);
 
   // Change of the way to pay.
-  const counterId = await draftFor(admin, `quay${stamp}@example.com`, `Khách Tại Quầy ${stamp}`);
-  const counter = await issue(admin, counterId, "Cash");
+  const counterId = await draftFor(acct, `quay${stamp}@example.com`, `Khách Tại Quầy ${stamp}`);
+  const counter = await issue(acct, counterId, "Cash");
   const counterCode = counter.body?.draft?.deposit?.code;
   check("API: cash at the counter holds until the end of the day, no account",
     counter.status === 200 && counter.body?.newCustomerAccount === false && new Date(counter.body?.draft?.deposit?.holdUntil) <= new Date(Date.now() + 86400000), counter.text.slice(0, 200));
-  check("API: changing without a reason is refused", (await changeOption(admin, counterId, "CounterTransfer", "x")).status === 400);
-  check("API: changing to the same way is refused", (await changeOption(admin, counterId, "Cash", "Bấm nhầm lựa chọn")).status === 400);
-  check("API: changing to transfer from home without the contract is refused", (await changeOption(admin, counterId, "LaterTransfer", "Khách về nhà chuyển")).status === 400);
-  const toCounter = await changeOption(admin, counterId, "CounterTransfer", "Bấm nhầm lựa chọn tiền mặt");
+  check("API: changing without a reason is refused", (await changeOption(acct, counterId, "CounterTransfer", "x")).status === 400);
+  check("API: changing to the same way is refused", (await changeOption(acct, counterId, "Cash", "Bấm nhầm lựa chọn")).status === 400);
+  check("API: changing to transfer from home without the contract is refused", (await changeOption(acct, counterId, "LaterTransfer", "Khách về nhà chuyển")).status === 400);
+  const toCounter = await changeOption(acct, counterId, "CounterTransfer", "Bấm nhầm lựa chọn tiền mặt");
   check("API: cash → counter transfer keeps the code", toCounter.status === 200 && toCounter.body?.draft?.deposit?.code === counterCode
     && toCounter.body?.draft?.summary?.paymentOption === "CounterTransfer", toCounter.text.slice(0, 200));
   const log = ((await call(BASE, admin, "admin/payment-logs?action=OptionChanged")).body?.items ?? [])[0];
@@ -156,9 +157,9 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
   const account = counter.body?.draft?.deposit?.accountNumber;
   const paidCounter = await pay(counterCode, counter.body?.draft?.deposit?.amount, account, Number(stamp) * 100 + 1);
   check("setup: the counter transfer is reported by SePay", paidCounter.status === 200);
-  const afterCounter = (await call(BASE, admin, `admin/contract-drafts/${counterId}`)).body;
+  const afterCounter = (await call(BASE, acct, `admin/contract-drafts/${counterId}`)).body;
   check("API: a counter transfer paid by SePay waits for the accountant (no event yet)", afterCounter?.deposit?.status === "Paid" && !afterCounter?.summary?.projectCode);
-  check("API: the way to pay cannot change once the money arrived", (await changeOption(admin, counterId, "LaterTransfer", "Đổi sau khi tiền về", true)).status === 400);
+  check("API: the way to pay cannot change once the money arrived", (await changeOption(acct, counterId, "LaterTransfer", "Đổi sau khi tiền về", true)).status === 400);
 
   const errors = [];
   const browser = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
@@ -189,7 +190,7 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
     const paidHome = await pay(homeDeposit.code, homeDeposit.amount, homeDeposit.accountNumber, Number(stamp) * 100 + 2);
     check("setup: the transfer from home is reported by SePay", paidHome.status === 200);
     check("UI customer: the screen shows the event created without reloading", await waitText(cp, "Đã cọc, sự kiện đã tạo", 15000));
-    const converted = (await call(BASE, admin, `admin/contract-drafts/${homeId}`)).body;
+    const converted = (await call(BASE, acct, `admin/contract-drafts/${homeId}`)).body;
     check("API: the event was created by itself for the chosen Manager", converted?.summary?.status === "Converted" && /^WPSM-/.test(converted?.summary?.projectCode ?? ""),
       JSON.stringify(converted?.summary).slice(0, 200));
     check("API: the customer now has the event", (await call(BASE, customer, "customer/dashboard")).status === 200);
@@ -197,21 +198,21 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
     check("API: no longer pending for the Manager", !((await call(BASE, manager, "manager/pending-contracts")).body ?? []).some((p) => p.id === homeId));
 
     // Accountant screens.
-    const ap = await signInUi("admin@test.local");
-    const uiId = await draftFor(admin, `ui${stamp}@example.com`, `Khách Giao Diện ${stamp}`);
-    await ap.goto(`${BASE}/admin/contracts/${uiId}`, { waitUntil: "networkidle2" });
+    const ap = await signInUi("accountant@test.local");
+    const uiId = await draftFor(acct, `ui${stamp}@example.com`, `Khách Giao Diện ${stamp}`);
+    await ap.goto(`${BASE}/accountant/contracts/${uiId}`, { waitUntil: "networkidle2" });
     if (!(await ap.waitForSelector("#issueDeposit", { visible: true, timeout: 10000 }).catch(() => null)))
       throw new Error(`no issue button on draft ${uiId} at ${ap.url()}: ${(await ap.evaluate(() => document.body.innerText)).slice(0, 400)}`);
     await ap.click("#issueDeposit");
     await dialogShown(ap);
     await ap.click("#option-LaterTransfer");
-    check("UI admin: transfer from home waits for the signed contract", await ap.$eval("#issueDepositSubmit", (b) => b.disabled));
+    check("UI accountant: transfer from home waits for the signed contract", await ap.$eval("#issueDepositSubmit", (b) => b.disabled));
     await (await ap.$("#issueSignedContractFile")).uploadFile(tmp);
     await ap.waitForFunction(() => !document.querySelector("#issueDepositSubmit")?.disabled, { timeout: 5000 }).catch(() => {});
     await ap.click("#issueDepositSubmit");
-    check("UI admin: issuing tells the account was created", !!(await ap.waitForSelector("#customerAccountReady", { visible: true, timeout: 15000 }).catch(() => null)));
-    check("UI admin: the way to pay is shown", await waitText(ap, "Về nhà chuyển khoản"));
-    check("UI admin: the confirm dialog knows the contract is stored", await (async () => {
+    check("UI accountant: issuing tells the account was created", !!(await ap.waitForSelector("#customerAccountReady", { visible: true, timeout: 15000 }).catch(() => null)));
+    check("UI accountant: the way to pay is shown", await waitText(ap, "Về nhà chuyển khoản"));
+    check("UI accountant: the confirm dialog knows the contract is stored", await (async () => {
       // The issue dialog fades out first: a second dialog opened during the fade is not the first [role=dialog].
       await ap.waitForFunction(() => !document.querySelector('[role="dialog"]'), { timeout: 8000 });
       await ap.click("#confirmDeposit");
@@ -220,11 +221,13 @@ const pay = (code, amount, account, id) => sendWebhook({ base: BASE, secret: SEC
       await click(ap, '//div[@role="dialog"]//button[normalize-space(.)="Hủy"]');
       return ok;
     })());
-    await ap.goto(`${BASE}/admin/contracts?status=AwaitingTransfer`, { waitUntil: "networkidle2" });
-    check("UI admin: the filter Chờ khách chuyển khoản lists it", !!(await ap.waitForSelector(`[data-draft="${uiId}"]`, { timeout: 10000 }).catch(() => null)));
-    check("UI admin: a converted contract is not in that filter", !(await ap.$(`[data-draft="${homeId}"]`)));
-    await ap.goto(`${BASE}/admin/policies`, { waitUntil: "networkidle2" });
-    check("UI admin: the policy screen shows the transfer days", await ap.waitForFunction(() => document.querySelector('[data-field="deposit-transfer-days"]')?.innerText.includes("4 ngày"),
+    await ap.goto(`${BASE}/accountant/contracts?status=AwaitingTransfer`, { waitUntil: "networkidle2" });
+    check("UI accountant: the filter Chờ khách chuyển khoản lists it", !!(await ap.waitForSelector(`[data-draft="${uiId}"]`, { timeout: 10000 }).catch(() => null)));
+    check("UI accountant: a converted contract is not in that filter", !(await ap.$(`[data-draft="${homeId}"]`)));
+    // Policies belong to the Admin.
+    const adm = await signInUi("admin@test.local");
+    await adm.goto(`${BASE}/admin/policies`, { waitUntil: "networkidle2" });
+    check("UI admin: the policy screen shows the transfer days", await adm.waitForFunction(() => document.querySelector('[data-field="deposit-transfer-days"]')?.innerText.includes("4 ngày"),
       { timeout: 8000 }).then(() => true).catch(() => false));
 
     // Manager dashboard card.

@@ -107,14 +107,84 @@ public sealed class EventStageFlowTests : IDisposable
 
     // ── Stage 2: adjustments ────────────────────────────────────────────────
 
+    private async Task<int> Propose(int tables, string? note = "Khách giảm bàn vì danh sách khách mời thay đổi")
+    {
+        await TestFixtures.NewProposeAdjustment(_db, _outbox).HandleAsync(Code, ManagerId, Lines(tables, note));
+        return (await _db.ServiceAdjustments.SingleAsync(a => a.Status == ServiceAdjustmentStatus.Pending)).ServiceAdjustmentId;
+    }
+
     [Fact]
-    public async Task Adjustment_within_the_floor_is_saved_with_a_note_and_before_after_totals()
+    public async Task A_proposal_changes_nothing_until_the_customer_confirms_it()
     {
         SeedEvent(40);
-        var view = await TestFixtures.NewAdjustServices(_db).HandleAsync(Code, ManagerId, Lines(15));
+        var id = await Propose(15);
+        Assert.Equal(110_000_000m, (await _db.WeddingProjects.SingleAsync()).CurrentTotal);
+        Assert.Empty(_db.StageNotes);
+        var proposal = await _db.ServiceAdjustments.SingleAsync();
+        Assert.Equal((110_000_000m, 92_500_000m, Today.AddDays(30)), (proposal.TotalBefore, proposal.TotalAfter, proposal.ExpiresOn));
+        Assert.Contains(_db.Notifications, n => n.RecipientId == CustomerId && n.Message.Contains("đề xuất điều chỉnh"));
+        Assert.Contains(_outbox.Messages, m => m.To == "khach@test.local" && m.Subject.Contains("Đề xuất điều chỉnh"));
 
-        Assert.NotNull(view);
-        Assert.Equal(92_500_000m, view!.CurrentTotal);
+        // Another customer cannot answer it; the right one confirms.
+        Assert.False(await TestFixtures.NewConfirmAdjustment(_db).HandleAsync(id, OtherManagerId));
+        Assert.True(await TestFixtures.NewConfirmAdjustment(_db).HandleAsync(id, CustomerId));
+        Assert.Equal(92_500_000m, (await _db.WeddingProjects.SingleAsync()).CurrentTotal);
+        Assert.Equal(ServiceAdjustmentStatus.Confirmed, (await _db.ServiceAdjustments.SingleAsync()).Status);
+        Assert.Contains(_db.Notifications, n => n.RecipientId == ManagerId && n.Message.Contains("110.000.000") && n.Message.Contains("92.500.000"));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewConfirmAdjustment(_db).HandleAsync(id, CustomerId));
+    }
+
+    [Fact]
+    public async Task A_new_proposal_replaces_the_pending_one_and_a_refusal_needs_a_reason()
+    {
+        SeedEvent(40);
+        var first = await Propose(15);
+        var second = await Propose(18, "Khách đổi ý, giữ 18 bàn");
+        Assert.Equal(ServiceAdjustmentStatus.Withdrawn, (await _db.ServiceAdjustments.SingleAsync(a => a.ServiceAdjustmentId == first)).Status);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewConfirmAdjustment(_db).HandleAsync(first, CustomerId));
+
+        var reject = new RejectServiceAdjustment(new ServiceAdjustmentStore(_db), TestFixtures.AdjustmentMessages(_db, null), new UnitOfWork(_db));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => reject.HandleAsync(second, CustomerId, "ko"));
+        Assert.True(await reject.HandleAsync(second, CustomerId, "Nhà trai vẫn mời đủ 20 bàn"));
+        Assert.Equal(110_000_000m, (await _db.WeddingProjects.SingleAsync()).CurrentTotal);
+        Assert.Contains(_db.Notifications, n => n.RecipientId == ManagerId && n.Message.Contains("Nhà trai vẫn mời đủ 20 bàn"));
+        // The same lines as now change nothing.
+        await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewProposeAdjustment(_db).HandleAsync(Code, ManagerId, Lines(20)));
+    }
+
+    [Fact]
+    public async Task A_proposal_not_answered_expires_on_the_lock_date()
+    {
+        var project = SeedEvent(40);
+        var id = await Propose(15);
+        // The lock date comes: the job expires it; a late answer is refused.
+        project.EventDate = Today.AddDays(10);
+        _db.SaveChanges();
+        Assert.Equal(1, await LockDue());
+        Assert.Equal(ServiceAdjustmentStatus.Expired, (await _db.ServiceAdjustments.SingleAsync()).Status);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewConfirmAdjustment(_db).HandleAsync(id, CustomerId));
+        Assert.Equal(110_000_000m, (await _db.WeddingProjects.SingleAsync()).CurrentTotal);
+    }
+
+    [Fact]
+    public async Task A_proposal_answered_on_the_lock_date_before_the_job_has_expired()
+    {
+        var project = SeedEvent(40);
+        var id = await Propose(15);
+        var proposal = await _db.ServiceAdjustments.SingleAsync();
+        proposal.ExpiresOn = Today;
+        _db.SaveChanges();
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewConfirmAdjustment(_db).HandleAsync(id, CustomerId));
+        Assert.Contains("hết hiệu lực", ex.Message);
+        Assert.Equal(ServiceAdjustmentStatus.Expired, (await _db.ServiceAdjustments.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Confirmed_adjustment_is_saved_with_a_note_and_before_after_totals()
+    {
+        SeedEvent(40);
+        Assert.True(await TestFixtures.NewConfirmAdjustment(_db).HandleAsync(await Propose(15), CustomerId));
+        Assert.Equal(92_500_000m, (await _db.WeddingProjects.SingleAsync()).CurrentTotal);
         var note = await _db.StageNotes.SingleAsync();
         Assert.Equal("Adjustment", note.NoteType);
         Assert.Equal(110_000_000m, note.ValueBefore);
@@ -127,7 +197,7 @@ public sealed class EventStageFlowTests : IDisposable
     {
         SeedEvent(40);
         // 30 + 4 x 3.5 + 10 = 54M < 77M (70% of 110M)
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewAdjustServices(_db).HandleAsync(Code, ManagerId, Lines(4)));
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewProposeAdjustment(_db).HandleAsync(Code, ManagerId, Lines(4)));
         Assert.Contains("77.000.000", ex.Message.Replace(",", "."));
         Assert.Equal(110_000_000m, (await _db.WeddingProjects.SingleAsync()).CurrentTotal);
     }
@@ -136,14 +206,14 @@ public sealed class EventStageFlowTests : IDisposable
     public async Task Adjustment_needs_a_note()
     {
         SeedEvent(40);
-        await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewAdjustServices(_db).HandleAsync(Code, ManagerId, Lines(18, note: " ")));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewProposeAdjustment(_db).HandleAsync(Code, ManagerId, Lines(18, note: " ")));
     }
 
     [Fact]
     public async Task Adjustment_after_the_lock_date_is_refused_even_before_the_job_runs()
     {
         SeedEvent(9);   // lock date passed, status still Adjusting
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewAdjustServices(_db).HandleAsync(Code, ManagerId, Lines(25)));
+        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => TestFixtures.NewProposeAdjustment(_db).HandleAsync(Code, ManagerId, Lines(25)));
         Assert.Contains("hợp đồng phát sinh", ex.Message);
     }
 

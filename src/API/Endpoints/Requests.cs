@@ -36,3 +36,12 @@ public sealed record ManagerComplaintActionRequest(string Action, string Note);
 public sealed record AccountRequest(string FullName, string Email, string? Phone, string Role);
 public sealed record AccountStatusRequest(bool Active);
 public sealed record AccountCredentialResponse(UserAccountView Account, string? TemporaryPassword, bool EmailQueued = true);
+
+// Settlement request (MSKTT, payment flow step 7).
+public sealed record ReportDoneRequest(string? Note);
+public sealed record ReturnSettlementBody(string? Reason);
+public sealed record ResolveIssueBody(string? Resolution);
+public sealed record RejectAdjustmentBody(string? Reason);
+public sealed record ReassignRequest(int ManagerId, string? Note);
+public sealed record HandoverRequest(int ManagerId, string? Reason);
+public sealed record AssignTransferBody(string? PaymentCode, IReadOnlyList<int>? MergeIssueIds, string? Note);

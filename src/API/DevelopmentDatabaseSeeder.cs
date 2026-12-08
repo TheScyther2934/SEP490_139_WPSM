@@ -26,6 +26,9 @@ public sealed class DevelopmentDatabaseSeeder(
     {
         var admin = await GetOrCreateAccountAsync("Admin", "Admin", cancellationToken);
         _ = await GetOrCreateAccountAsync("Manager", "Manager", cancellationToken);
+        // Optional: an Accountant account (contracts, deposits, settlements) when Wpsm:Seed:Accountant:Email is set.
+        if (!string.IsNullOrWhiteSpace(configuration["Wpsm:Seed:Accountant:Email"]))
+            _ = await GetOrCreateAccountAsync("Accountant", "Accountant", cancellationToken);
 
         var halls = new[]
         {
@@ -418,7 +421,7 @@ public sealed class DevelopmentDatabaseSeeder(
         }
         user = new User
         {
-            Email = email, FullName = key == "Admin" ? "WPSM Development Admin" : "WPSM Development Manager",
+            Email = email, FullName = key switch { "Admin" => "WPSM Development Admin", "Accountant" => "WPSM Development Accountant", _ => "WPSM Development Manager" },
             Role = role, Status = "Active", MustChangePassword = false, CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = passwordHasher.HashPassword(user, password);

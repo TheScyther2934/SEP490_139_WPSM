@@ -96,6 +96,66 @@ public sealed class SepayWebhookTests : IDisposable
         return result.TransactionId;
     }
 
+    private ReconcileSepay Reconcile(SepayTests.FakeSepay sepay, bool withToken = true)
+    {
+        var protector = new Infrastructure.Payments.AesGcmSecretProtector(_config);
+        if (withToken && !_db.SystemSettings.Any(s => s.SettingKey == Infrastructure.Payments.SepaySettingsStore.TokenKey))
+        {
+            _db.SystemSettings.Add(new SystemSetting { SettingKey = Infrastructure.Payments.SepaySettingsStore.TokenKey, SettingValue = protector.Protect("TOKEN-RECONCILE-123456"), UpdatedAt = DateTime.UtcNow });
+            _db.SaveChanges();
+        }
+        return new ReconcileSepay(new Infrastructure.Payments.SepaySettingsStore(_db, protector, _config), sepay, new BankTransactionStore(_db), new BankTransactionStore(_db),
+            new PaymentLogWriter(_db, new SystemActor()), new UnitOfWork(_db));
+    }
+
+    private static SepayTransaction Listed(string id, decimal amount, string content, string account = "888010603888") =>
+        new(id, "MBBank", "2026-12-03 13:03:00", account, null, null, content, "in", amount, null, $"FT{id}", content, $"{{\"id\":\"{id}\"}}");
+
+    [Fact]
+    public async Task Reconciliation_stores_a_missed_transfer_once_and_it_pays_the_request()
+    {
+        var request = Request("MSKDC00000021RRRR", 3600);
+        await Deliver(Body(500, 3600, "MSKDC00000099XXXX")); // the webhook did arrive for this one
+        var sepay = new SepayTests.FakeSepay();
+        sepay.Transactions.Add(Listed("500", 3600, "MSKDC00000099XXXX"));
+        sepay.Transactions.Add(Listed("501", 3600, "CT MSKDC00000021RRRR"));
+
+        var report = await Reconcile(sepay).HandleAsync(byPerson: true, "rc-1");
+        Assert.Equal((2, 1, (string?)null), (report.Fetched, report.Added, report.Error));
+        var missed = _db.BankTransactions.Single(t => t.ProviderTransactionId == "501");
+        Assert.Equal((BankTransactionSource.Reconcile, BankMatchStatus.Pending), (missed.Source, missed.MatchStatus));
+        Assert.Equal([missed.BankTransactionId], report.ToMatch);
+        foreach (var id in report.ToMatch) await Match().HandleAsync(id, "rc-1");
+        _db.Entry(request).Reload();
+        Assert.Equal((PaymentRequestStatus.Paid, BankVerification.Verified), (request.Status, request.BankVerification));
+
+        var again = await Reconcile(sepay).HandleAsync(byPerson: false, "rc-2");
+        Assert.Equal((0, 0), (again.Added, again.ToMatch.Count));
+        Assert.Equal(2, _db.PaymentLogs.Count(l => l.Action == PaymentLogActions.ReconcileRun));
+    }
+
+    [Fact]
+    public async Task Reconciliation_matches_again_a_transaction_left_pending_and_reports_sepay_down()
+    {
+        var result = await Receive().HandleAsync(Signed(Body(600, 3600, "MSKDC00000022PPPP")), "t"); // stored, matching never ran
+        var tx = _db.BankTransactions.Single(t => t.BankTransactionId == result.TransactionId);
+        tx.ReceivedAt = DateTime.UtcNow.AddMinutes(-10);
+        _db.SaveChanges();
+
+        var report = await Reconcile(new SepayTests.FakeSepay { Down = true }).HandleAsync(byPerson: false, "rc-3");
+        Assert.Equal("Không kết nối được SePay.", report.Error);
+        Assert.Equal([tx.BankTransactionId], report.ToMatch);
+        Assert.Contains(_db.PaymentLogs, l => l.Action == PaymentLogActions.ReconcileRun && l.Message.Contains("không chạy được"));
+    }
+
+    [Fact]
+    public async Task Reconciliation_by_hand_without_a_token_says_so()
+    {
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => Reconcile(new SepayTests.FakeSepay(), withToken: false).HandleAsync(byPerson: true, "rc-4"));
+        Assert.Contains("token", error.Message);
+        Assert.Single(_db.PaymentLogs, l => l.Action == PaymentLogActions.ReconcileRun);
+    }
+
     [Fact]
     public void Signatures_follow_the_sepay_spec()
     {
@@ -199,9 +259,148 @@ public sealed class SepayWebhookTests : IDisposable
         Assert.NotNull(await store.GetPaidUnconvertedDepositAsync(draft.ContractDraftId));
     }
 
+    // ---- Payment issues (step 4): the Accountant assigns, merges, refunds, closes; critical issues are reminded. ----
+
+    private sealed class EvidenceFiles(WpsmDbContext db) : Application.Persistence.IFileService
+    {
+        public int Stored { get; private set; }
+        private async Task<Application.Persistence.StoredFileView> Save(int? projectId, string folder, string purpose, string name, byte[] content, int? by, CancellationToken ct)
+        {
+            Stored++;
+            var file = new StoredFile { FileId = Guid.NewGuid(), ProjectId = projectId, Purpose = purpose, StorageKey = $"{folder}/{Stored}.jpg", OriginalName = name,
+                ContentType = "image/jpeg", SizeBytes = content.Length, UploadedBy = by, UploadedAt = DateTime.UtcNow };
+            db.StoredFiles.Add(file);
+            await db.SaveChangesAsync(ct);
+            return new Application.Persistence.StoredFileView(file.FileId, purpose, name, file.ContentType, file.SizeBytes, file.UploadedAt) { StorageKey = file.StorageKey };
+        }
+        public Task<Application.Persistence.StoredFileView> StoreAsync(int projectId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken ct = default) =>
+            Save(projectId, $"p{projectId}", purpose, originalName, content, uploadedBy, ct);
+        public Task<Application.Persistence.StoredFileView> StoreForPaymentIssueAsync(int issueId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken ct = default) =>
+            Save(null, $"payment-issues/{issueId}", purpose, originalName, content, uploadedBy, ct);
+        public Task<Application.Persistence.StoredFileView> StoreForDraftAsync(int draftId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<Application.Persistence.StoredFileView?> UploadAsync(Application.Persistence.FileUploadCommand command, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<Application.Persistence.SignedFileUrl?> GetSignedUrlAsync(Guid fileId, int userId, string? role, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<Application.Persistence.FileContent?> OpenSignedAsync(Guid fileId, long expires, string signature, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<Application.Persistence.FileContent?> OpenAsync(string storageKey, string contentType, string fileName, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<byte[]?> ReadAsync(string storageKey, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
+    private sealed class RecordingIssueMessages : IPaymentIssueMessages
+    {
+        public List<int> Reminded { get; } = [];
+        public Task CriticalIssueReminderAsync(PaymentIssue issue, CancellationToken cancellationToken = default) { Reminded.Add(issue.PaymentIssueId); return Task.CompletedTask; }
+    }
+
+    private PaymentIssueStore IssueStore() => new(_db, new EvidenceFiles(_db));
+    private PaymentLogWriter Log() => new(_db, new SystemActor());
+    private static Application.Persistence.UploadedFile Photo() => new("chung-tu.jpg", [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]);
+    private int IssueOf(int? transactionId) => _db.PaymentIssues.Single(i => i.BankTransactionId == transactionId).PaymentIssueId;
+
+    [Fact]
+    public async Task Two_transfers_without_the_code_are_merged_into_the_request_and_both_issues_close()
+    {
+        var request = Request("MSKDC00000021MRGE", 3600);
+        var first = await Deliver(Body(201, 2000, "chuyen tien coc dot 1"));
+        var second = await Deliver(Body(202, 1600, "chuyen tien coc dot 2"));
+        Assert.Equal(2, _db.PaymentIssues.Count(i => i.Kind == PaymentIssueKinds.UnmatchedTransfer && i.Status == PaymentIssueStatus.Open));
+        var assign = new AssignTransferToRequest(IssueStore(), Log(), _notifier, new UnitOfWork(_db));
+
+        // One transfer alone is not enough: no partial payment.
+        var short1 = await Assert.ThrowsAsync<BusinessRuleException>(() => assign.HandleAsync(IssueOf(first), new AssignTransferCommand("MSKDC00000021MRGE", null, null), 4));
+        Assert.Contains("Chưa đủ", short1.Message);
+
+        var result = await assign.HandleAsync(IssueOf(first), new AssignTransferCommand("mskdc00000021mrge", [IssueOf(second)], "Khách chuyển hai lần"), 4);
+        Assert.Equal(request.ContractDraftId, result!.PaidDraftId);
+        _db.Entry(request).Reload();
+        Assert.Equal((PaymentRequestStatus.Paid, PaymentMethods.Bank, 3600m, 0m), (request.Status, request.PaidMethod, request.ReceivedAmount!.Value, request.OverpaidAmount));
+        Assert.All(_db.BankTransactions.ToList(), t => Assert.Equal((BankMatchStatus.Matched, (int?)request.PaymentRequestId), (t.MatchStatus, t.PaymentRequestId)));
+        Assert.All(_db.PaymentIssues.ToList(), i => Assert.Equal(PaymentIssueStatus.Resolved, i.Status));
+        Assert.Contains(_db.PaymentLogs, l => l.Action == PaymentLogActions.TransactionMatched && l.Message.Contains("2 giao dịch"));
+
+        // Closed issues are never reopened, and the money is not assigned twice.
+        await Assert.ThrowsAsync<BusinessRuleException>(() => assign.HandleAsync(IssueOf(first), new AssignTransferCommand("MSKDC00000021MRGE", null, null), 4));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => new TakePaymentIssue(IssueStore(), Log(), new UnitOfWork(_db)).HandleAsync(IssueOf(second), 4));
+    }
+
+    [Fact]
+    public async Task Assigning_more_than_asked_opens_an_overpaid_issue_refunded_only_with_proof_and_the_exact_amount()
+    {
+        var request = Request("MSKDC00000022OVER", 3600);
+        var tx = await Deliver(Body(203, 4000, "coc tiec cuoi"));
+        await new AssignTransferToRequest(IssueStore(), Log(), _notifier, new UnitOfWork(_db))
+            .HandleAsync(IssueOf(tx), new AssignTransferCommand("MSKDC00000022OVER", null, null), 4);
+        _db.Entry(request).Reload();
+        Assert.Equal((400m, RefundStatus.Pending), (request.OverpaidAmount, request.RefundStatus));
+        var overpaid = _db.PaymentIssues.Single(i => i.Kind == PaymentIssueKinds.Overpaid);
+        Assert.Equal(PaymentIssueStatus.Open, overpaid.Status);
+
+        var refund = new RecordPaymentRefund(IssueStore(), Log(), new UnitOfWork(_db));
+        Assert.Contains("chứng từ", (await Assert.ThrowsAsync<BusinessRuleException>(() => refund.HandleAsync(overpaid.PaymentIssueId, new RefundCommand(400, null, null), 4))).Message);
+        Assert.Contains("phải đúng", (await Assert.ThrowsAsync<BusinessRuleException>(() => refund.HandleAsync(overpaid.PaymentIssueId, new RefundCommand(300, null, Photo()), 4))).Message);
+
+        Assert.True(await refund.HandleAsync(overpaid.PaymentIssueId, new RefundCommand(400, "Chuyển lại MB Bank", Photo()), 4));
+        _db.Entry(request).Reload();
+        _db.Entry(overpaid).Reload();
+        Assert.Equal((RefundStatus.Refunded, PaymentIssueStatus.Resolved), (request.RefundStatus, overpaid.Status));
+        Assert.Contains(_db.PaymentEvidences, e => e.Kind == PaymentEvidenceKinds.RefundProof && e.PaymentIssueId == overpaid.PaymentIssueId && e.PaymentRequestId == request.PaymentRequestId);
+        Assert.Contains(_db.PaymentLogs, l => l.Action == PaymentLogActions.Refunded);
+    }
+
+    [Fact]
+    public async Task Money_that_belongs_to_no_request_is_refunded_whole_and_the_transfer_set_aside()
+    {
+        var tx = await Deliver(Body(204, 1500, "nham tai khoan"));
+        var issueId = IssueOf(tx);
+        var refund = new RecordPaymentRefund(IssueStore(), Log(), new UnitOfWork(_db));
+        Assert.True(await refund.HandleAsync(issueId, new RefundCommand(1500, null, Photo()), 4));
+        var t = _db.BankTransactions.Single();
+        Assert.Equal(BankMatchStatus.Ignored, t.MatchStatus);
+        Assert.Equal(PaymentIssueStatus.Resolved, _db.PaymentIssues.Single().Status);
+        // Nothing left to refund.
+        await Assert.ThrowsAsync<BusinessRuleException>(() => refund.HandleAsync(issueId, new RefundCommand(1500, null, Photo()), 4));
+    }
+
+    [Fact]
+    public async Task A_manual_issue_needs_a_listed_kind_and_closing_needs_a_written_resolution()
+    {
+        var request = Request("MSKDC00000023MANU", 3600);
+        var open = new OpenPaymentIssue(IssueStore(), Log(), _notifier, new UnitOfWork(_db));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => open.HandleAsync(new OpenPaymentIssueCommand("Overpaid", null, "Tiêu đề đủ dài", "Chi tiết", null, null, null), 4));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => open.HandleAsync(new OpenPaymentIssueCommand(PaymentIssueKinds.MissedWebhook, null, "Khách báo", "x", "MSKDC9", null, null), 4));
+
+        var id = await open.HandleAsync(new OpenPaymentIssueCommand(PaymentIssueKinds.MissedWebhook, PaymentIssueSeverity.Critical, "Khách báo đã chuyển",
+            "Khách gửi ảnh chuyển khoản, SePay chưa báo", "mskdc00000023manu", 3600, Photo()), 4);
+        var issue = _db.PaymentIssues.Single(i => i.PaymentIssueId == id);
+        Assert.Equal((request.PaymentRequestId, 4, PaymentIssueSeverity.Critical), (issue.PaymentRequestId!.Value, issue.AssignedTo!.Value, issue.Severity));
+        Assert.Single(_db.PaymentEvidences.Where(e => e.PaymentIssueId == id && e.Kind == PaymentEvidenceKinds.IssueEvidence));
+
+        var resolve = new ResolvePaymentIssue(IssueStore(), Log(), new UnitOfWork(_db));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => resolve.HandleAsync(id, "ok", 4));
+        Assert.True(await resolve.HandleAsync(id, "Tiền đã về sau 2 giờ, SePay khớp tự động.", 4));
+        Assert.Equal(PaymentIssueStatus.Resolved, _db.PaymentIssues.Single(i => i.PaymentIssueId == id).Status);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => new AddPaymentIssueEvidence(IssueStore(), Log(), new UnitOfWork(_db)).HandleAsync(id, Photo(), null, 4));
+    }
+
+    [Fact]
+    public async Task Critical_issues_open_for_a_day_are_reminded_once_a_day()
+    {
+        var now = DateTime.UtcNow;
+        var old = PaymentIssue.Open(PaymentIssueKinds.PaidAfterCancel, PaymentIssueSeverity.Critical, "Tiền vào phiếu đã hủy", "Chi tiết", null, now.AddHours(-25));
+        var fresh = PaymentIssue.Open(PaymentIssueKinds.PaidAfterCancel, PaymentIssueSeverity.Critical, "Mới mở", "Chi tiết", null, now.AddHours(-2));
+        var normal = PaymentIssue.Open(PaymentIssueKinds.Underpaid, PaymentIssueSeverity.Normal, "Thường", "Chi tiết", null, now.AddDays(-3));
+        _db.PaymentIssues.AddRange(old, fresh, normal);
+        _db.SaveChanges();
+        var messages = new RecordingIssueMessages();
+        var remind = new RemindCriticalPaymentIssues(IssueStore(), messages, Log(), new UnitOfWork(_db));
+        Assert.Equal(1, await remind.HandleAsync());
+        Assert.Equal(0, await remind.HandleAsync());
+        Assert.Equal([old.PaymentIssueId], messages.Reminded);
+    }
+
     private sealed class NullFiles : Application.Persistence.IFileService
     {
         public Task<Application.Persistence.StoredFileView> StoreAsync(int projectId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<Application.Persistence.StoredFileView> StoreForPaymentIssueAsync(int issueId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Application.Persistence.StoredFileView> StoreForDraftAsync(int draftId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Application.Persistence.StoredFileView?> UploadAsync(Application.Persistence.FileUploadCommand command, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Application.Persistence.SignedFileUrl?> GetSignedUrlAsync(Guid fileId, int userId, string? role, CancellationToken ct = default) => throw new NotSupportedException();

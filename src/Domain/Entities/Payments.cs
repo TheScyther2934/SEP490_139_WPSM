@@ -1,6 +1,6 @@
 namespace Domain.Entities;
 
-/// <summary>Bank account that receives transfers. Only one is active; only the Super Admin edits it, every change is logged.</summary>
+/// <summary>Bank account that receives transfers. Only one is active; only the Admin edits it, every change is logged.</summary>
 public partial class PaymentAccount
 {
     public int PaymentAccountId { get; set; }

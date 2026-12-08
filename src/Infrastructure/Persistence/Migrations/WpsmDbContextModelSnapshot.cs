@@ -1033,6 +1033,94 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("Halls");
                 });
 
+            modelBuilder.Entity("Domain.Entities.ManagerAssignment", b =>
+                {
+                    b.Property<int>("ManagerAssignmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ManagerAssignmentId"));
+
+                    b.Property<DateTime>("DueAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("FromManagerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("ManagerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("RequestedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<string>("ResponseNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("ManagerAssignmentId");
+
+                    b.HasIndex("FromManagerId");
+
+                    b.HasIndex("ManagerId");
+
+                    b.HasIndex("RequestedBy");
+
+                    b.HasIndex(new[] { "Status", "DueAt" }, "IX_ManagerAssignments_Due");
+
+                    b.HasIndex(new[] { "ProjectId", "RequestedAt" }, "IX_ManagerAssignments_Project");
+
+                    b.HasIndex(new[] { "ProjectId" }, "UX_ManagerAssignments_Pending")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.ToTable("ManagerAssignments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ManagerAssignments_Handover", "\"Kind\" <> 'Handover' OR \"FromManagerId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ManagerAssignments_Kind", "\"Kind\" IN ('Assignment', 'Handover')");
+
+                            t.HasCheckConstraint("CK_ManagerAssignments_Responded", "\"Status\" = 'Pending' OR \"RespondedAt\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ManagerAssignments_Status", "\"Status\" IN ('Pending', 'Accepted', 'Refused', 'Expired', 'Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.Notification", b =>
                 {
                     b.Property<int>("NotificationId")
@@ -2016,6 +2104,92 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("ResourceAllocations");
                 });
 
+            modelBuilder.Entity("Domain.Entities.ServiceAdjustment", b =>
+                {
+                    b.Property<int>("ServiceAdjustmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ServiceAdjustmentId"));
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("NoteType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ProposedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("ProposedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
+
+                    b.Property<int?>("RespondedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ResponseNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("TotalAfter")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<decimal>("TotalBefore")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.HasKey("ServiceAdjustmentId");
+
+                    b.HasIndex("ProposedBy");
+
+                    b.HasIndex("RespondedBy");
+
+                    b.HasIndex(new[] { "ProjectId", "ProposedAt" }, "IX_ServiceAdjustments_Project");
+
+                    b.HasIndex(new[] { "ProjectId" }, "UX_ServiceAdjustments_Pending")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.ToTable("ServiceAdjustments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceAdjustments_Responded", "\"Status\" = 'Pending' OR \"RespondedAt\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_ServiceAdjustments_Status", "\"Status\" IN ('Pending', 'Confirmed', 'Rejected', 'Withdrawn', 'Expired')");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.ServiceCatalogItem", b =>
                 {
                     b.Property<int>("ItemId")
@@ -2541,9 +2715,6 @@ namespace Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<bool>("IsSuperAdmin")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("MustChangePassword")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -2575,10 +2746,7 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "Email" }, "UQ_Users_Email")
                         .IsUnique();
 
-                    b.ToTable("Users", t =>
-                        {
-                            t.HasCheckConstraint("CK_Users_SuperAdmin", "NOT \"IsSuperAdmin\" OR \"Role\" = 'Admin'");
-                        });
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("Domain.Entities.UserSession", b =>
@@ -2636,6 +2804,10 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ProjectId"));
+
+                    b.Property<DateTime?>("AwaitingManagerSince")
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone");
 
                     b.Property<decimal>("BaseContractValue")
                         .HasColumnType("decimal(18, 2)");
@@ -2975,6 +3147,31 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Uploader");
                 });
 
+            modelBuilder.Entity("Domain.Entities.ManagerAssignment", b =>
+                {
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("FromManagerId");
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerId")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.WeddingProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedBy")
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("Domain.Entities.Notification", b =>
                 {
                     b.HasOne("Domain.Entities.User", "Recipient")
@@ -3243,6 +3440,26 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("Resource");
+                });
+
+            modelBuilder.Entity("Domain.Entities.ServiceAdjustment", b =>
+                {
+                    b.HasOne("Domain.Entities.WeddingProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ProposedBy")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RespondedBy");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Domain.Entities.ServiceCatalogItem", b =>

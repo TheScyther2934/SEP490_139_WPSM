@@ -14,7 +14,7 @@ public static class SessionEndReasons
     public const string PasswordChanged = "PasswordChanged";
     public const string PasswordReset = "PasswordReset";
     public const string AccountLocked = "AccountLocked";
-    /// <summary>Role or Super Admin right changed: the old rights must not live on in an open session.</summary>
+    /// <summary>Role changed: the old rights must not live on in an open session.</summary>
     public const string RoleChanged = "RoleChanged";
     public const string TokenReuse = "TokenReuse";
 }

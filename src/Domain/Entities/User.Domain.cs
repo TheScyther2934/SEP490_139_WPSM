@@ -44,17 +44,9 @@ public partial class User
         Email = details.Email;
         Phone = details.Phone;
         Role = role;
-        if (role != AccountPolicy.Admin) IsSuperAdmin = false;
     }
 
     public void SetActive(bool active) => Status = active ? "Active" : "Inactive";
-
-    /// <summary>Super Admin is a flag on an Admin account (rules: AccountPolicy.EnsureCanChangeSuperAdmin); a Manager never has it.</summary>
-    public void SetSuperAdmin(bool superAdmin)
-    {
-        if (superAdmin && Role != AccountPolicy.Admin) throw new BusinessRuleException("Chỉ tài khoản Kế toán (Admin) mới được cấp quyền Super Admin.");
-        IsSuperAdmin = superAdmin;
-    }
 
     /// <summary>The Admin issues a new temporary password (A-19); a locked account must be unlocked first.</summary>
     public void IssueTemporaryPassword(string passwordHash)

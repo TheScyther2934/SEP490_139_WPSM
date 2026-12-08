@@ -28,6 +28,8 @@ public interface ISepaySettingsStore
 public interface ISepayClient
 {
     Task<IReadOnlyList<SepayLinkedAccount>> GetLinkedAccountsAsync(string apiToken, CancellationToken cancellationToken = default);
+    /// <summary>Transactions on one account since a time (newest first, at most a few pages): used by the reconciliation.</summary>
+    Task<IReadOnlyList<SepayTransaction>> GetTransactionsAsync(string apiToken, string accountNumber, DateTime sinceUtc, CancellationToken cancellationToken = default);
 }
 
 public sealed class SepayUnavailableException(string message, bool tokenRejected = false) : Exception(message)
@@ -36,7 +38,7 @@ public sealed class SepayUnavailableException(string message, bool tokenRejected
 }
 
 /// <summary>
-/// Use case (Super Admin): set the SePay API token and/or webhook secret. A new token is tried against SePay first and refused if SePay
+/// Use case (Admin): set the SePay API token and/or webhook secret. A new token is tried against SePay first and refused if SePay
 /// rejects it. Values are encrypted; the log and the emails only show them masked.
 /// </summary>
 public sealed class SetSepayConnection(ISepaySettingsStore store, ISecretProtector protector, ISepayClient sepay, IPaymentLog log, IPaymentMessages messages,
@@ -72,7 +74,7 @@ public sealed class SetSepayConnection(ISepaySettingsStore store, ISecretProtect
     }
 }
 
-/// <summary>Use case (Super Admin): try the token in force and list the bank accounts SePay watches for it.</summary>
+/// <summary>Use case (Admin): try the token in force and list the bank accounts SePay watches for it.</summary>
 public sealed class TestSepayConnection(ISepaySettingsStore store, ISepayClient sepay)
 {
     public async Task<IReadOnlyList<SepayLinkedAccount>> HandleAsync(CancellationToken cancellationToken = default)

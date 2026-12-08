@@ -15,11 +15,32 @@ public sealed class ProjectReadModel(WpsmDbContext db)
         .Include(x => x.Complaints).Include(x => x.DayOfTasks)
         .Include(x => x.Payments);
 
-    internal async Task<WeddingProjectView> MapProjectAsync(WeddingProject x, CancellationToken cancellationToken)
+    internal async Task<WeddingProjectView> MapProjectAsync(WeddingProject x, CancellationToken cancellationToken) =>
+        (await MapProjectsAsync([x], cancellationToken))[0];
+
+    /// <summary>Maps many events with a fixed number of queries (policy, credential emails, proof photos), not a few per event.</summary>
+    internal async Task<IReadOnlyList<WeddingProjectView>> MapProjectsAsync(IReadOnlyList<WeddingProject> projects, CancellationToken cancellationToken)
     {
+        if (projects.Count == 0) return [];
         var inForce = await EventFlowSupport.LoadPolicyAsync(db, cancellationToken);
-        var policy = EventTerms.PolicyOf(x.Terms, inForce);   // the policy this event was signed with
+        var projectIds = projects.Select(p => p.ProjectId).ToList();
+        // Credentials go through the outbox only (JOB-07): the newest credentials email of each event.
+        var credentialRows = await db.EmailOutbox.AsNoTracking()
+            .Where(e => e.RelatedProjectId != null && projectIds.Contains(e.RelatedProjectId.Value) && e.Kind == "Credentials")
+            .Select(e => new { ProjectId = e.RelatedProjectId!.Value, e.EmailId, e.Status }).ToListAsync(cancellationToken);
+        var credentialByProject = credentialRows.GroupBy(e => e.ProjectId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.EmailId).First().Status);
+        // Day-of tasks that have at least one proof photo (the photos are not part of ProjectViewsQuery).
+        var taskIds = projects.SelectMany(p => p.DayOfTasks).Select(t => t.DayOfTaskId).ToList();
+        var tasksWithPhoto = taskIds.Count == 0 ? [] : (await db.ExecutionPhotos.AsNoTracking()
+            .Where(p => taskIds.Contains(p.DayOfTaskId)).Select(p => p.DayOfTaskId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var today = VietnamTime.GetVietnamToday();
+        return projects.Select(x => Map(x, inForce, today, credentialByProject.GetValueOrDefault(x.ProjectId), tasksWithPhoto)).ToList();
+    }
+
+    private static WeddingProjectView Map(WeddingProject x, EventPolicy inForce, DateOnly today, string? emailOutboxStatus, HashSet<int> tasksWithPhoto)
+    {
+        var policy = EventTerms.PolicyOf(x.Terms, inForce);   // the policy this event was signed with
         var payments = x.Payments.OrderBy(p => p.PaymentType == PaymentKinds.Deposit ? 0 : 1)
             .Select(p => new PaymentView(p.PaymentType, p.Status, p.Amount ?? 0m, p.DueDate, p.PaidDate, p.ReceiptFilePath != null))
             .ToList();
@@ -35,9 +56,7 @@ public sealed class ProjectReadModel(WpsmDbContext db)
         var confirmedAddons = x.AddonContracts.Where(a => a.Status == "Confirmed").Sum(a => a.Items.Sum(i => i.Quantity * i.UnitPrice));
         var pendingAddons = x.AddonContracts.Count(a => a.Status == "PendingCustomer");
         var slotTime = $"{x.Slot.StartTime:HH:mm} - {x.Slot.EndTime:HH:mm}";
-        // Credentials go through the outbox only (JOB-07); Queued is shown as Pending.
-        var emailOutboxStatus = await db.EmailOutbox.Where(e => e.RelatedProjectId == x.ProjectId && e.Kind == "Credentials")
-            .OrderByDescending(e => e.EmailId).Select(e => e.Status).FirstOrDefaultAsync(cancellationToken);
+        // Queued is shown as Pending; no credentials email means the customer already had an account.
         var credentialStatus = emailOutboxStatus switch { null => "ExistingAccount", "Queued" => "Pending", var status => status };
 
         return new WeddingProjectView(x.ProjectCode, x.Customer.FullName, x.Hall.Name, x.Slot.SlotName, x.EventDate,
@@ -62,7 +81,7 @@ public sealed class ProjectReadModel(WpsmDbContext db)
             DayOfTotal = x.DayOfTasks.Count,
             DayOfCompleted = x.DayOfTasks.Count(t => t.Status == "Done"),
             DayOfOverdue = x.DayOfTasks.Count(t => t.Status == "Overdue"),
-            DayOfMissingProof = x.DayOfTasks.Count(t => t.Status == "Done" && t.PhotoRequired && !t.ExecutionPhotos.Any()),
+            DayOfMissingProof = x.DayOfTasks.Count(t => t.Status == "Done" && t.PhotoRequired && !tasksWithPhoto.Contains(t.DayOfTaskId)),
             Payments = payments,
             Addons = x.AddonContracts.OrderByDescending(a => a.CreatedAt)
                 .Select(a => new ProjectModuleItem(a.AddonCode, a.Status, a.Title)).ToList(),

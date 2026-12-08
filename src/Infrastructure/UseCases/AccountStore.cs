@@ -20,8 +20,8 @@ public sealed class AccountStore(WpsmDbContext db) : IAccountStore
         db.WeddingProjects.CountAsync(p => (p.ManagerId == userId || p.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null))
             && !ClosedStatuses.Contains(p.Status), cancellationToken);
 
-    public Task<int> CountOtherActiveSuperAdminsAsync(int userId, CancellationToken cancellationToken = default) =>
-        db.Users.CountAsync(x => x.UserId != userId && x.IsSuperAdmin && x.Role == "Admin" && x.Status == "Active", cancellationToken);
+    public Task<int> CountOtherActiveAdminsAsync(int userId, CancellationToken cancellationToken = default) =>
+        db.Users.CountAsync(x => x.UserId != userId && x.Role == "Admin" && x.Status == "Active", cancellationToken);
 
     public void Add(User user) => db.Users.Add(user);
 

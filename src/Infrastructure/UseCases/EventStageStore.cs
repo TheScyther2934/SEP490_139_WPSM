@@ -27,4 +27,10 @@ public sealed class EventStageStore(WpsmDbContext db) : IEventStageStore
         project.Status = EventStatus.Locked;
         project.LockedAt = now;
     }
+
+    public async Task ExpirePendingAdjustmentAsync(int projectId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var pending = await db.ServiceAdjustments.FirstOrDefaultAsync(a => a.ProjectId == projectId && a.Status == Domain.Rules.ServiceAdjustmentStatus.Pending, cancellationToken);
+        pending?.Expire(now);
+    }
 }

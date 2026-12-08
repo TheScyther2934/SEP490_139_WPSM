@@ -12,8 +12,6 @@ public sealed class JwtTokenService(JwtOptions options) : ITokenService
 {
     public const string MustChangePasswordClaim = "mcp";
     public const string SessionClaim = "sid";
-    /// <summary>Present ("true") only for a Super Admin; becomes a second role claim "SuperAdmin" when the token is read.</summary>
-    public const string SuperAdminClaim = "sa";
 
     public static SymmetricSecurityKey SigningKey(string secret) => new(Encoding.UTF8.GetBytes(secret));
 
@@ -29,7 +27,6 @@ public sealed class JwtTokenService(JwtOptions options) : ITokenService
             new(MustChangePasswordClaim, account.MustChangePassword ? "true" : "false"),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
         };
-        if (account.IsSuperAdmin && account.Role == "Admin") claims.Add(new Claim(SuperAdminClaim, "true"));
         if (sessionId is { } sid) claims.Add(new Claim(SessionClaim, sid.ToString("N")));
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {

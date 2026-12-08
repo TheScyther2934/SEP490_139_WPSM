@@ -109,7 +109,7 @@ public static class ContractDraftPolicy
     public static void EnsureCanIssue(string status, bool hasReceivingAccount)
     {
         EnsureEditable(status);
-        if (!hasReceivingAccount) throw new BusinessRuleException("Chưa có tài khoản nhận tiền. Super Admin cần đặt tài khoản nhận tiền trước khi tạo phiếu cọc.");
+        if (!hasReceivingAccount) throw new BusinessRuleException("Chưa có tài khoản nhận tiền. Admin cần đặt tài khoản nhận tiền trước khi tạo phiếu cọc.");
     }
 
     public static void EnsureSlotFree(bool takenByEvent, bool heldByAnotherRequest)

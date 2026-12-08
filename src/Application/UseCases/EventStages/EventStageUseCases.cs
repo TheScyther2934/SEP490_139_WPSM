@@ -69,41 +69,7 @@ public sealed class CancelEvent(IEventWorkStore store, IEventFlowRepository read
     }
 }
 
-/// <summary>
-/// Use case (stage 2, M-06): the customer asks for changes and the operator edits the service lines before the lock date, writing why.
-/// Prices stay in their frames and the total stays above the floor of the signed value.
-/// </summary>
-public sealed class AdjustServices(IEventWorkStore store, IProjectRepository reads, IUnitOfWork unitOfWork)
-{
-    public async Task<WeddingProjectView?> HandleAsync(string projectCode, int managerId, SpecificationCommand command, CancellationToken cancellationToken = default)
-    {
-        var project = await store.GetOperatedEventWithServicesAsync(projectCode, managerId, cancellationToken);
-        if (project is null) return null;
-        // The lock date and the decrease floor come from the terms the event was signed with.
-        var policy = EventTerms.PolicyOf(project.Terms, await store.GetPolicyAsync(cancellationToken));
-        var today = VietnamTime.GetVietnamToday();
-        EventStagePolicy.EnsureCanAdjust(project.Status, project.EventDate, today, policy);
-        var lines = command.Items?.Select(i => new AdjustedLine(i.CatalogItemId, i.Description, i.Quantity, i.UnitPrice)).ToList();
-        var (note, noteType) = EventStagePolicy.ValidateAdjustment(lines, command.Note, command.NoteType);
-
-        var ids = lines!.Select(x => x.CatalogItemId).Distinct().ToArray();
-        var services = await store.GetServicesAsync(ids, cancellationToken);
-        EventStagePolicy.EnsureServicesAvailable(ids, project.SpecItems.Select(s => s.CatalogItemId).ToHashSet(), services.ToDictionary(x => x.Key, x => x.Value.Active));
-        var frames = await store.GetFramesInForceAsync(ids, today, cancellationToken);
-        var signedPrices = project.SpecItems.GroupBy(s => s.CatalogItemId).ToDictionary(g => g.Key, g => g.First().UnitPrice);
-        foreach (var line in lines!)
-            EventStagePolicy.EnsureWithinFrame(services[line.CatalogItemId].Name, line.UnitPrice,
-                frames.TryGetValue(line.CatalogItemId, out var f) ? f.Min : null, frames.TryGetValue(line.CatalogItemId, out var g) ? g.Max : null,
-                signedPrices.TryGetValue(line.CatalogItemId, out var signed) ? signed : null);
-        var before = project.CurrentTotal;
-        EventStagePolicy.EnsureAboveFloor(project.BaseContractValue, lines.Sum(i => i.Quantity * i.UnitPrice), policy);
-
-        foreach (var dropped in project.AdjustServices(lines)) store.Remove(dropped);
-        store.Add(StageNote.Write(project.ProjectId, EventStageRules.Adjusting, noteType, note, managerId, DateTime.UtcNow, before, project.CurrentTotal));
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return await reads.GetProjectAsync(projectCode, cancellationToken);
-    }
-}
+// Stage-2 adjustments need the customer's confirmation: see ServiceAdjustmentUseCases.cs.
 
 /// <summary>Use case (stage 3, M-08): the operator attaches evidence that a supplier was booked (transfer, invoice, contract).</summary>
 public sealed class AddSupplierEvidence(IEventWorkStore store, ISupplierEvidenceRepository reads, IUnitOfWork unitOfWork)

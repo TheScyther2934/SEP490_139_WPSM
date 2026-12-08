@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link as RouterLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Box, Breadcrumbs, Card, CardContent, Chip, Link, Stack, Tab, Tabs, Typography } from "@mui/material";
+import AssignmentBanner from "../components/AssignmentBanner";
 import DataState from "../components/DataState";
 import StatusChip from "../components/StatusChip";
 import { PATHS } from "../routes/paths";
@@ -64,6 +65,7 @@ export default function ProjectLayout() {
                 </Stack>
               </CardContent>
             </Card>
+            <AssignmentBanner projectCode={projectCode} onChanged={() => dispatch(loadProject(projectCode))} />
             <Tabs value={current} variant="scrollable" scrollButtons="auto" sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }} aria-label="Các mục của sự kiện">
               {TABS.map((t) => {
                 const to = t.to(projectCode);

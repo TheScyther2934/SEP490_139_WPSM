@@ -28,7 +28,7 @@ public sealed class AccountUseCaseTests
     {
         Assert.Equal(new AccountDetails("Minh", "minh@test.vn", "0912345678"), AccountPolicy.ValidateDetails(" Minh ", " minh@test.vn ", "0912 345 678"));
         Assert.Throws<BusinessRuleException>(() => AccountPolicy.ValidateDetails("Minh", "minh@localhost", null));
-        Assert.Throws<BusinessRuleException>(() => AccountPolicy.EnsureStaffRole("Customer"));
+        Assert.Throws<BusinessRuleException>(() => AccountPolicy.ParseStaffRole("Customer"));
         Assert.Throws<BusinessRuleException>(() => AccountPolicy.EnsureCanChangeRole("Manager", "Admin", isSelf: false, openEvents: 2));
         Assert.Throws<BusinessRuleException>(() => AccountPolicy.EnsureCanChangeRole("Admin", "Manager", isSelf: true, openEvents: 0));
         AccountPolicy.EnsureCanChangeRole("Manager", "Admin", isSelf: false, openEvents: 0);

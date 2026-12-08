@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    C# Dev Kit injects its project-data targets into every VS Code terminal (CustomAfterMicrosoftCommonTargets, EnableProjectDataOnBuild=true).
+    Its task assembly needs the .NET 10 runtime, so `dotnet build/run` with SDK 8/9 fails with MSB4062 (System.Runtime 10.0.0.0).
+    Turn it off only when MSBuild runs on an older runtime; Dev Kit's own builds on .NET 10 keep their caching.
+  -->
+  <PropertyGroup Condition="'$(MSBuildRuntimeType)' == 'Core' and $([System.Environment]::Version.Major) &lt; 10">
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+  </PropertyGroup>
+</Project>

@@ -60,7 +60,7 @@ public static class EventFlowEndpoints
         // The create form's "addon contract for an existing event" choice: find the customer, then pick one of their locked events.
         api.MapGet("/customers/lookup", async (string? q, IEventFlowRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
             Results.Ok(await repo.SearchCustomersAsync(q, UserId(user), user.FindFirstValue(ClaimTypes.Role) ?? "", ct)))
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         var customer = api.MapGroup("/customer").RequireAuthorization(policy => policy.RequireRole("Customer"));
         customer.MapGet("/events", async (IEventFlowRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
@@ -69,6 +69,16 @@ public static class EventFlowEndpoints
             await repo.GetCustomerEventAsync(UserId(user), code, ct) is { } view ? Results.Ok(view) : Results.NotFound());
         customer.MapPost("/addons/{addonCode}/confirm", async (string addonCode, ConfirmAddonContract confirm, ClaimsPrincipal user, CancellationToken ct) =>
             await confirm.HandleAsync(UserId(user), addonCode, ct) is { } view ? Results.Ok(view) : Results.NotFound());
+        // Stage-2 adjustment proposals of the customer's event: confirm (applied) or refuse with a reason.
+        customer.MapGet("/adjustments", async (string? code, IServiceAdjustmentReads reads, ClaimsPrincipal user, CancellationToken ct) =>
+            Results.Ok(await reads.ListForCustomerAsync(UserId(user), code, ct) ?? []));
+        customer.MapPost("/adjustments/{adjustmentId:int}/confirm", async (int adjustmentId, ConfirmServiceAdjustment confirm, ClaimsPrincipal user, CancellationToken ct) =>
+            await confirm.HandleAsync(adjustmentId, UserId(user), ct)
+                ? Results.Ok(new { message = "Đã xác nhận. Dịch vụ của sự kiện đã được cập nhật." }) : Results.NotFound());
+        customer.MapPost("/adjustments/{adjustmentId:int}/reject", async (int adjustmentId, RejectAdjustmentBody body, RejectServiceAdjustment reject, ClaimsPrincipal user,
+            CancellationToken ct) =>
+            await reject.HandleAsync(adjustmentId, UserId(user), body.Reason, ct)
+                ? Results.Ok(new { message = "Đã gửi lý do cho người phụ trách. Dịch vụ giữ như cũ." }) : Results.NotFound());
         return api;
     }
 }

@@ -29,7 +29,7 @@ export default function AccountTable({ items, total, page, pages, pageSize, onPa
                   </TableCell>
                   <TableCell>{a.email}</TableCell>
                   <TableCell>{a.phone || "—"}</TableCell>
-                  <TableCell>{roleLabel(a.roleOption)}</TableCell>
+                  <TableCell>{roleLabel(a.role)}</TableCell>
                   <TableCell align="center">{a.openProjects}</TableCell>
                   <TableCell>{dateVi(a.createdAt)}</TableCell>
                   <TableCell align="center">

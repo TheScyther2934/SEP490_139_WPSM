@@ -10,7 +10,7 @@ import SepayAccountsTable from "./components/SepayAccountsTable";
 
 const SOURCE = { Screen: "Nhập trên màn hình này", Env: "Lấy từ file .env của máy chủ", None: "Chưa có" };
 
-// Super Admin: the SePay connection that watches incoming money. Secrets are encrypted on the server and only shown masked.
+// Admin: the SePay connection that watches incoming money. Secrets are encrypted on the server and only shown masked.
 export default function SepayConnection() {
   const { data, loading, error, reload, setData } = useAsync(() => adminService.getSepayConnection());
   const { busy, run } = useAction();
@@ -32,7 +32,7 @@ export default function SepayConnection() {
 
   return (
     <>
-      <PageHeader title="Kết nối SePay" subtitle="SePay theo dõi tài khoản nhận tiền và báo về khi khách chuyển khoản. Chỉ Super Admin thấy màn này." />
+      <PageHeader title="Kết nối SePay" subtitle="SePay theo dõi tài khoản nhận tiền và báo về khi khách chuyển khoản. Chỉ Admin thấy màn này." />
       <DataState loading={loading} error={error} onRetry={reload}>
         {data && (
           <Stack spacing={2}>

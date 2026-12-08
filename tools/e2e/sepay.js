@@ -1,7 +1,7 @@
-// SePay connection (Super Admin) and the receiving account check against the bank accounts SePay watches.
+// SePay connection (Admin) and the receiving account check against the bank accounts SePay watches.
 // Calls the real SePay user API (read-only) with the token in SEPAY_TOKEN; the API under test needs Payments__SecretsKey and no Sepay__ApiToken.
-// Runs on a throwaway database with the development seed (admin@test.local promoted by Wpsm__SuperAdminEmail, manager@test.local), after
-// super-admin.js. Never prints the token or full account numbers.
+// Runs on a throwaway database with the development seed (admin@test.local promoted by Wpsm__AdminEmail, manager@test.local), after
+// roles.js. Never prints the token or full account numbers.
 // Covers: status before/after, wrong token refused, token saved masked + listed accounts, accountant 403 and menu, unlinked account refused,
 // linked account saved with the holder name from SePay and marked verified, both changes in the payment log.
 const puppeteer = require("puppeteer-core");
@@ -78,7 +78,7 @@ async function saveAccount(page, bank, number, holder) {
 
   // An accountant (created for this run).
   const email = `ketoan.sepay${stamp}@test.local`;
-  const created = await api(sup, "admin/accounts", "POST", { fullName: `Kế toán SePay ${stamp}`, email, phone: null, role: "Admin" });
+  const created = await api(sup, "admin/accounts", "POST", { fullName: `Kế toán SePay ${stamp}`, email, phone: null, role: "Accountant" });
   const temp = created.body?.temporaryPassword;
   const first = await signInApi(email, temp);
   await api(first?.accessToken, "auth/change-password", "POST", { currentPassword: temp, newPassword: PW, confirmPassword: PW });
@@ -130,7 +130,7 @@ async function saveAccount(page, bank, number, holder) {
 
     // Accountant: no menu entry.
     const a = await signIn(browser, email, errors);
-    await a.page.waitForFunction(() => document.querySelector('nav[aria-label="Điều hướng chính"]')?.innerText.includes("Tổng quan"), { timeout: 10000 }).catch(() => {});
+    await a.page.waitForFunction(() => document.querySelector('nav[aria-label="Điều hướng chính"]')?.innerText.includes("Hợp đồng"), { timeout: 10000 }).catch(() => {});
     await click(a.page, '//nav[@aria-label="Điều hướng chính"]//button[contains(normalize-space(.), "Thanh toán")]');
     await a.page.waitForSelector('[role="menu"] [role="menuitem"]', { visible: true, timeout: 5000 });
     const items = await a.page.$$eval('[role="menu"] [role="menuitem"]', (li) => li.map((x) => x.innerText.trim()));

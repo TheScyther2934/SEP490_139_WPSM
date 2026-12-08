@@ -14,6 +14,14 @@ public sealed class EventMessages(WpsmDbContext db, IEmailOutbox emailOutbox, Em
 {
     private string BaseUrl => emailOptions.PublicBaseUrl?.TrimEnd('/') ?? "http://localhost:5173";
 
+    public Task ManagerAssignedAsync(int managerId, string projectCode, DateTime dueAtUtc, CancellationToken cancellationToken = default)
+    {
+        OperationsSupport.Notify(db, managerId, NotificationTypes.Delegation,
+            $"Bạn được giao phụ trách sự kiện {projectCode}. Hãy bấm Nhận hoặc Từ chối trước {VietnamTime.ConvertUtcToVietnam(dueAtUtc):HH:mm dd/MM/yyyy}.",
+            OperationsSupport.Links.ManagerProject(projectCode));
+        return Task.CompletedTask;
+    }
+
     public Task EventBookedAsync(EventParty party, bool depositPaid, string? temporaryPassword, CancellationToken cancellationToken = default)
     {
         // G-04: the customer learns the event exists and whether the deposit is still due.
@@ -105,26 +113,6 @@ public sealed class EventMessages(WpsmDbContext db, IEmailOutbox emailOutbox, Em
         OperationsSupport.Notify(db, operatorId, NotificationTypes.StageReminder,
             $"{SupplierReminderMarker(projectCode)}: còn thiếu minh chứng cho {string.Join(", ", services.Take(4))}{(services.Count > 4 ? "…" : "")}.",
             OperationsSupport.Links.ManagerSuppliers(projectCode));
-        return Task.CompletedTask;
-    }
-
-    public Task SettlementInvoiceIssuedAsync(IReadOnlyList<int> operatorIds, int customerId, string projectCode, string invoiceCode, decimal amountDue,
-        DateOnly dueDate, CancellationToken cancellationToken = default)
-    {
-        foreach (var operatorId in operatorIds)
-            OperationsSupport.Notify(db, operatorId, NotificationTypes.Payment,
-                $"[{projectCode}] Hóa đơn tất toán {invoiceCode}: cần thu {EventStageRules.Vnd(amountDue)}, hạn {dueDate:dd/MM/yyyy}.", OperationsSupport.Links.ManagerPayments(projectCode));
-        OperationsSupport.Notify(db, customerId, NotificationTypes.Payment,
-            $"Sự kiện {projectCode} đã hoàn tất. Hóa đơn tất toán {EventStageRules.Vnd(amountDue)}, hạn {dueDate:dd/MM/yyyy}.", OperationsSupport.Links.CustomerPayments);
-        return Task.CompletedTask;
-    }
-
-    public Task SettlementInvoiceEmailAsync(Domain.Entities.WeddingProject project, Domain.Entities.SettlementInvoice invoice, decimal amountDue,
-        CancellationToken cancellationToken = default)
-    {
-        emailOutbox.Enqueue(project.Customer.Email, $"Hóa đơn tất toán sự kiện {project.ProjectCode}",
-            EmailTemplates.SettlementInvoice(project.Customer.FullName, project.ProjectCode, invoice.ContractTotal, invoice.AddonTotal, invoice.DepositPaid,
-                amountDue, invoice.DueDate, $"{BaseUrl}/customer/payments"), "PaymentRequest", project.ProjectId);
         return Task.CompletedTask;
     }
 

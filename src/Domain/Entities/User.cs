@@ -21,9 +21,6 @@ public partial class User
 
     public bool MustChangePassword { get; set; }
 
-    /// <summary>Admin accounts only: also manages accounts, the system audit log and the bank account that receives payments.</summary>
-    public bool IsSuperAdmin { get; set; }
-
     public DateTime CreatedAt { get; set; }
 
     public virtual ICollection<Beo> Beos { get; set; } = new List<Beo>();

@@ -90,9 +90,9 @@ public sealed class EventFlowRepository(WpsmDbContext db) : IEventFlowRepository
             .Select(u => new
             {
                 u.UserId, u.FullName, u.Email, u.Phone,
-                // A Manager only sees the events they operate; Admin sees all.
+                // A Manager only sees the events they operate; the Admin and the Accountant see all.
                 Events = u.WeddingProjectCustomers
-                    .Where(p => role == "Admin" || p.ManagerId == userId || p.ProjectManagers.Any(m => m.ManagerId == userId && m.RemovedAt == null))
+                    .Where(p => role == "Admin" || role == "Accountant" || p.ManagerId == userId || p.ProjectManagers.Any(m => m.ManagerId == userId && m.RemovedAt == null))
                     .OrderByDescending(p => p.EventDate)
                     .Select(p => new { p.ProjectCode, p.EventDate, Hall = p.Hall.Name, p.Status }).ToList()
             }).ToListAsync(cancellationToken);

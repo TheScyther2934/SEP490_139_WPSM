@@ -11,7 +11,7 @@ import DataState from "../../../components/DataState";
 import { useAsync } from "../../../hooks/useAsync";
 import { usePaymentEvents } from "../../../hooks/usePaymentEvents";
 import { adminService } from "../../../services/adminService";
-import { PATHS } from "../../../routes/paths";
+import useOfficePaths, { useIsAccountant } from "../../../hooks/useOfficePaths";
 import { dateTimeVi, dateVi, money } from "../../../utils/format";
 import { DRAFT_STATUS, depositOption, draftStatus } from "./components/contractLabels";
 
@@ -19,6 +19,8 @@ import { DRAFT_STATUS, depositOption, draftStatus } from "./components/contractL
 export default function Contracts() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const paths = useOfficePaths();
+  const canAct = useIsAccountant();
   const status = params.get("status") ?? "";
   const search = params.get("search") ?? "";
   const page = Number(params.get("page") ?? 1);
@@ -45,7 +47,7 @@ export default function Contracts() {
   return (
     <>
       <PageHeader title="Hợp đồng" subtitle="Lập hợp đồng, tạo phiếu cọc theo cách khách trả (tiền mặt hoặc chuyển khoản tại quầy, hay về nhà chuyển khoản), xác nhận đã nhận cọc. Sự kiện chỉ được tạo khi đã cọc."
-        actions={<Button id="newContract" variant="contained" startIcon={<AddIcon />} component={RouterLink} to={PATHS.admin.contractNew}>Lập hợp đồng</Button>} />
+        actions={canAct && <Button id="newContract" variant="contained" startIcon={<AddIcon />} component={RouterLink} to={paths.contractNew}>Lập hợp đồng</Button>} />
       <Card sx={{ mb: 2 }}>
         <CardContent>
           <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
@@ -77,7 +79,7 @@ export default function Contracts() {
                   ) : data.items.map((d) => {
                     const s = draftStatus(d.status);
                     return (
-                      <TableRow key={d.id} hover sx={{ cursor: "pointer" }} onClick={() => navigate(PATHS.admin.contract(d.id))} data-draft={d.id}>
+                      <TableRow key={d.id} hover sx={{ cursor: "pointer" }} onClick={() => navigate(paths.contract(d.id))} data-draft={d.id}>
                         <TableCell>
                           <Typography variant="body2" fontWeight={600}>{d.coupleName}</Typography>
                           <Typography variant="caption" color="text.secondary">{d.customerEmail}</Typography>

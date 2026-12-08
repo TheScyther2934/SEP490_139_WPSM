@@ -7,17 +7,18 @@ import DataState from "../../../components/DataState";
 import PhotoMeta from "./components/PhotoMeta";
 import { useAsync } from "../../../hooks/useAsync";
 import { adminService } from "../../../services/adminService";
-import { PATHS } from "../../../routes/paths";
+import useOfficePaths from "../../../hooks/useOfficePaths";
 
 // A-14: one proof photo with its deadline, for auditing late uploads.
 export default function PhotoAudit() {
+  const paths = useOfficePaths();
   const { photoId } = useParams();
   const { data, loading, error, reload } = useAsync(() => adminService.getPhoto(photoId), [photoId]);
   const [broken, setBroken] = useState(false);
   return (
     <>
       <PageHeader code="A-14" title="Kiểm tra ảnh minh chứng"
-        actions={<Button startIcon={<ArrowBackIcon />} component={RouterLink} to={data ? PATHS.admin.project(data.projectCode, "evidence") : PATHS.admin.projects}>Về dẫn chứng sự kiện</Button>} />
+        actions={<Button startIcon={<ArrowBackIcon />} component={RouterLink} to={data ? paths.project(data.projectCode, "evidence") : paths.projects}>Về dẫn chứng sự kiện</Button>} />
       <DataState loading={loading} error={error} onRetry={reload}>
         {data && (
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { md: "2fr 1fr" } }}>

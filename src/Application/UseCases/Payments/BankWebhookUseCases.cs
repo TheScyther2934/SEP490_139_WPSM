@@ -127,19 +127,25 @@ public sealed class ReceiveSepayWebhook(IBankTransactionStore store, ISepaySetti
     private static string? Truncate(string? value, int max) => value is null ? null : value.Length > max ? value[..max] : value;
 }
 
+/// <summary>What a match paid: a deposit (the caller may create its event) or a settlement request (the caller completes the settlement).</summary>
+public sealed record MatchResult(int? PaidDraftId, int? PaidSettlementRequestId)
+{
+    public static readonly MatchResult None = new(null, null);
+}
+
 /// <summary>
 /// Use case: match a saved bank transaction to a payment request by its transfer code. Only the safe case is automatic: money in, on a
-/// receiving account, exactly one code, an open deposit request, at least its amount. Then the request is paid (bank verified); any
+/// receiving account, exactly one code, an open (sent) deposit or settlement request, at least its amount. Then the request is paid (bank verified); any
 /// excess is flagged for refund. Everything else becomes a payment issue with the transaction attached (no partial payments, no guessing).
 /// A request confirmed by hand earlier is verified when its money arrives.
 /// </summary>
 public sealed class MatchBankTransaction(IBankTransactionStore store, IPaymentLog log, IPaymentNotifier notifier, IUnitOfWork unitOfWork)
 {
-    /// <summary>Returns the contract draft whose deposit just became paid (the caller may create its event), otherwise null.</summary>
-    public async Task<int?> HandleAsync(int transactionId, string? correlationId = null, CancellationToken cancellationToken = default)
+    /// <summary>Returns the deposit or settlement request that just became paid, otherwise <see cref="MatchResult.None"/>.</summary>
+    public async Task<MatchResult> HandleAsync(int transactionId, string? correlationId = null, CancellationToken cancellationToken = default)
     {
         var tx = await store.GetAsync(transactionId, cancellationToken);
-        if (tx is null || tx.MatchStatus != BankMatchStatus.Pending) return null;
+        if (tx is null || tx.MatchStatus != BankMatchStatus.Pending) return MatchResult.None;
         var now = DateTime.UtcNow;
         var amount = EventStageRules.Vnd(tx.Amount);
 
@@ -149,7 +155,7 @@ public sealed class MatchBankTransaction(IBankTransactionStore store, IPaymentLo
             tx.MatchNote = tx.TransferType != "in" ? "Tiền ra" : "Không phải tài khoản nhận tiền của hệ thống";
             log.Write(new PaymentLogEntry(PaymentLogActions.TransactionIgnored, $"Bỏ qua giao dịch {amount}: {tx.MatchNote}", BankTransactionId: tx.BankTransactionId, CorrelationId: correlationId));
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return null;
+            return MatchResult.None;
         }
 
         var prefix = await store.GetPaymentCodePrefixAsync(cancellationToken);
@@ -159,7 +165,7 @@ public sealed class MatchBankTransaction(IBankTransactionStore store, IPaymentLo
             await Unmatched(tx, null, PaymentIssueKinds.UnmatchedTransfer, PaymentIssueSeverity.Normal,
                 codes.Count == 0 ? $"Tiền vào {amount} không có mã phiếu trong nội dung" : $"Tiền vào {amount} có nhiều mã phiếu: {string.Join(", ", codes)}",
                 $"Nội dung chuyển khoản: \"{tx.Content}\". Kế toán kiểm tra và gán tay vào phiếu đúng, hoặc hoàn tiền.", correlationId, cancellationToken);
-            return null;
+            return MatchResult.None;
         }
 
         var request = await store.GetRequestByCodeAsync(codes[0], cancellationToken);
@@ -167,7 +173,7 @@ public sealed class MatchBankTransaction(IBankTransactionStore store, IPaymentLo
         {
             await Unmatched(tx, null, PaymentIssueKinds.UnmatchedTransfer, PaymentIssueSeverity.Normal, $"Tiền vào {amount} với mã {codes[0]} không có phiếu nào",
                 $"Có thể khách gõ sai mã. Nội dung: \"{tx.Content}\".", correlationId, cancellationToken);
-            return null;
+            return MatchResult.None;
         }
 
         var label = $"phiếu {request.Code}";
@@ -182,36 +188,37 @@ public sealed class MatchBankTransaction(IBankTransactionStore store, IPaymentLo
                     request.Code, tx.BankTransactionId, ProjectId: request.ProjectId, CorrelationId: correlationId));
                 await unitOfWork.SaveChangesAsync(cancellationToken);
                 await notifier.PaymentChangedAsync(new PaymentChange(request.ContractDraftId, request.Code, request.Status, $"SePay đã xác nhận {amount} cho {label}"), cancellationToken);
-                return null;
+                return MatchResult.None;
             }
             await Unmatched(tx, request, PaymentIssueKinds.AmountMismatch, PaymentIssueSeverity.Critical, $"Số tiền về {amount} khác số đã xác nhận tay cho {label}",
                 $"Đã xác nhận tay {EventStageRules.Vnd(request.Amount)} nhưng SePay báo {amount}.", correlationId, cancellationToken);
-            return null;
+            return MatchResult.None;
         }
         if (request.Status == PaymentRequestStatus.Paid)
         {
             await Unmatched(tx, request, PaymentIssueKinds.DoublePayment, PaymentIssueSeverity.Normal, $"{label} đã thanh toán, khách chuyển thêm {amount}",
                 "Khách chuyển trùng hoặc đã trả bằng tiền mặt rồi. Cần hoàn tiền cho khách.", correlationId, cancellationToken);
-            return null;
+            return MatchResult.None;
         }
         if (request.Status == PaymentRequestStatus.Cancelled)
         {
             await Unmatched(tx, request, request.CancelKind == CancelKinds.Expired ? PaymentIssueKinds.PaidAfterHold : PaymentIssueKinds.PaidAfterCancel,
                 PaymentIssueSeverity.Critical, $"Tiền vào {amount} cho {label} đã hủy",
                 $"Phiếu đã hủy ({request.CancelReason}). Kiểm tra sảnh còn trống để lập lại hợp đồng, hoặc hoàn tiền.", correlationId, cancellationToken);
-            return null;
+            return MatchResult.None;
         }
-        if (request.Kind != PaymentKinds.Deposit || request.Status != PaymentRequestStatus.Issued)
+        if (request.Status != PaymentRequestStatus.Issued)
         {
-            await Unmatched(tx, request, PaymentIssueKinds.UnmatchedTransfer, PaymentIssueSeverity.Normal, $"Tiền vào {amount} cho {label} chưa tự khớp được",
-                "Loại phiếu này chưa được tự khớp (tất toán làm ở bước sau).", correlationId, cancellationToken);
-            return null;
+            // A settlement draft the Accountant has not approved yet: the customer cannot know the code, but keep the money visible.
+            await Unmatched(tx, request, PaymentIssueKinds.UnmatchedTransfer, PaymentIssueSeverity.Normal, $"Tiền vào {amount} cho {label} chưa được duyệt",
+                "Phiếu chưa được kế toán duyệt gửi khách nên không tự khớp. Kế toán duyệt phiếu rồi gán giao dịch, hoặc hoàn tiền.", correlationId, cancellationToken);
+            return MatchResult.None;
         }
         if (tx.Amount < request.Amount)
         {
             await Unmatched(tx, request, PaymentIssueKinds.Underpaid, PaymentIssueSeverity.Normal, $"Khách chuyển thiếu cho {label}: {amount} / {EventStageRules.Vnd(request.Amount)}",
                 "Không nhận trả nhiều lần: liên hệ khách để chuyển đủ (Kế toán xử lý phần đã nhận) hoặc hoàn tiền.", correlationId, cancellationToken);
-            return null;
+            return MatchResult.None;
         }
 
         request.Status = PaymentRequestStatus.Paid;
@@ -221,27 +228,38 @@ public sealed class MatchBankTransaction(IBankTransactionStore store, IPaymentLo
         request.BankVerification = BankVerification.Verified;
         Matched(tx, request, now, "Khớp tự động theo mã phiếu");
         log.Write(new PaymentLogEntry(PaymentLogActions.TransactionMatched, $"Khớp tự động {amount} vào {label}", request.PaymentRequestId, request.Code, tx.BankTransactionId,
-            CorrelationId: correlationId));
+            ProjectId: request.ProjectId, CorrelationId: correlationId));
+        if (request.Kind == PaymentKinds.Settlement)
+        {
+            FlagOverpaid(tx, request, amount, label, now, correlationId);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await notifier.PaymentChangedAsync(new PaymentChange(null, request.Code, request.Status, $"Đã nhận {amount} cho {label}."), cancellationToken);
+            return new MatchResult(null, request.PaymentRequestId);
+        }
         // Transfer from home: the signed contract was stored at issue, the event is created right after (ConvertPaidDeposit).
         var fromHome = request.ContractDraft?.PaymentOption == DepositOptions.LaterTransfer;
         log.Write(new PaymentLogEntry(PaymentLogActions.Paid,
             fromHome ? $"{label} đã thanh toán qua chuyển khoản (SePay xác nhận); tạo sự kiện tự động" : $"{label} đã thanh toán qua chuyển khoản (SePay xác nhận); chờ ảnh hợp đồng đã ký để tạo sự kiện",
             request.PaymentRequestId, request.Code, tx.BankTransactionId, CorrelationId: correlationId));
-        if (tx.Amount > request.Amount)
-        {
-            request.OverpaidAmount = tx.Amount - request.Amount;
-            request.RefundStatus = RefundStatus.Pending;
-            var extra = EventStageRules.Vnd(request.OverpaidAmount);
-            store.Add(Issue(PaymentIssueKinds.Overpaid, PaymentIssueSeverity.Normal, $"Khách chuyển thừa {extra} cho {label}",
-                $"Nhận {amount}, phiếu {EventStageRules.Vnd(request.Amount)}. Phải hoàn {extra} cho khách.", tx, request, request.OverpaidAmount, now));
-            log.Write(new PaymentLogEntry(PaymentLogActions.OverpaidFlagged, $"Thừa {extra} cho {label}, chờ hoàn tiền", request.PaymentRequestId, request.Code, tx.BankTransactionId,
-                CorrelationId: correlationId));
-        }
+        FlagOverpaid(tx, request, amount, label, now, correlationId);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await notifier.PaymentChangedAsync(new PaymentChange(request.ContractDraftId, request.Code, request.Status,
             fromHome ? $"Đã nhận {amount} cho {label}." : $"Đã nhận {amount} cho {label}. Tải ảnh hợp đồng đã ký để tạo sự kiện.",
             request.ContractDraft?.CustomerUserId, request.ContractDraft?.ManagerId), cancellationToken);
-        return request.ContractDraftId;
+        return new MatchResult(request.ContractDraftId, null);
+    }
+
+    /// <summary>More than asked: the request is paid, the excess is flagged for a refund (recorded by hand with its proof).</summary>
+    private void FlagOverpaid(BankTransaction tx, PaymentRequest request, string amount, string label, DateTime now, string? correlationId)
+    {
+        if (tx.Amount <= request.Amount) return;
+        request.OverpaidAmount = tx.Amount - request.Amount;
+        request.RefundStatus = RefundStatus.Pending;
+        var extra = EventStageRules.Vnd(request.OverpaidAmount);
+        store.Add(Issue(PaymentIssueKinds.Overpaid, PaymentIssueSeverity.Normal, $"Khách chuyển thừa {extra} cho {label}",
+            $"Nhận {amount}, phiếu {EventStageRules.Vnd(request.Amount)}. Phải hoàn {extra} cho khách.", tx, request, request.OverpaidAmount, now));
+        log.Write(new PaymentLogEntry(PaymentLogActions.OverpaidFlagged, $"Thừa {extra} cho {label}, chờ hoàn tiền", request.PaymentRequestId, request.Code, tx.BankTransactionId,
+            ProjectId: request.ProjectId, CorrelationId: correlationId));
     }
 
     private static void Matched(BankTransaction tx, PaymentRequest request, DateTime now, string note)

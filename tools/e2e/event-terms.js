@@ -3,7 +3,7 @@
 // Runs against the React build served by an API with the development seed (manager@test.local / admin@test.local, password in TEST_PW),
 // on a throwaway PostgreSQL database: it changes the policy in force.
 const puppeteer = require("puppeteer-core");
-const { bookEvent, saveDraft } = require("./lib/book");
+const { bookEvent, saveDraft, accountantToken } = require("./lib/book");
 const BASE = process.env.REACT_BASE || "http://localhost:5300";
 const PW = process.env.TEST_PW;
 let bad = 0;
@@ -113,7 +113,7 @@ async function signing(manager, stamp, daysAway) {
     // 3. An event signed after the change (accountant flow: draft, deposit request, deposit; the deposit is recomputed on the current
     //    policy when the draft is saved, so there is no stale form stamp any more) follows the new policy.
     const adminToken = (await api(null, "auth/token", "POST", { email: "admin@test.local", password: PW })).body?.accessToken;
-    const fresh = await bookEvent(BASE, adminToken, await signing(manager, after.stamp, 41));
+    const fresh = await bookEvent(BASE, await accountantToken(BASE), await signing(manager, after.stamp, 41));
     const created = fresh.projectCode ? (await api(manager, `projects/${encodeURIComponent(fresh.projectCode)}`)).body : null;
     check("3 API: an event is signed after the change", fresh.status === 200 && !!created, `${fresh.step} ${fresh.text?.slice(0, 300)}`);
     check("3 API: the new event uses the new lock days", created?.terms?.lockDays === newLock && created?.terms?.differsFromCurrent === false, JSON.stringify(created?.terms));

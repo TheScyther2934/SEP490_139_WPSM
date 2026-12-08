@@ -31,6 +31,14 @@ public sealed class SepayTests
             if (apiToken != GoodToken) throw new SepayUnavailableException("rejected", tokenRejected: true);
             return Task.FromResult<IReadOnlyList<SepayLinkedAccount>>(Accounts);
         }
+
+        public List<SepayTransaction> Transactions { get; } = [];
+        public Task<IReadOnlyList<SepayTransaction>> GetTransactionsAsync(string apiToken, string accountNumber, DateTime sinceUtc, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            if (Down) throw new SepayUnavailableException("down");
+            return Task.FromResult<IReadOnlyList<SepayTransaction>>(Transactions.Where(t => t.AccountNumber == accountNumber).ToList());
+        }
     }
 
     private sealed class Actor : IAuditActor
@@ -38,7 +46,7 @@ public sealed class SepayTests
         public int? UserId => SuperId;
         public string? Name => "Super Admin Hòa";
         public string? Email => null;
-        public string? Role => "SuperAdmin";
+        public string? Role => "Admin";
         public string? IpAddress => "203.0.113.7";
     }
 
@@ -59,7 +67,6 @@ public sealed class SepayTests
     private async Task SeedAsync()
     {
         var super = TestFixtures.NewUser(SuperId, "Admin", "super@test.local", "Super Admin Hòa");
-        super.IsSuperAdmin = true;
         _db.Users.Add(super);
         await _db.SaveChangesAsync();
     }

@@ -53,6 +53,8 @@ public sealed class EventBookingStore(WpsmDbContext db) : IEventBookingStore
 
     public void Add(WeddingProject project) => db.WeddingProjects.Add(project);
 
+    public void Add(ManagerAssignment assignment) => db.ManagerAssignments.Add(assignment);
+
     public Task<WeddingProject?> GetOperatedEventAsync(string projectCode, int managerId, CancellationToken cancellationToken = default) =>
         db.WeddingProjects.Include(x => x.Customer)
             .FirstOrDefaultAsync(x => x.ProjectCode == projectCode

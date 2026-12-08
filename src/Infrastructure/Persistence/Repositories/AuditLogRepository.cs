@@ -8,7 +8,7 @@ public sealed class AuditLogRepository(WpsmDbContext db) : IAuditLogRepository
 {
     private static readonly string[] Actions = ["Create", "Update", "Delete", "Login"];
     private static readonly string[] Impacts = ["Project", "Service", "Upload", "Account", "Payment", "Addon", "Policy", "Complaint", "Exception", "Other"];
-    private static readonly string[] Roles = ["SuperAdmin", "Admin", "Manager", "Customer", "System"];
+    private static readonly string[] Roles = ["Admin", "Accountant", "Manager", "Customer", "System"];
     private static readonly TimeZoneInfo VnTz = Domain.Services.VietnamTime.VietnamTimeZone;
 
     // Dates are picked in Vietnam time; OccurredAt is stored in UTC.

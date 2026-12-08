@@ -3,7 +3,31 @@
 const seg = (value) => encodeURIComponent(value);
 const project = (code) => `/manager/projects/${seg(code)}`;
 
-export const ROLES = { ADMIN: "Admin", MANAGER: "Manager", CUSTOMER: "Customer" };
+export const ROLES = { ADMIN: "Admin", ACCOUNTANT: "Accountant", MANAGER: "Manager", CUSTOMER: "Customer" };
+
+// Screens the Admin and the Accountant share (contracts, events, reports, payment log), under their own root so each keeps its menu.
+// Shared pages build links with useOfficePaths(), which picks the root of the signed-in role.
+const office = (root) => ({
+  root,
+  reports: `${root}/reports`, // A-09
+  hallUtilization: `${root}/reports/hall-utilization`, // A-10
+  netRevenue: `${root}/reports/net-revenue`, // A-11
+  addonStatistics: `${root}/reports/addons`, // addon contracts and events by status
+  projects: `${root}/projects`, // every event
+  project: (code, tab) => `${root}/projects/${seg(code)}${tab ? `?tab=${tab}` : ""}`,
+  photo: (photoId) => `${root}/photos/${seg(photoId)}`, // A-14, opened from the project evidence tab
+  contracts: `${root}/contracts`, // contracts before the deposit (outside the SRS: payment flow step 2); the Admin only reads
+  contractNew: `${root}/contracts/new`,
+  contract: (id) => `${root}/contracts/${seg(id)}`,
+  contractEdit: (id) => `${root}/contracts/${seg(id)}/edit`,
+  settlements: `${root}/settlements`, // settlement requests (payment flow step 7): the Accountant approves and collects, the Admin reads
+  settlement: (id) => `${root}/settlements/${seg(id)}`,
+  assignments: `${root}/assignments`, // events waiting for their Manager to accept (step 5): the Accountant reassigns, the Admin reads
+  paymentIssues: `${root}/payment-issues`, // payment issues (payment flow step 4): the Accountant handles, the Admin reads
+  paymentIssue: (id) => `${root}/payment-issues/${seg(id)}`,
+  paymentAccount: `${root}/payment-account`, // receiving bank account: the Admin edits, the Accountant reads
+  paymentLogs: `${root}/payment-logs`, // every step from request to SePay webhook
+});
 
 export const PATHS = {
   login: "/login", // G-01
@@ -13,33 +37,26 @@ export const PATHS = {
   forbidden: "/403",
 
   admin: {
-    root: "/admin",
+    ...office("/admin"),
     dashboard: "/admin/dashboard", // A-01
     catalog: "/admin/catalog", // A-02, A-03
     serviceCategories: "/admin/service-categories", // A-22 (outside the SRS: categories of the catalog)
     packages: "/admin/packages", // A-21 (outside the SRS: service combos)
     priceFrames: "/admin/price-frames", // A-04, A-05
     policies: "/admin/policies", // A-06..A-08
-    reports: "/admin/reports", // A-09
-    hallUtilization: "/admin/reports/hall-utilization", // A-10
-    netRevenue: "/admin/reports/net-revenue", // A-11
-    addonStatistics: "/admin/reports/addons", // addon contracts and events by status
-    projects: "/admin/projects", // Admin oversight of every event
-    contracts: "/admin/contracts", // Accountant contracts before the deposit (outside the SRS: payment flow step 2)
-    contractNew: "/admin/contracts/new",
-    contract: (id) => `/admin/contracts/${seg(id)}`,
-    contractEdit: (id) => `/admin/contracts/${seg(id)}/edit`,
-    project: (code, tab) => `/admin/projects/${seg(code)}${tab ? `?tab=${tab}` : ""}`,
-    photo: (photoId) => `/admin/photos/${seg(photoId)}`, // A-14, opened from the project evidence tab
     overdueAlerts: "/admin/overdue-alerts", // A-15
     complaints: "/admin/complaints", // A-16, A-17
     exceptionRequests: "/admin/exception-requests", // A-18
-    accounts: "/admin/accounts", // A-19 (outside the SRS: account management), Super Admin only
+    accounts: "/admin/accounts", // A-19 (outside the SRS: account management)
     halls: "/admin/halls", // A-20 (outside the SRS: halls, prices and slots)
-    auditLogs: "/admin/audit-logs", // Audit log (outside the SRS: who changed what), Super Admin only
-    paymentAccount: "/admin/payment-account", // Receiving bank account (outside the SRS); Super Admin edits, accountant reads
-    paymentLogs: "/admin/payment-logs",
-    sepayConnection: "/admin/sepay-connection", // SePay token and webhook secret (outside the SRS), Super Admin only // Payment log (outside the SRS): every step from request to SePay webhook
+    auditLogs: "/admin/audit-logs", // Audit log (outside the SRS: who changed what)
+    sepayConnection: "/admin/sepay-connection", // SePay token and webhook secret (outside the SRS)
+  },
+
+  // The Accountant: contracts, deposits, settlements, payment issues; reads events and reports.
+  accountant: {
+    ...office("/accountant"),
+    dashboard: "/accountant/contracts",
   },
 
   manager: {
@@ -81,6 +98,7 @@ export const PATHS = {
 
 export const HOME_BY_ROLE = {
   [ROLES.ADMIN]: PATHS.admin.dashboard,
+  [ROLES.ACCOUNTANT]: PATHS.accountant.dashboard,
   [ROLES.MANAGER]: PATHS.manager.dashboard,
   [ROLES.CUSTOMER]: PATHS.customer.overview,
 };

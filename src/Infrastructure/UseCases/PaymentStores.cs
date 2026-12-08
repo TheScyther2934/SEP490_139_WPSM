@@ -41,7 +41,7 @@ public sealed class PaymentMessages(WpsmDbContext db, IEmailOutbox outbox, IAudi
 {
     public async Task SepayConnectionChangedAsync(string summary, CancellationToken cancellationToken = default)
     {
-        var recipients = await db.Users.AsNoTracking().Where(u => u.IsSuperAdmin && u.Role == "Admin" && u.Status == "Active")
+        var recipients = await db.Users.AsNoTracking().Where(u => u.Role == "Admin" && u.Status == "Active")
             .Select(u => new { u.Email, u.FullName }).ToListAsync(cancellationToken);
         var by = WebUtility.HtmlEncode(actor.Name ?? "Hệ thống");
         var when = Domain.Services.VietnamTime.GetVietnamNow().ToString("HH:mm dd/MM/yyyy");
@@ -55,7 +55,8 @@ public sealed class PaymentMessages(WpsmDbContext db, IEmailOutbox outbox, IAudi
 
     public async Task PaymentAccountChangedAsync(string? oldAccount, string newAccount, CancellationToken cancellationToken = default)
     {
-        var recipients = await db.Users.AsNoTracking().Where(u => u.IsSuperAdmin && u.Role == "Admin" && u.Status == "Active")
+        // Admins and accountants: the accountants issue the payment requests that carry this account.
+        var recipients = await db.Users.AsNoTracking().Where(u => (u.Role == "Admin" || u.Role == "Accountant") && u.Status == "Active")
             .Select(u => new { u.Email, u.FullName }).ToListAsync(cancellationToken);
         var by = WebUtility.HtmlEncode(actor.Name ?? "Hệ thống");
         var when = Domain.Services.VietnamTime.GetVietnamNow().ToString("HH:mm dd/MM/yyyy");

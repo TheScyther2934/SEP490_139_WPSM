@@ -6,8 +6,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.UseCases;
 
-public sealed class BankTransactionStore(WpsmDbContext db) : IBankTransactionStore
+public sealed class BankTransactionStore(WpsmDbContext db) : IBankTransactionStore, IReconcileStore
 {
+    public async Task<IReadOnlyList<int>> GetPendingTransactionIdsAsync(DateTime receivedBeforeUtc, CancellationToken cancellationToken = default) =>
+        await db.BankTransactions.Where(t => t.MatchStatus == BankMatchStatus.Pending && t.ReceivedAt < receivedBeforeUtc)
+            .OrderBy(t => t.BankTransactionId).Select(t => t.BankTransactionId).Take(200).ToListAsync(cancellationToken);
+
+    public async Task<ReconcileLastRun?> GetLastRunAsync(CancellationToken cancellationToken = default) =>
+        await db.PaymentLogs.AsNoTracking().Where(l => l.Action == PaymentLogActions.ReconcileRun).OrderByDescending(l => l.PaymentLogId)
+            .Select(l => new ReconcileLastRun(DateTime.SpecifyKind(l.OccurredAt, DateTimeKind.Utc), l.Message, l.ActorName)).FirstOrDefaultAsync(cancellationToken);
+
     public Task<bool> ExistsAsync(string provider, string providerTransactionId, CancellationToken cancellationToken = default) =>
         db.BankTransactions.AnyAsync(t => t.Provider == provider && t.ProviderTransactionId == providerTransactionId, cancellationToken);
 

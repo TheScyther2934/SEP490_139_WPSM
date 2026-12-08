@@ -17,7 +17,7 @@ public sealed record PaymentAccountsView(PaymentAccountView? Active, IReadOnlyLi
 /// <summary>Blank fields keep the current value.</summary>
 public sealed record SepayConnectionCommand(string? ApiToken, string? WebhookSecret);
 
-/// <summary>Super Admin view of the SePay connection: masked values and where they come from (Screen, Env, None).</summary>
+/// <summary>Admin view of the SePay connection: masked values and where they come from (Screen, Env, None).</summary>
 public sealed record SepayConnectionView(bool TokenSet, string TokenMasked, string TokenSource, bool WebhookSecretSet, string WebhookSecretSource,
     bool EncryptionReady, bool StoredButUnreadable, DateTime? UpdatedAt, string? UpdatedByName);
 
@@ -31,7 +31,7 @@ public sealed record PaymentLogQuery(string? Search, string? Action, DateOnly? F
 
 public sealed record PaymentLogPage(IReadOnlyList<PaymentLogView> Items, int Total, int Page, int PageSize, IReadOnlyList<string> Actions);
 
-/// <summary>Reads of the payment screens (Admin: logs and the current account; Super Admin: account history).</summary>
+/// <summary>Reads of the payment screens (Admin: logs and the current account; Admin: account history).</summary>
 public interface IPaymentReadRepository
 {
     Task<PaymentAccountsView> GetAccountsAsync(CancellationToken cancellationToken = default);

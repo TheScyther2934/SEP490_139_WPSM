@@ -10,7 +10,7 @@ import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { logout, selectUser } from "../store/authSlice";
 import { PATHS } from "../routes/paths";
-import { roleLabel, roleOption } from "../utils/format";
+import { roleLabel } from "../utils/format";
 
 // Frame with the navigation as one horizontal bar (mockups A-01..A-08); below `lg` the same items open in a drawer.
 // `items` = [{ label, icon, to, end? }] or a group [{ label, icon, children: [{ label, icon, to }] }] shown as a drop-down
@@ -76,7 +76,7 @@ export default function TopNavShell({ brand, items, barColor }) {
           </Tooltip>
           <Button color="inherit" endIcon={<ArrowDropDownIcon />} onClick={(e) => setMenuAnchor(e.currentTarget)} aria-label="Tài khoản"
             sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-            {roleLabel(roleOption(user))}
+            {roleLabel(user?.role)}
           </Button>
           <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => setMenuAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}>

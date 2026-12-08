@@ -4,7 +4,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import { roleLabel } from "../../../../utils/format";
 
-export const ROLE_OPTIONS = ["SuperAdmin", "Admin", "Manager", "Customer"];
+export const ROLE_OPTIONS = ["Admin", "Accountant", "Manager", "Customer"];
 
 // Toolbar of A-19. The search box keeps its own state and pushes to the URL after a pause (L-18).
 export default function AccountFilters({ filters, onChange, onAdd }) {

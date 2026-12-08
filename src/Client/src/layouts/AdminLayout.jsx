@@ -7,6 +7,7 @@ import AssessmentIcon from "@mui/icons-material/Assessment";
 import FolderSharedIcon from "@mui/icons-material/FolderShared";
 import WarningIcon from "@mui/icons-material/Warning";
 import ReportProblemIcon from "@mui/icons-material/ReportProblem";
+import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
 import RuleIcon from "@mui/icons-material/Rule";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import HistoryIcon from "@mui/icons-material/History";
@@ -16,8 +17,6 @@ import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import LinkIcon from "@mui/icons-material/Link";
 import DescriptionIcon from "@mui/icons-material/Description";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
-import { useSelector } from "react-redux";
-import { selectUser } from "../store/authSlice";
 import TopNavShell from "./TopNavShell";
 import adminTheme, { NAVY } from "../adminTheme";
 import { PATHS } from "../routes/paths";
@@ -43,14 +42,16 @@ const ITEMS = [
   },
   {
     label: "Thanh toán", icon: ReceiptLongIcon, children: [
+      { label: "Tất toán", icon: ReceiptLongIcon, to: A.settlements },
+      { label: "Vấn đề thanh toán", icon: ReportProblemIcon, to: A.paymentIssues },
+      { label: "Phân công quản lý", icon: AssignmentIndIcon, to: A.assignments },
       { label: "Nhật ký thanh toán", icon: ReceiptLongIcon, to: A.paymentLogs },
       { label: "Tài khoản nhận tiền", icon: AccountBalanceIcon, to: A.paymentAccount },
-      { label: "Kết nối SePay", icon: LinkIcon, to: A.sepayConnection, superAdmin: true },
+      { label: "Kết nối SePay", icon: LinkIcon, to: A.sepayConnection },
     ],
   },
-  // Super Admin only (the API refuses the others too).
   {
-    label: "Hệ thống", icon: ManageAccountsIcon, superAdmin: true, children: [
+    label: "Hệ thống", icon: ManageAccountsIcon, children: [
       { label: "Tài khoản", icon: ManageAccountsIcon, to: A.accounts },
       { label: "Nhật ký hệ thống", icon: HistoryIcon, to: A.auditLogs },
     ],
@@ -58,13 +59,9 @@ const ITEMS = [
 ];
 
 export default function AdminLayout() {
-  const user = useSelector(selectUser);
-  // Super Admin entries are hidden from accountants, as whole groups or single children.
-  const allowed = (item) => !item.superAdmin || user?.isSuperAdmin;
-  const items = ITEMS.filter(allowed).map((item) => (item.children ? { ...item, children: item.children.filter(allowed) } : item));
   return (
     <ThemeProvider theme={adminTheme}>
-      <TopNavShell brand="WPSM" items={items} barColor={NAVY} />
+      <TopNavShell brand="WPSM" items={ITEMS} barColor={NAVY} />
     </ThemeProvider>
   );
 }

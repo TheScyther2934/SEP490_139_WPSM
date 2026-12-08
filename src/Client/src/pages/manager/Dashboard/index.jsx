@@ -9,6 +9,7 @@ import UpcomingEvents from "./components/UpcomingEvents";
 import AlertPanel from "./components/AlertPanel";
 import MyTasks from "./components/MyTasks";
 import PendingContracts from "./components/PendingContracts";
+import AssignmentRequests from "./components/AssignmentRequests";
 import { useAsync, usePolling } from "../../../hooks/useAsync";
 import { managerService } from "../../../services/managerService";
 import { PATHS } from "../../../routes/paths";
@@ -49,6 +50,7 @@ export default function ManagerDashboard() {
         {data && (
           <>
             <ManagerKpis kpis={data.kpis} />
+            <AssignmentRequests />
             <PendingContracts />
 
             <Box
