@@ -30,6 +30,73 @@ public partial class PaymentRequest
             IssuedAt = nowUtc
         };
 
+    /// <summary>The settlement request drafted when the Manager reports the event operated: waits for the Accountant, no account copied yet.</summary>
+    public static PaymentRequest NewSettlementDraft(string code, int projectId, decimal amount, string? note, int reportedBy, DateTime nowUtc) =>
+        new()
+        {
+            Code = code,
+            Kind = PaymentKinds.Settlement,
+            ProjectId = projectId,
+            Amount = amount,
+            Status = PaymentRequestStatus.Draft,
+            Note = note,
+            CreatedBy = reportedBy,
+            CreatedAt = nowUtc
+        };
+
+    /// <summary>The Accountant approves the settlement draft: amount recomputed, receiving account frozen (copied), sent to the customer.</summary>
+    public void ApproveSettlement(decimal amount, PaymentAccount account, DateOnly dueDate, int approvedBy, DateTime nowUtc)
+    {
+        if (Status != PaymentRequestStatus.Draft) throw new BusinessRuleException("Phiếu tất toán không còn chờ duyệt.");
+        Amount = amount;
+        Status = PaymentRequestStatus.Issued;
+        PaymentAccountId = account.PaymentAccountId;
+        BankBin = account.BankBin;
+        BankName = account.BankName;
+        AccountNumber = account.AccountNumber;
+        AccountHolder = account.AccountHolder;
+        DueDate = dueDate;
+        ApprovedBy = approvedBy;
+        ApprovedAt = nowUtc;
+        IssuedBy = approvedBy;
+        IssuedAt = nowUtc;
+    }
+
+    /// <summary>The Accountant returns the settlement draft to the Manager; the Manager may report again.</summary>
+    public void ReturnSettlement(string reason, int returnedBy, DateTime nowUtc)
+    {
+        if (Status != PaymentRequestStatus.Draft) throw new BusinessRuleException("Chỉ trả lại được phiếu tất toán đang chờ duyệt.");
+        Status = PaymentRequestStatus.Cancelled;
+        CancelKind = CancelKinds.Manual;
+        CancelReason = $"Kế toán trả lại: {reason}";
+        CancelledBy = returnedBy;
+        CancelledAt = nowUtc;
+    }
+
+    /// <summary>Paid by bank transfers assigned by the Accountant (one, or several merged); the bank proves it, the excess is flagged for refund.</summary>
+    public void PayByAssignedTransfers(decimal received, DateTime paidAtUtc, int assignedBy)
+    {
+        EnsureOpen();
+        Status = PaymentRequestStatus.Paid;
+        PaidMethod = PaymentMethods.Bank;
+        ReceivedAmount = received;
+        PaidAt = paidAtUtc;
+        CollectedBy = assignedBy;
+        BankVerification = Rules.BankVerification.Verified;
+        if (received <= Amount) return;
+        OverpaidAmount = received - Amount;
+        RefundStatus = Rules.RefundStatus.Pending;
+    }
+
+    /// <summary>The excess was refunded by hand (proof stored as evidence).</summary>
+    public void MarkRefunded(int refundedBy, DateTime nowUtc)
+    {
+        if (RefundStatus != Rules.RefundStatus.Pending) throw new BusinessRuleException("Phiếu này không có tiền thừa chờ hoàn.");
+        RefundStatus = Rules.RefundStatus.Refunded;
+        RefundedBy = refundedBy;
+        RefundedAt = nowUtc;
+    }
+
     private void EnsureOpen()
     {
         if (Status != PaymentRequestStatus.Issued)
@@ -114,5 +181,36 @@ public partial class ContractDraft
         CancelReason = reason;
         CancelledBy = cancelledBy;
         CancelledAt = nowUtc;
+    }
+}
+
+public partial class PaymentIssue
+{
+    /// <summary>A problem raised by the matching or a person: open, with the transaction / request it is about.</summary>
+    public static PaymentIssue Open(string kind, string severity, string title, string detail, int? openedBy, DateTime nowUtc,
+        int? requestId = null, int? transactionId = null, int? projectId = null, decimal? amount = null) =>
+        new()
+        {
+            Kind = kind, Severity = severity, Status = PaymentIssueStatus.Open, Title = title, Detail = detail, OpenedBy = openedBy, OpenedAt = nowUtc,
+            PaymentRequestId = requestId, BankTransactionId = transactionId, ProjectId = projectId, Amount = amount
+        };
+
+    /// <summary>Closed with a written resolution (CK_PaymentIssues_Resolved: at least 10 characters); never reopened.</summary>
+    public void Resolve(string resolution, int resolvedBy, DateTime nowUtc)
+    {
+        PaymentIssuePolicy.EnsureOpen(Status);
+        Status = PaymentIssueStatus.Resolved;
+        Resolution = resolution;
+        ResolvedBy = resolvedBy;
+        ResolvedAt = nowUtc;
+        AssignedTo ??= resolvedBy;
+    }
+
+    /// <summary>Someone works on it now: shown in the list so two people do not handle it twice.</summary>
+    public void Take(int userId)
+    {
+        PaymentIssuePolicy.EnsureOpen(Status);
+        Status = PaymentIssueStatus.InProgress;
+        AssignedTo = userId;
     }
 }

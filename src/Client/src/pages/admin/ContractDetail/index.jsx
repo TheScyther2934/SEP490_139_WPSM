@@ -13,7 +13,7 @@ import { useDispatch } from "react-redux";
 import { notify } from "../../../store/notifySlice";
 import { adminService } from "../../../services/adminService";
 import { fileService } from "../../../services/fileService";
-import { PATHS } from "../../../routes/paths";
+import useOfficePaths, { useIsAccountant } from "../../../hooks/useOfficePaths";
 import { dateTimeVi, dateVi, money } from "../../../utils/format";
 import { depositOption, draftStatus, EVIDENCE_KIND } from "../Contracts/components/contractLabels";
 import DepositCard from "./components/DepositCard";
@@ -23,6 +23,9 @@ import DepositOptionDialog from "./components/DepositOptionDialog";
 // One contract of the accountant: summary, services, then the next step: issue the deposit request, confirm the deposit, or cancel.
 export default function ContractDetail() {
   const { id } = useParams();
+  const paths = useOfficePaths();
+  // The Admin reads the contract; only the Accountant issues, changes, confirms or cancels.
+  const canAct = useIsAccountant();
   const { data, loading, error, reload, setData } = useAsync(() => adminService.getContractDraft(id), [id]);
   const { busy, run } = useAction();
   const dispatch = useDispatch();
@@ -34,6 +37,9 @@ export default function ContractDetail() {
     dispatch(notify({ message: change.message, severity: change.status === "Issue" ? "warning" : "success" }));
   });
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Chụp một lần lúc mở dialog: tránh dialog tự đổi nhãn thành "qua SePay" khi chính yêu cầu xác nhận
+  // (tiền mặt hoặc chuyển khoản thủ công) vừa đổi data.deposit.status thành "Paid" trong lúc dialog đang đóng lại (I-039).
+  const [bankPaidAtOpen, setBankPaidAtOpen] = useState(false);
   const [optionMode, setOptionMode] = useState(null); // "issue" | "change" | null
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -76,7 +82,7 @@ export default function ContractDetail() {
     <>
       <PageHeader title={summary ? `Hợp đồng · ${summary.coupleName}` : "Hợp đồng"}
         subtitle={summary ? `${summary.hallName} · ${summary.slotName} · ${dateVi(summary.eventDate)}` : ""}
-        actions={<Button component={RouterLink} to={PATHS.admin.contracts}>Danh sách hợp đồng</Button>} />
+        actions={<Button component={RouterLink} to={paths.contracts}>Danh sách hợp đồng</Button>} />
       <DataState loading={loading} error={error} onRetry={reload}>
         {data && (
           <Stack spacing={2}>
@@ -112,22 +118,23 @@ export default function ContractDetail() {
                     )}
                   </Box>
                   <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: "wrap", gap: 1 }}>
-                    {summary.status === "Draft" && (
+                    {canAct && summary.status === "Draft" && (
                       <>
-                        <Button component={RouterLink} to={PATHS.admin.contractEdit(id)} disabled={busy}>Sửa</Button>
+                        <Button component={RouterLink} to={paths.contractEdit(id)} disabled={busy}>Sửa</Button>
                         <Button id="issueDeposit" variant="contained" onClick={() => setOptionMode("issue")} disabled={busy}>Tạo phiếu cọc</Button>
                       </>
                     )}
-                    {summary.status === "Issued" && data.deposit?.status === "Issued" && (
+                    {canAct && summary.status === "Issued" && data.deposit?.status === "Issued" && (
                       <Button id="changeOption" onClick={() => setOptionMode("change")} disabled={busy}>Đổi cách đặt cọc</Button>
                     )}
-                    {summary.status === "Issued" && (
-                      <Button id="confirmDeposit" variant="contained" color="success" onClick={() => setConfirmOpen(true)} disabled={busy}>
+                    {canAct && summary.status === "Issued" && (
+                      <Button id="confirmDeposit" variant="contained" color="success"
+                        onClick={() => { setBankPaidAtOpen(data.deposit?.status === "Paid"); setConfirmOpen(true); }} disabled={busy}>
                         {data.deposit?.status === "Paid" ? "Tải ảnh hợp đồng & tạo sự kiện" : "Xác nhận đã nhận cọc"}
                       </Button>
                     )}
-                    {(summary.status === "Draft" || summary.status === "Issued") && <Button id="cancelDraft" color="error" onClick={() => setCancelOpen(true)} disabled={busy}>Hủy</Button>}
-                    {summary.projectCode && <Button component={RouterLink} to={PATHS.admin.project(summary.projectCode)} variant="outlined">Xem sự kiện {summary.projectCode}</Button>}
+                    {canAct && (summary.status === "Draft" || summary.status === "Issued") && <Button id="cancelDraft" color="error" onClick={() => setCancelOpen(true)} disabled={busy}>Hủy</Button>}
+                    {summary.projectCode && <Button component={RouterLink} to={paths.project(summary.projectCode)} variant="outlined">Xem sự kiện {summary.projectCode}</Button>}
                   </Stack>
                 </Stack>
                 {data.note && <Alert severity="info" icon={false} sx={{ mt: 2 }}>Ghi chú: {data.note}</Alert>}
@@ -179,7 +186,7 @@ export default function ContractDetail() {
 
       {data?.deposit && (
         <ConfirmDepositDialog open={confirmOpen} amount={data.deposit.amount} code={data.deposit.code} busy={busy} onClose={() => setConfirmOpen(false)} onConfirm={confirm}
-          bankPaid={data.deposit.status === "Paid"} hasSignedContract={data.evidence.some((e) => e.kind === "SignedContract")}
+          bankPaid={bankPaidAtOpen} hasSignedContract={data.evidence.some((e) => e.kind === "SignedContract")}
           defaultMethod={summary?.paymentOption === "Cash" ? "Cash" : "Bank"} key={`${data.deposit.id}-${summary?.paymentOption}`} />
       )}
       {data && (

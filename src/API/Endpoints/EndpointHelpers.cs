@@ -6,6 +6,13 @@ namespace API.Endpoints;
 
 public static class EndpointHelpers
 {
+    // Role names (AccountPolicy). Office = the Admin and the Accountant, for screens both read (events, reports, payment log).
+    public const string AdminRole = "Admin";
+    public const string AccountantRole = "Accountant";
+    public const string ManagerRole = "Manager";
+    public const string CustomerRole = "Customer";
+    public static readonly string[] Office = [AdminRole, AccountantRole];
+
     public static bool ShowsPasswordOnScreen(IWebHostEnvironment environment, EmailOptions email) =>
         environment.IsDevelopment() && string.IsNullOrWhiteSpace(email.Host);
 

@@ -173,6 +173,30 @@ public sealed class EventTermsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_event_list_maps_each_event_with_its_own_terms_and_proof_photos()
+    {
+        // The list is mapped in one batch (no queries per event): each event keeps its own terms, and only
+        // a finished task without any photo counts as missing proof.
+        var signed = SeedEvent(66, daysAway: 30, terms: EventPolicy.Default, status: EventStatus.Locked);
+        SeedEvent(67, daysAway: 30, terms: null);
+        SavePolicy(EventPolicy.Keys.LockDays, 14, Today);
+        _db.DayOfTasks.AddRange(
+            new DayOfTask { DayOfTaskId = 660, ProjectId = signed.ProjectId, TaskName = "Trang trí", DeadlineTime = DateTime.UtcNow, Status = "Done", PhotoRequired = true },
+            new DayOfTask { DayOfTaskId = 661, ProjectId = signed.ProjectId, TaskName = "Âm thanh", DeadlineTime = DateTime.UtcNow, Status = "Done", PhotoRequired = true });
+        _db.ExecutionPhotos.Add(new ExecutionPhoto { PhotoId = 1, DayOfTaskId = 660, UploaderId = ManagerId, ImageFilePath = "proof.jpg", UploadedAt = DateTime.UtcNow });
+        _db.SaveChanges();
+
+        var list = await new ProjectRepository(_db, new ProjectReadModel(_db)).GetProjectsAsync();
+
+        var first = list.Single(p => p.Id == "WPSM-2026-066");
+        var second = list.Single(p => p.Id == "WPSM-2026-067");
+        Assert.Equal(Today.AddDays(20), first.LockDate);    // signed with 10 days
+        Assert.Equal(Today.AddDays(16), second.LockDate);   // no terms: the 14 days in force
+        Assert.Equal((2, 1), (first.DayOfCompleted, first.DayOfMissingProof));
+        Assert.Equal("ExistingAccount", first.CredentialEmailStatus);
+    }
+
+    [Fact]
     public async Task Settled_events_are_not_counted_as_running_on_older_terms()
     {
         SeedEvent(64, daysAway: -20, terms: EventPolicy.Default, status: EventStatus.Settled);

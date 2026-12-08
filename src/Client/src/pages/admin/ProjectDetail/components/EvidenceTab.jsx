@@ -1,11 +1,12 @@
 import { Alert, Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
 import PhotoCard from "../../../../components/PhotoCard";
 import StatusChip from "../../../../components/StatusChip";
-import { PATHS } from "../../../../routes/paths";
+import useOfficePaths from "../../../../hooks/useOfficePaths";
 import { dateTimeVi, timeVi } from "../../../../utils/format";
 
 // Field evidence: each day-of task with its deadline, who completed it and the proof photos (late uploads flagged).
 export default function EvidenceTab({ project }) {
+  const paths = useOfficePaths();
   const tasks = project.evidence;
   const photos = tasks.reduce((n, t) => n + t.photos.length, 0);
   const late = tasks.reduce((n, t) => n + t.photos.filter((p) => p.late).length, 0);
@@ -38,7 +39,7 @@ export default function EvidenceTab({ project }) {
             ) : (
               <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
                 {t.photos.map((p) => (
-                  <PhotoCard key={p.photoId} photo={p} height={130} to={PATHS.admin.photo(p.photoId)}
+                  <PhotoCard key={p.photoId} photo={p} height={130} to={paths.photo(p.photoId)}
                     title={`${timeVi(p.uploadedAt)}${p.late ? " · TRỄ HẠN" : ""}`} subtitle={`Tải lên bởi ${p.uploadedBy}`} />
                 ))}
               </Box>

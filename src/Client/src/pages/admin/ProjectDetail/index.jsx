@@ -11,7 +11,7 @@ import EvidenceTab from "./components/EvidenceTab";
 import AuditLogTable from "../AuditLogs/components/AuditLogTable";
 import { useAsync } from "../../../hooks/useAsync";
 import { adminService } from "../../../services/adminService";
-import { PATHS } from "../../../routes/paths";
+import useOfficePaths from "../../../hooks/useOfficePaths";
 import { dateVi, slotLabel } from "../../../utils/format";
 
 const TABS = [
@@ -24,6 +24,7 @@ const TABS = [
 
 // Admin read-only view of one project: who created and operates it, its status, contract, invoices and field evidence.
 export default function AdminProjectDetail() {
+  const paths = useOfficePaths();
   const { projectCode } = useParams();
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.key === params.get("tab")) ? params.get("tab") : "overview";
@@ -33,7 +34,7 @@ export default function AdminProjectDetail() {
     <>
       <PageHeader title={data ? `${data.projectCode} · ${data.coupleName}` : projectCode}
         subtitle={data ? `${dateVi(data.eventDate)} · ${data.hall} · Ca ${slotLabel(data.slot)}${data.slotTime ? ` (${data.slotTime})` : ""}` : ""}
-        actions={<Button startIcon={<ArrowBackIcon />} component={RouterLink} to={PATHS.admin.projects}>Danh sách sự kiện</Button>} />
+        actions={<Button startIcon={<ArrowBackIcon />} component={RouterLink} to={paths.projects}>Danh sách sự kiện</Button>} />
       <DataState loading={loading} error={error} onRetry={reload}>
         {data && (
           <>

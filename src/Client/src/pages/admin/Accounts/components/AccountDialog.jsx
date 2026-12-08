@@ -5,8 +5,8 @@ import { roleLabel } from "../../../../utils/format";
 import { PHONE_MESSAGE, isValidPhone } from "../../../../utils/phone";
 
 const EMPTY = { fullName: "", email: "", phone: "", role: "Manager" };
-// Admin = accountant; SuperAdmin = an Admin account that also manages accounts, the system log and the receiving bank account.
-const STAFF_ROLES = ["Manager", "Admin", "SuperAdmin"];
+// Staff roles an Admin can create: Manager (events), Accountant (contracts and money), Admin (system and accounts).
+const STAFF_ROLES = ["Manager", "Accountant", "Admin"];
 
 // Same limits as the API: name ≤100, unique valid email ≤100, phone optional (PhonePolicy: starts with 0, 10–11 digits).
 export function validateAccount(form) {
@@ -20,7 +20,7 @@ export function validateAccount(form) {
   return errors;
 }
 
-// Add (Manager, accountant or Super Admin) or edit. A Customer keeps its role; an admin cannot change their own role.
+// Add (Manager, Accountant or Admin) or edit. A Customer keeps its role; an admin cannot change their own role.
 export default function AccountDialog({ open, initial, self, onClose, onSave }) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -28,7 +28,7 @@ export default function AccountDialog({ open, initial, self, onClose, onSave }) 
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!open) return;
-    setForm(initial ? { fullName: initial.fullName, email: initial.email, phone: initial.phone ?? "", role: initial.roleOption ?? initial.role } : EMPTY);
+    setForm(initial ? { fullName: initial.fullName, email: initial.email, phone: initial.phone ?? "", role: initial.role } : EMPTY);
     setErrors({});
     setServerError("");
   }, [open, initial]);

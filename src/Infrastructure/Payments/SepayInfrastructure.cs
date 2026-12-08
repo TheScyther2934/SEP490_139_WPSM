@@ -136,6 +136,67 @@ public sealed class SepayClient(HttpClient http) : ISepayClient
         }
     }
 
+    /// <summary>
+    /// GET transactions?account_number=…&transaction_date_min=… (Vietnam time), 100 per page, at most 5 pages. Money in is amount_in, money out
+    /// amount_out; the item is kept as received in Raw. Field names follow the SePay user API (checked against the webhook fields, not yet
+    /// against a live account).
+    /// </summary>
+    public async Task<IReadOnlyList<SepayTransaction>> GetTransactionsAsync(string apiToken, string accountNumber, DateTime sinceUtc, CancellationToken cancellationToken = default)
+    {
+        var since = Domain.Services.VietnamTime.ConvertUtcToVietnam(sinceUtc).ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        var result = new List<SepayTransaction>();
+        for (var page = 1; page <= 5; page++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"transactions?account_number={Uri.EscapeDataString(accountNumber)}&transaction_date_min={Uri.EscapeDataString(since)}&per_page=100&page={page}");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken);
+            using var json = await SendAsync(request, cancellationToken);
+            if (!json.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+                throw new SepayUnavailableException("Unexpected SePay answer.");
+            foreach (var t in data.EnumerateArray())
+            {
+                var amountIn = Number(t, "amount_in") ?? 0;
+                var amountOut = Number(t, "amount_out") ?? 0;
+                var id = Text(t, "id");
+                if (id.Length == 0 || (amountIn <= 0 && amountOut <= 0)) continue;
+                result.Add(new SepayTransaction(id, Opt(t, "bank_brand_name") ?? Opt(t, "gateway"), Opt(t, "transaction_date"),
+                    Opt(t, "account_number") ?? accountNumber, Opt(t, "sub_account"), Opt(t, "code"), Opt(t, "transaction_content") ?? Opt(t, "content"),
+                    amountIn > 0 ? "in" : "out", amountIn > 0 ? amountIn : amountOut, Number(t, "accumulated"), Opt(t, "reference_number") ?? Opt(t, "reference_code"),
+                    Opt(t, "description"), t.GetRawText()));
+            }
+            if (data.GetArrayLength() < 100) break;
+        }
+        return result;
+    }
+
+    private async Task<JsonDocument> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response;
+        try { response = await http.SendAsync(request, cancellationToken); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            throw new SepayUnavailableException("SePay could not be reached.");
+        }
+        using (response)
+        {
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                throw new SepayUnavailableException("SePay rejected the token.", tokenRejected: true);
+            if (!response.IsSuccessStatusCode) throw new SepayUnavailableException($"SePay answered {(int)response.StatusCode}.");
+            try { return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken); }
+            catch (JsonException) { throw new SepayUnavailableException("Unexpected SePay answer."); }
+        }
+    }
+
+    private static string? Opt(JsonElement e, string name) => Text(e, name) is { Length: > 0 } v ? v : null;
+
+    private static decimal? Number(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v)) return null;
+        if (v.ValueKind == JsonValueKind.Number) return v.TryGetDecimal(out var n) ? n : null;
+        return v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : null;
+    }
+
     private static string Text(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) ? v.ValueKind switch
         {

@@ -11,7 +11,7 @@ import { selectUser } from "../../../store/authSlice";
 import { dateTimeVi } from "../../../utils/format";
 import PaymentAccountForm from "./components/PaymentAccountForm";
 
-// Receiving bank account: the accountant reads it, only the Super Admin changes it (the old one is kept in the history).
+// Receiving bank account: the accountant reads it, only the Admin changes it (the old one is kept in the history).
 export default function PaymentAccount() {
   const user = useSelector(selectUser);
   const { data, loading, error, reload, setData } = useAsync(() => adminService.getPaymentAccounts());
@@ -41,7 +41,7 @@ export default function PaymentAccount() {
               {data.monitoring?.connected
                 ? "đã kết nối. Tài khoản nhận tiền phải là tài khoản SePay đang theo dõi; khách chuyển khoản sẽ được SePay báo về tự động."
                 : "chưa kết nối. Tiền về sẽ không được xác nhận tự động và tài khoản nhận tiền không được đối chiếu."}
-              {user?.isSuperAdmin && <> <Link component={RouterLink} to={PATHS.admin.sepayConnection}>Mở Kết nối SePay</Link></>}
+              {user?.role === "Admin" && <> <Link component={RouterLink} to={PATHS.admin.sepayConnection}>Mở Kết nối SePay</Link></>}
             </Alert>
             <Card id="activePaymentAccount">
               <CardContent>
@@ -61,7 +61,7 @@ export default function PaymentAccount() {
                         Đặt bởi {active.createdByName || "—"} lúc {dateTimeVi(active.createdAt)}
                         {active.providerVerifiedAt && <> · đối chiếu SePay lúc {dateTimeVi(active.providerVerifiedAt)}</>}
                       </Typography>
-                      {user?.isSuperAdmin && data.monitoring?.connected && !active.providerVerifiedAt && (
+                      {user?.role === "Admin" && data.monitoring?.connected && !active.providerVerifiedAt && (
                         <Button id="verifyPaymentAccount" size="small" variant="contained" color="warning" disabled={busy} onClick={verify}>
                           Đối chiếu với SePay
                         </Button>
@@ -69,14 +69,14 @@ export default function PaymentAccount() {
                     </Stack>
                   </Stack>
                 ) : (
-                  <Alert severity="warning">Chưa có tài khoản nhận tiền. Chưa thể phát hành phiếu có mã QR. Super Admin nhập tài khoản ở khung bên dưới.</Alert>
+                  <Alert severity="warning">Chưa có tài khoản nhận tiền. Chưa thể phát hành phiếu có mã QR. Admin nhập tài khoản ở khung bên dưới.</Alert>
                 )}
               </CardContent>
             </Card>
 
-            {user?.isSuperAdmin
+            {user?.role === "Admin"
               ? <PaymentAccountForm banks={data.banks} busy={busy} onSave={save} hasActive={!!active} sepayConnected={!!data.monitoring?.connected} />
-              : <Alert severity="info">Chỉ Super Admin được đổi tài khoản nhận tiền.</Alert>}
+              : <Alert severity="info">Chỉ Admin được đổi tài khoản nhận tiền.</Alert>}
 
             <Card>
               <CardContent sx={{ pb: 0 }}><Typography variant="h6">Tài khoản đã dùng trước đây</Typography></CardContent>

@@ -16,6 +16,10 @@ export const customerService = {
   getEvents: () => axiosClient.get(ENDPOINTS.customer.events).then((r) => r.data),
   getEvent: (code) => orNullOn404(axiosClient.get(ENDPOINTS.customer.event, { params: code ? { code } : {} })),
   confirmAddon: (addonCode) => axiosClient.post(ENDPOINTS.customer.confirmAddon(addonCode)).then((r) => r.data),
+  // Stage-2 adjustment proposals of the event: confirm (applied) or refuse with a reason.
+  getAdjustments: (code) => axiosClient.get(ENDPOINTS.customer.adjustments, { params: code ? { code } : {} }).then((r) => r.data),
+  confirmAdjustment: (id) => axiosClient.post(`${ENDPOINTS.customer.adjustment(id)}/confirm`).then((r) => r.data),
+  rejectAdjustment: (id, reason) => axiosClient.post(`${ENDPOINTS.customer.adjustment(id)}/reject`, { reason }).then((r) => r.data),
 
 
   // C-12, C-13: Post-event & Rate Services

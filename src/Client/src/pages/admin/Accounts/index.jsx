@@ -77,7 +77,7 @@ export default function Accounts() {
 
   const query = filters.query.trim().toLowerCase();
   const items = (data ?? []).filter((a) => (!query || a.fullName.toLowerCase().includes(query) || a.email.toLowerCase().includes(query) || a.phone.includes(query))
-    && (!filters.role || a.roleOption === filters.role)
+    && (!filters.role || a.role === filters.role)
     && (!filters.status || a.active === (filters.status === "active")))
     .sort((a, b) => a.id - b.id);
   const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
@@ -85,7 +85,7 @@ export default function Accounts() {
 
   return (
     <>
-      <PageHeader code="A-19" title="Quản lý tài khoản" subtitle="Tạo tài khoản Quản lý, Kế toán hoặc Super Admin, sửa thông tin, khóa hoặc mở khóa và cấp lại mật khẩu." />
+      <PageHeader code="A-19" title="Quản lý tài khoản" subtitle="Tạo tài khoản Quản lý, Kế toán hoặc Admin, sửa thông tin, khóa hoặc mở khóa và cấp lại mật khẩu." />
       <Card>
         <AccountFilters filters={filters} onChange={setParam} onAdd={() => setEditing(null)} />
         <DataState loading={loading} error={error} onRetry={reload}>

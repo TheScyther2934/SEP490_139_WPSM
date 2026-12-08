@@ -14,6 +14,7 @@ import StageNotes from "../../manager/ProjectHub/components/StageNotes";
 import { useAsync } from "../../../hooks/useAsync";
 import { useAction } from "../../../hooks/useAction";
 import { customerService } from "../../../services/customerService";
+import AdjustmentProposals from "./components/AdjustmentProposals";
 import { dateTimeVi, dateVi, money, slotLabel } from "../../../utils/format";
 
 // The customer's booked event: stages, services (read-only: changes go through the operators), the notes they wrote,
@@ -22,6 +23,8 @@ export default function BookedEvent() {
   const events = useAsync(() => customerService.getEvents());
   const [code, setCode] = useState("");
   const event = useAsync(() => customerService.getEvent(code || undefined), [code]);
+  const adjustments = useAsync(() => customerService.getAdjustments(code || undefined), [code]);
+  const adjusted = () => { event.reload({ silent: true }); adjustments.reload({ silent: true }); };
   const { busy, run } = useAction();
   const [confirming, setConfirming] = useState(null);
   const e = event.data;
@@ -48,6 +51,9 @@ export default function BookedEvent() {
                 Có {pending.length} hợp đồng phát sinh cần bạn đối chiếu và xác nhận. Dịch vụ phát sinh chỉ được thực hiện sau khi bạn xác nhận.
               </Alert>
             )}
+            {adjustments.data?.some((a) => a.status === "Pending") && (
+              <Alert severity="warning" id="adjustmentWaiting">Người phụ trách đã gửi đề xuất điều chỉnh dịch vụ. Hãy xem và xác nhận trước ngày khóa dịch vụ.</Alert>
+            )}
             {e.status === "Cancelled" && <Alert severity="error">Sự kiện đã hủy. Tiền đặt cọc không được hoàn lại theo hợp đồng.</Alert>}
             <Card>
               <CardContent>
@@ -71,6 +77,7 @@ export default function BookedEvent() {
             <EventStages stages={e.stages} />
             <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { lg: "2fr 1fr" }, alignItems: "start" }}>
               <Stack spacing={2}>
+                <AdjustmentProposals adjustments={adjustments.data ?? []} onChanged={adjusted} />
                 <Card>
                   <CardContent>
                     <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1 }}>
@@ -78,7 +85,7 @@ export default function BookedEvent() {
                       {!e.canAdjust && <Chip size="small" icon={<LockIcon />} label="Đã chốt" />}
                     </Stack>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                      {e.canAdjust ? `Bạn có thể đổi món, định lượng, số bàn đến ${dateVi(e.lockDate)} qua người phụ trách.` : "Dịch vụ đã chốt, chỉ theo dõi."}
+                      {e.canAdjust ? `Bạn có thể đổi món, định lượng, số bàn đến ${dateVi(e.lockDate)}: báo người phụ trách, họ gửi đề xuất để bạn xác nhận tại đây.` : "Dịch vụ đã chốt, chỉ theo dõi."}
                     </Typography>
                     <Table size="small">
                       <TableHead><TableRow><TableCell>Dịch vụ</TableCell><TableCell align="right">Số lượng</TableCell><TableCell align="right">Đơn giá</TableCell><TableCell align="right">Thành tiền</TableCell></TableRow></TableHead>

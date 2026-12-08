@@ -19,11 +19,11 @@ public static class ProjectEndpoints
 
         api.MapGet("/projects", async (IProjectRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
             Results.Ok(await repo.GetProjectsAsync(UserId(user), user.FindFirstValue(ClaimTypes.Role), ct)))
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         api.MapGet("/projects/{id}", async (string id, IProjectRepository repo, CancellationToken ct) =>
             await repo.GetProjectAsync(id, ct) is { } project ? Results.Ok(project) : Results.NotFound())
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         // Signing a new event is the accountant's job now (contract drafts, deposit first): POST /admin/contract-drafts.
 
@@ -33,9 +33,18 @@ public static class ProjectEndpoints
                 : Results.NotFound())
             .RequireAuthorization(policy => policy.RequireRole("Manager"));
 
-        api.MapPut("/projects/{id}/specification", async (string id, SpecificationRequest request, AdjustServices useCase, ClaimsPrincipal user, CancellationToken ct) =>
+        // Stage 2: the operator proposes the new service lines; they apply only when the customer confirms (ServiceAdjustmentUseCases).
+        api.MapPut("/projects/{id}/specification", async (string id, SpecificationRequest request, ProposeServiceAdjustment useCase, ClaimsPrincipal user, CancellationToken ct) =>
             await useCase.HandleAsync(id, UserId(user), new SpecificationCommand(request.Summary, request.GuestCount, request.Items, request.Note, request.NoteType), ct) is { } project
                 ? Results.Ok(project) : Results.NotFound())
+            .RequireAuthorization(policy => policy.RequireRole("Manager"));
+
+        api.MapGet("/projects/{id}/adjustments", async (string id, IServiceAdjustmentReads reads, ClaimsPrincipal user, CancellationToken ct) =>
+            await reads.ListForEventAsync(id, UserId(user), user.FindFirstValue(ClaimTypes.Role) ?? "", ct) is { } list ? Results.Ok(list) : Results.NotFound())
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
+
+        api.MapPost("/projects/{id}/adjustments/withdraw", async (string id, WithdrawServiceAdjustment useCase, ClaimsPrincipal user, CancellationToken ct) =>
+            await useCase.HandleAsync(id, UserId(user), ct) ? Results.Ok(new { message = "Đã rút lại đề xuất. Khách được thông báo." }) : Results.NotFound())
             .RequireAuthorization(policy => policy.RequireRole("Manager"));
 
         api.MapPost("/projects/{id}/deposit-receipt", async (string id, IFormFile receipt, RecordDepositReceipt record, IFileService files, ClaimsPrincipal user, CancellationToken ct) =>
@@ -51,7 +60,7 @@ public static class ProjectEndpoints
 
         // Halls with free slots for a date: the accountant drafts contracts on them (payment flow step 2); the Manager reads them too.
         api.MapGet("/halls", async (DateOnly? date, IProjectRepository repo, CancellationToken ct) => Results.Ok(await repo.GetHallsAsync(date, ct)))
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         api.MapGet("/projects/{id}/deposit-receipt", async (string id, IProjectRepository repo, IFileService files, ClaimsPrincipal user, CancellationToken ct) =>
         {
@@ -60,12 +69,12 @@ public static class ProjectEndpoints
             if (await repo.GetDepositReceiptAsync(id, ct) is { } receipt && await files.ReadAsync(receipt.StorageKey, ct) is { } content)
                 return Results.File(content, receipt.ContentType, receipt.FileName);
             return Results.NotFound(new { message = "Không tìm thấy biên nhận tiền đặt cọc." });
-        }).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+        }).RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         // Coordination sheet (BEO) and department sheets: frozen once the event is locked, re-approved after a confirmed addon.
         api.MapGet("/projects/{id}/beo", async (string id, IBeoRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
             await repo.GetBeoAsync(id, UserId(user), ct) is { } beo ? Results.Ok(beo) : Results.NotFound())
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         api.MapPut("/projects/{id}/beo/draft", async (string id, SaveBeoRequest request, SaveCoordinationSheetDraft useCase, ClaimsPrincipal user, CancellationToken ct) =>
             await useCase.HandleAsync(id, UserId(user), request.Notes, ct) is { } beo ? Results.Ok(beo) : Results.NotFound())
@@ -83,11 +92,11 @@ public static class ProjectEndpoints
             await repo.ExportDepartmentSheetAsync(id, department, UserId(user), ct) is { } pdf
                 ? Results.File(pdf.Content, pdf.ContentType, pdf.FileName)
                 : Results.NotFound())
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         api.MapPost("/projects/beo/compile-t7", async (CompileLockedDrafts useCase, CancellationToken ct) =>
             Results.Ok(new { compiled = await useCase.HandleAsync(ct) }))
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         // M-18, M-19, M-20: Manager Complaints List, Detail & Respond / Escalate (UC-35, UC-36, BF-08)
         api.MapGet("/manager/complaints", async (string? projectCode, IComplaintRatingRepository repo, ClaimsPrincipal user, CancellationToken ct) =>

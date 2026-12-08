@@ -1,11 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import { Box, Card, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, Tooltip, Typography } from "@mui/material";
 import StatusChip from "../../../../components/StatusChip";
-import { PATHS } from "../../../../routes/paths";
+import useOfficePaths from "../../../../hooks/useOfficePaths";
 import { dateVi, money, slotLabel } from "../../../../utils/format";
 
 // One row per project; the whole row opens the detail. Creator and operating Managers are always visible (accountability).
 export default function ProjectTable({ result, pageSizes, onPageChange, onPageSizeChange }) {
+  const paths = useOfficePaths();
   const navigate = useNavigate();
   return (
     <Card>
@@ -26,7 +27,7 @@ export default function ProjectTable({ result, pageSizes, onPageChange, onPageSi
             {result.items.length === 0 ? (
               <TableRow><TableCell colSpan={7} align="center" sx={{ py: 5 }}>Không có sự kiện nào khớp với bộ lọc.</TableCell></TableRow>
             ) : result.items.map((p) => (
-              <TableRow key={p.projectCode} hover sx={{ cursor: "pointer" }} onClick={() => navigate(PATHS.admin.project(p.projectCode))}>
+              <TableRow key={p.projectCode} hover sx={{ cursor: "pointer" }} onClick={() => navigate(paths.project(p.projectCode))}>
                 <TableCell>
                   <Typography fontWeight={600} color="primary">{p.projectCode}</Typography>
                   <Typography variant="body2">{p.coupleName}</Typography>

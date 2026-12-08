@@ -55,13 +55,9 @@ public interface IEventMessages
     Task EventCancelledAsync(int customerId, string projectCode, CancellationToken cancellationToken = default);
     /// <summary>JOB-01: the supplier deadline passed and these services still have no evidence.</summary>
     Task SupplierEvidenceMissingAsync(int operatorId, string projectCode, IReadOnlyList<string> services, CancellationToken cancellationToken = default);
-    /// <summary>JOB-06 issued the settlement invoice: the operators and the customer are told what is due and when.</summary>
-    Task SettlementInvoiceIssuedAsync(IReadOnlyList<int> operatorIds, int customerId, string projectCode, string invoiceCode, decimal amountDue, DateOnly dueDate,
-        CancellationToken cancellationToken = default);
-    /// <summary>The settlement invoice by email to the customer (may fail without undoing the invoice).</summary>
-    Task SettlementInvoiceEmailAsync(Domain.Entities.WeddingProject project, Domain.Entities.SettlementInvoice invoice, decimal amountDue,
-        CancellationToken cancellationToken = default);
     Task CoOperatorAddedAsync(int managerId, string projectCode, string reason, CancellationToken cancellationToken = default);
+    /// <summary>A Manager is asked to take a new event (accept within 24 hours).</summary>
+    Task ManagerAssignedAsync(int managerId, string projectCode, DateTime dueAtUtc, CancellationToken cancellationToken = default);
     Task CoOperatorRemovedAsync(int managerId, string projectCode, string reason, CancellationToken cancellationToken = default);
     /// <summary>JOB-03 compiled the v1 draft of a locked event: the operator checks and approves it.</summary>
     Task CoordinationDraftReadyAsync(int managerId, string projectCode, CancellationToken cancellationToken = default);

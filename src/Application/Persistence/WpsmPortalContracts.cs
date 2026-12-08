@@ -129,8 +129,7 @@ public sealed record PolicyCommand(decimal DepositRatio, decimal MaxDecreaseRati
     int LockDays, int SupplierDeadlineDays, int SettlementDueDays, string? Hotline = null, DateOnly? EffectiveFrom = null, int? DepositTransferDays = null);
 public sealed record ProfileCommand(string FullName, string Phone);
 
-public sealed record AccountView(int UserId, string Email, string FullName, string? Phone, string Role, string Status, string PasswordHash, bool MustChangePassword,
-    bool IsSuperAdmin = false);
+public sealed record AccountView(int UserId, string Email, string FullName, string? Phone, string Role, string Status, string PasswordHash, bool MustChangePassword);
 
 // ── C-01 Customer Dashboard ─────────────────────────────────────────────────
 public sealed record CustomerDashboardView(

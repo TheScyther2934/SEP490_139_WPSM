@@ -1,0 +1,18 @@
+Minh chứng I-039 (không chụp ảnh kịp lúc xảy ra vì chỉ hiện trong một khung hình rất ngắn khi dialog tự đóng).
+Trích accessibility snapshot (Chrome DevTools MCP, take_snapshot) lúc kiểm tra:
+
+--- Luồng 1a (tiền mặt tại quầy), ngay sau khi bấm "Xác nhận đã nhận cọc" ---
+uid=16_1 generic "Tạo sự kiện · đã nhận 38.700.000 ₫ qua SePay" focusable focused
+  uid=16_2 dialog "Tạo sự kiện · đã nhận 38.700.000 ₫ qua SePay" modal
+    uid=16_3 heading "Tạo sự kiện · đã nhận 38.700.000 ₫ qua SePay" level="2"
+    uid=18_0 alert ... "SePay đã xác nhận khách chuyển khoản đủ tiền với nội dung MSKDC00000011F9ZD."
+(Thực tế: PaymentRequests.PaidMethod = 'Cash', không phải chuyển khoản, không có khớp SePay nào.)
+
+--- Luồng 1b (chuyển khoản tại quầy, xác nhận tay), ngay sau khi bấm "Xác nhận đã nhận cọc" ---
+uid=28_1 generic "Tạo sự kiện · đã nhận 13.500.000 ₫ qua SePay" focusable focused
+  uid=28_2 dialog "Tạo sự kiện · đã nhận 13.500.000 ₫ qua SePay" modal
+    uid=31_1 "SePay đã xác nhận khách chuyển khoản đủ tiền với nội dung MSKDC000000125ARJ."
+(Thực tế: PaymentRequests.PaidMethod = 'Bank', xác nhận tay bởi kế toán theo ảnh chụp chuyển khoản, log ghi "chờ đối chiếu SePay" — SePay CHƯA xác nhận gì.)
+
+Nguyên nhân và cách sửa: xem Docs/issues/ISSUE_TRACKER.md mục I-039, Docs/explain/roles-and-settlement.md mục "Sửa 08/12".
+Đã sửa trong src/Client/src/pages/admin/ContractDetail/index.jsx (bankPaidAtOpen) và build lại trước khi tiếp tục test.

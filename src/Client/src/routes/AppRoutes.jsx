@@ -5,6 +5,7 @@ import { PATHS, ROLES, homeFor } from "./paths";
 import { selectAuth } from "../store/authSlice";
 import AuthLayout from "../layouts/AuthLayout";
 import AdminLayout from "../layouts/AdminLayout";
+import AccountantLayout from "../layouts/AccountantLayout";
 import ManagerLayout from "../layouts/ManagerLayout";
 import CustomerLayout from "../layouts/CustomerLayout";
 import ProjectLayout from "../layouts/ProjectLayout";
@@ -36,6 +37,11 @@ import PaymentLogs from "../pages/admin/PaymentLogs";
 import Contracts from "../pages/admin/Contracts";
 import ContractEditor from "../pages/admin/ContractEditor";
 import ContractDetail from "../pages/admin/ContractDetail";
+import Settlements from "../pages/admin/Settlements";
+import SettlementDetail from "../pages/admin/SettlementDetail";
+import PaymentIssues from "../pages/admin/PaymentIssues";
+import Assignments from "../pages/admin/Assignments";
+import PaymentIssueDetail from "../pages/admin/PaymentIssueDetail";
 import SepayConnection from "../pages/admin/SepayConnection";
 import PhotoAudit from "../pages/admin/PhotoAudit";
 import AdminOverdueAlerts from "../pages/admin/OverdueAlerts";
@@ -91,7 +97,7 @@ export default function AppRoutes() {
 
       <Route element={<RequireRole><RoleLayout /></RequireRole>}>
         <Route path="/profile" element={<Profile />} />
-        <Route path="/notifications" element={<RequireRole roles={[ROLES.ADMIN, ROLES.MANAGER, ROLES.CUSTOMER]}><Notifications /></RequireRole>} />
+        <Route path="/notifications" element={<RequireRole roles={[ROLES.ADMIN, ROLES.ACCOUNTANT, ROLES.MANAGER, ROLES.CUSTOMER]}><Notifications /></RequireRole>} />
         <Route path="/403" element={<Forbidden />} />
       </Route>
 
@@ -110,21 +116,49 @@ export default function AppRoutes() {
           <Route path="addons" element={<AddonStatistics />} />
         </Route>
         <Route path="contracts" element={<Contracts />} />
-        <Route path="contracts/new" element={<ContractEditor />} />
         <Route path="contracts/:id" element={<ContractDetail />} />
-        <Route path="contracts/:id/edit" element={<ContractEditor />} />
+        <Route path="settlements" element={<Settlements />} />
+        <Route path="settlements/:id" element={<SettlementDetail />} />
+        <Route path="payment-issues" element={<PaymentIssues />} />
+        <Route path="assignments" element={<Assignments />} />
+        <Route path="payment-issues/:id" element={<PaymentIssueDetail />} />
         <Route path="projects" element={<AdminProjects />} />
         <Route path="projects/:projectCode" element={<AdminProjectDetail />} />
         <Route path="photos/:photoId" element={<PhotoAudit />} />
         <Route path="overdue-alerts" element={<AdminOverdueAlerts />} />
         <Route path="complaints" element={<EscalatedComplaints />} />
         <Route path="exception-requests" element={<ExceptionRequests />} />
-        <Route path="accounts" element={<RequireRole superAdmin><Accounts /></RequireRole>} />
+        <Route path="accounts" element={<Accounts />} />
         <Route path="halls" element={<Halls />} />
-        <Route path="audit-logs" element={<RequireRole superAdmin><AuditLogs /></RequireRole>} />
+        <Route path="audit-logs" element={<AuditLogs />} />
         <Route path="payment-account" element={<PaymentAccount />} />
         <Route path="payment-logs" element={<PaymentLogs />} />
-        <Route path="sepay-connection" element={<RequireRole superAdmin><SepayConnection /></RequireRole>} />
+        <Route path="sepay-connection" element={<SepayConnection />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+
+      <Route path="/accountant" element={<RequireRole roles={[ROLES.ACCOUNTANT]}><AccountantLayout /></RequireRole>}>
+        <Route index element={<Navigate to="contracts" replace />} />
+        <Route path="contracts" element={<Contracts />} />
+        <Route path="contracts/new" element={<ContractEditor />} />
+        <Route path="contracts/:id" element={<ContractDetail />} />
+        <Route path="contracts/:id/edit" element={<ContractEditor />} />
+        <Route path="settlements" element={<Settlements />} />
+        <Route path="settlements/:id" element={<SettlementDetail />} />
+        <Route path="payment-issues" element={<PaymentIssues />} />
+        <Route path="assignments" element={<Assignments />} />
+        <Route path="payment-issues/:id" element={<PaymentIssueDetail />} />
+        <Route path="projects" element={<AdminProjects />} />
+        <Route path="projects/:projectCode" element={<AdminProjectDetail />} />
+        <Route path="photos/:photoId" element={<PhotoAudit />} />
+        <Route path="reports">
+          <Route index element={<Reports />} />
+          <Route path="hall-utilization" element={<HallUtilization />} />
+          <Route path="net-revenue" element={<NetRevenue />} />
+          <Route path="addons" element={<AddonStatistics />} />
+        </Route>
+        <Route path="payment-account" element={<PaymentAccount />} />
+        <Route path="payment-logs" element={<PaymentLogs />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 

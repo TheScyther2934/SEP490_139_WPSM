@@ -139,15 +139,14 @@ async function signIn(browser, email, errors) {
     const halls = (await api(manager, "halls?date=2027-01-05")).body ?? [];
     const hall = halls.find((h) => h.slots?.some((s) => s.available));
     // Contracts are drafted by the accountant now (payment flow step 2): the phone rule applies to the draft.
-    const adminToken = (await api(null, "auth/token", "POST", { email: "admin@test.local", password: PW })).body?.accessToken;
-    const badPhone = await require("./lib/book").saveDraft(BASE, adminToken, {
+    const badPhone = await require("./lib/book").saveDraft(BASE, await require("./lib/book").accountantToken(BASE), {
       coupleName: "Khách Sai Số", customerEmail: `phone${Date.now()}@example.com`, customerPhone: "1185028924", hall: hall?.name,
       slot: hall?.slots.find((s) => s.available)?.slotName, eventDate: "2027-01-05", baseValue: 100000000, depositAmount: 30000000,
     });
     check("6 API: phone without a leading 0 is refused", badPhone.status === 400 && /bắt đầu bằng số 0/.test(badPhone.body?.message ?? ""), JSON.stringify(badPhone.body));
     {
-      const { ctx, page } = await signIn(browser, "admin@test.local", errors);
-      await page.goto(`${BASE}/admin/contracts/new`, { waitUntil: "networkidle2" });
+      const { ctx, page } = await signIn(browser, "accountant@test.local", errors);
+      await page.goto(`${BASE}/accountant/contracts/new`, { waitUntil: "networkidle2" });
       await page.waitForSelector("#customerPhone", { visible: true, timeout: 10000 });
       await page.type("#customerPhone", "1185028924");
       await page.click("#saveDraft");

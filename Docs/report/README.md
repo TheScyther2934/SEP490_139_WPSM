@@ -46,6 +46,8 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | DEPOSIT-FLOW | Kế toán lập hợp đồng (bản nháp), phiếu cọc giữ sảnh 3 ngày, xác nhận cọc rồi mới tạo sự kiện và tài khoản khách (bước 2 luồng thanh toán) | ✅ Xong, đã lên database chính (unit 296/296, e2e 33/33 + 5 bộ cũ) | 100% | 4 | 2026-12-03 | [DEPOSIT-FLOW.md](DEPOSIT-FLOW.md) |
 | SEPAY-WEBHOOK | Mã QR SePay trên phiếu, webhook SePay tự nhận tiền, SignalR (bước 3 luồng thanh toán) | 🔄 Đang làm (QR, webhook, SignalR xong và đã test; còn đối soát, link khách) | 80% | 3 | 2026-12-03 | [SEPAY-WEBHOOK.md](SEPAY-WEBHOOK.md) |
 | DEPOSIT-OPTIONS | Ba cách đặt cọc: tiền mặt tại quầy, chuyển khoản tại quầy, về nhà chuyển khoản (tạo tài khoản khách trước, hạn giữ sảnh theo chính sách Admin) | ✅ Xong, đã lên database chính 04/12 14:39 (unit 319/319, e2e `deposit-options.js` + 6 bộ cũ) | 100% | 4 | 2026-12-04 | [DEPOSIT-OPTIONS.md](DEPOSIT-OPTIONS.md) |
+| ROLES-PAYMENT | Tách 4 vai trò (Admin, Kế toán, Quản lý, Khách hàng) và hoàn thiện luồng thanh toán: tất toán kế toán duyệt, vấn đề thanh toán, điều chỉnh khách xác nhận, Quản lý nhận/chuyển giao, đối soát SePay | 🔄 Test thủ công Luồng 1–9 xong trên database chính; còn cập nhật SRS/SDS, SePay thật, xoá dữ liệu test | 99% | 17 | 3 giờ 32 phút (code) | [ROLES-PAYMENT.md](ROLES-PAYMENT.md) |
+| MANUAL-CHROME-TEST | Test thủ công 9 luồng trên Chrome (database chính), báo cáo Excel ở `tools/e2e/chrome-devtools-report/`; luồng 1–3 xong (9+9+4 bước), phát hiện và sửa I-039, I-042 | 🔄 Đang làm | 40% | 2 | đang đo | [MANUAL-CHROME-TEST.md](MANUAL-CHROME-TEST.md) |
 
 **Tổng ước lượng phần được giao:** 9.5 PD. C-09 làm thêm, không tính vào tổng.
 

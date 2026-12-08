@@ -272,6 +272,11 @@ internal sealed class DraftConverter(IContractDraftStore store, IEventBookingSto
             createdBy: recordedBy, paid: method == PaymentMethods.Cash ? new PaidDeposit(method, recordedBy, paidDay) : null, cancellationToken: cancellationToken);
 
         var by = actorId is { } actor ? await store.GetUserNameAsync(actor, cancellationToken) : "SePay (tự động)";
+        // The Manager chosen in the draft must accept the event within 24 hours; until then only the Accountant can give it to someone else.
+        var assignment = ManagerAssignment.Request(project.ProjectId, ManagerAssignmentKinds.Assignment, draft.ManagerId, null, recordedBy, "Giao khi tạo sự kiện từ hợp đồng", now);
+        project.AwaitingManagerSince = now;
+        booking.Add(assignment);
+        await messages.ManagerAssignedAsync(draft.ManagerId, project.ProjectCode, assignment.DueAt, cancellationToken);
         StoredFileView? signed;
         if (signedContract is { Content.Length: > 0 })
         {

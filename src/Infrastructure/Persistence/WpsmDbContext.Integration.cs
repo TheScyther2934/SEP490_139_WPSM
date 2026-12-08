@@ -21,6 +21,8 @@ public partial class WpsmDbContext
     public virtual DbSet<ProjectManager> ProjectManagers { get; set; }
 
     public virtual DbSet<StageNote> StageNotes { get; set; }
+    public virtual DbSet<ServiceAdjustment> ServiceAdjustments { get; set; }
+    public virtual DbSet<ManagerAssignment> ManagerAssignments { get; set; }
 
     public virtual DbSet<AddonContract> AddonContracts { get; set; }
 
@@ -196,6 +198,60 @@ public partial class WpsmDbContext
             entity.HasOne(d => d.CreatedByNavigation).WithMany().HasForeignKey(d => d.CreatedBy).OnDelete(DeleteBehavior.ClientSetNull);
         });
 
+        // Stage-2 adjustment proposals: applied only when the customer confirms; one pending per event (partial unique index).
+        modelBuilder.Entity<ServiceAdjustment>(entity =>
+        {
+            entity.ToTable("ServiceAdjustments", t =>
+            {
+                t.HasCheckConstraint("CK_ServiceAdjustments_Status", In("Status", Domain.Rules.ServiceAdjustmentStatus.All));
+                t.HasCheckConstraint("CK_ServiceAdjustments_Responded", "\"Status\" = 'Pending' OR \"RespondedAt\" IS NOT NULL");
+            });
+            entity.HasKey(e => e.ServiceAdjustmentId);
+            entity.HasIndex(e => new { e.ProjectId, e.ProposedAt }, "IX_ServiceAdjustments_Project");
+            entity.HasIndex(e => e.ProjectId, "UX_ServiceAdjustments_Pending").IsUnique().HasFilter("\"Status\" = 'Pending'");
+            entity.Property(e => e.Status).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Lines).HasColumnType("jsonb");
+            entity.Property(e => e.NoteType).HasMaxLength(20);
+            entity.Property(e => e.Note).HasMaxLength(1000);
+            entity.Property(e => e.TotalBefore).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalAfter).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.ProposedAt).HasPrecision(0).HasDefaultValueSql(UtcNowSql);
+            entity.Property(e => e.RespondedAt).HasPrecision(0);
+            entity.Property(e => e.ResponseNote).HasMaxLength(500);
+            entity.Property(e => e.RowVersion).HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            entity.HasOne(e => e.Project).WithMany().HasForeignKey(e => e.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ProposedBy).OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.RespondedBy).OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
+        // Who must take an event (Accountant's assignment, or a handover), answered within 24 hours; one pending per event.
+        modelBuilder.Entity<ManagerAssignment>(entity =>
+        {
+            entity.ToTable("ManagerAssignments", t =>
+            {
+                t.HasCheckConstraint("CK_ManagerAssignments_Kind", In("Kind", Domain.Rules.ManagerAssignmentKinds.All));
+                t.HasCheckConstraint("CK_ManagerAssignments_Status", In("Status", Domain.Rules.ManagerAssignmentStatus.All));
+                t.HasCheckConstraint("CK_ManagerAssignments_Handover", "\"Kind\" <> 'Handover' OR \"FromManagerId\" IS NOT NULL");
+                t.HasCheckConstraint("CK_ManagerAssignments_Responded", "\"Status\" = 'Pending' OR \"RespondedAt\" IS NOT NULL");
+            });
+            entity.HasKey(e => e.ManagerAssignmentId);
+            entity.HasIndex(e => new { e.ProjectId, e.RequestedAt }, "IX_ManagerAssignments_Project");
+            entity.HasIndex(e => new { e.Status, e.DueAt }, "IX_ManagerAssignments_Due");
+            entity.HasIndex(e => e.ProjectId, "UX_ManagerAssignments_Pending").IsUnique().HasFilter("\"Status\" = 'Pending'");
+            entity.Property(e => e.Kind).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Status).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.RequestedAt).HasPrecision(0).HasDefaultValueSql(UtcNowSql);
+            entity.Property(e => e.DueAt).HasPrecision(0);
+            entity.Property(e => e.RespondedAt).HasPrecision(0);
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.ResponseNote).HasMaxLength(500);
+            entity.Property(e => e.RowVersion).HasColumnName("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
+            entity.HasOne(e => e.Project).WithMany().HasForeignKey(e => e.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ManagerId).OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.FromManagerId).OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.RequestedBy).OnDelete(DeleteBehavior.ClientSetNull);
+        });
+
         modelBuilder.Entity<AddonContract>(entity =>
         {
             entity.ToTable("AddonContracts");
@@ -272,8 +328,6 @@ public partial class WpsmDbContext
             entity.HasOne(d => d.CatalogItem).WithMany().HasForeignKey(d => d.CatalogItemId).OnDelete(DeleteBehavior.ClientSetNull);
         });
 
-        // Super Admin is a flag on Admin accounts only.
-        modelBuilder.Entity<User>(entity => entity.ToTable(t => t.HasCheckConstraint("CK_Users_SuperAdmin", "NOT \"IsSuperAdmin\" OR \"Role\" = 'Admin'")));
 
         modelBuilder.Entity<WeddingProject>(entity =>
         {

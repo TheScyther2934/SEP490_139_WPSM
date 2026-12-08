@@ -38,7 +38,6 @@ using Domain.Entities;
 using Infrastructure.Persistence.Repositories;
 using Domain.Enums;
 using Domain.Services;
-using Application.Payments;
 using Application.Dashboard;
 using Application.DayOfTasks;
 using Application.OverdueAlerts;
@@ -115,7 +114,7 @@ builder.Services.AddScoped<IPackageStore, PackageStore>();
 builder.Services.AddScoped<ListPackages>();
 builder.Services.AddScoped<SavePackage>();
 builder.Services.AddScoped<IServiceCategoryStore, ServiceCategoryStore>();
-// Payments: log, receiving account (Super Admin), reads.
+// Payments: log, receiving account (Admin), reads.
 builder.Services.AddScoped<IPaymentLog, PaymentLogWriter>();
 builder.Services.AddScoped<IPaymentMessages, PaymentMessages>();
 builder.Services.AddScoped<IPaymentAccountStore, PaymentAccountStore>();
@@ -134,6 +133,10 @@ builder.Services.AddScoped<VerifyPaymentAccount>();
 builder.Services.AddScoped<IBankTransactionStore, BankTransactionStore>();
 builder.Services.AddScoped<ReceiveSepayWebhook>();
 builder.Services.AddScoped<MatchBankTransaction>();
+builder.Services.AddScoped<IReconcileStore, BankTransactionStore>();
+builder.Services.AddScoped<ReconcileSepay>();
+builder.Services.AddScoped<Infrastructure.Payments.BankTransactionProcessor>();
+builder.Services.AddScoped<SepayReconcileJob>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IPaymentNotifier, API.Hubs.SignalRPaymentNotifier>();
 // Behind ngrok (or any local reverse proxy) the caller's address and https come in X-Forwarded-*; only the loopback proxy is trusted (default).
@@ -153,6 +156,7 @@ builder.Services.AddScoped<Application.UseCases.ContractDrafts.CancelContractDra
 builder.Services.AddScoped<Application.UseCases.ContractDrafts.ExpireDepositRequests>();
 builder.Services.AddScoped<Application.UseCases.ContractDrafts.RemindDepositTransfers>();
 builder.Services.AddScoped<ExpireDepositRequestsJob>();
+builder.Services.AddScoped<PaymentIssueReminderJob>();
 builder.Services.AddScoped<TestSepayConnection>();
 builder.Services.AddScoped<IPaymentReadRepository, PaymentReadRepository>();
 builder.Services.AddScoped<ListServiceCategories>();
@@ -171,12 +175,49 @@ builder.Services.AddScoped<AddCoOperator>();
 builder.Services.AddScoped<RemoveCoOperator>();
 builder.Services.AddScoped<ISettlementStore, SettlementStore>();
 builder.Services.AddScoped<ISettlementDocuments, SettlementDocuments>();
-builder.Services.AddScoped<RecordSettlement>();
 builder.Services.AddScoped<IssueSettlementReceipt>();
+// Settlement request (MSKTT): Manager reports operated → Accountant approves/returns → SePay match or cash by the Accountant.
+builder.Services.AddScoped<ISettlementRequestStore, Infrastructure.UseCases.SettlementRequestStore>();
+builder.Services.AddScoped<ISettlementMessages, Infrastructure.UseCases.SettlementMessages>();
+builder.Services.AddScoped<ReportOperationsDone>();
+builder.Services.AddScoped<ApproveSettlementRequest>();
+builder.Services.AddScoped<ReturnSettlementRequest>();
+builder.Services.AddScoped<CollectSettlementCash>();
+builder.Services.AddScoped<CompletePaidSettlement>();
+// Payment issues (step 4): the Accountant opens, takes, documents, closes, assigns transfers to a request, records refunds.
+builder.Services.AddScoped<IPaymentIssueStore, Infrastructure.UseCases.PaymentIssueStore>();
+builder.Services.AddScoped<IPaymentIssueMessages, Infrastructure.UseCases.PaymentIssueMessages>();
+builder.Services.AddScoped<IPaymentIssueReads, PaymentIssueReads>();
+builder.Services.AddScoped<OpenPaymentIssue>();
+builder.Services.AddScoped<TakePaymentIssue>();
+builder.Services.AddScoped<AddPaymentIssueEvidence>();
+builder.Services.AddScoped<ResolvePaymentIssue>();
+builder.Services.AddScoped<AssignTransferToRequest>();
+builder.Services.AddScoped<RecordPaymentRefund>();
+builder.Services.AddScoped<RemindCriticalPaymentIssues>();
 builder.Services.AddScoped<IEventWorkStore, EventWorkStore>();
 builder.Services.AddScoped<AddStageNote>();
 builder.Services.AddScoped<CancelEvent>();
-builder.Services.AddScoped<AdjustServices>();
+// One Manager per event (step 5): accept within 24 hours, Accountant reassigns before, handover after; co-operators only watch (gate below).
+builder.Services.AddScoped<Application.UseCases.Assignments.IManagerAssignmentStore, Infrastructure.UseCases.ManagerAssignmentStore>();
+builder.Services.AddScoped<Application.UseCases.Assignments.IManagerAssignmentMessages, Infrastructure.UseCases.ManagerAssignmentMessages>();
+builder.Services.AddScoped<ManagerAssignmentReads>();
+builder.Services.AddScoped<IManagerAssignmentReads>(sp => sp.GetRequiredService<ManagerAssignmentReads>());
+builder.Services.AddScoped<IOperatorGate>(sp => sp.GetRequiredService<ManagerAssignmentReads>());
+builder.Services.AddScoped<Application.UseCases.Assignments.AcceptManagerAssignment>();
+builder.Services.AddScoped<Application.UseCases.Assignments.RefuseManagerAssignment>();
+builder.Services.AddScoped<Application.UseCases.Assignments.ReassignManager>();
+builder.Services.AddScoped<Application.UseCases.Assignments.RequestHandover>();
+builder.Services.AddScoped<Application.UseCases.Assignments.CancelHandover>();
+builder.Services.AddScoped<Application.UseCases.Assignments.ExpireManagerAssignments>();
+builder.Services.AddScoped<ManagerAssignmentJob>();
+builder.Services.AddScoped<IServiceAdjustmentStore, Infrastructure.UseCases.ServiceAdjustmentStore>();
+builder.Services.AddScoped<IServiceAdjustmentMessages, Infrastructure.UseCases.ServiceAdjustmentMessages>();
+builder.Services.AddScoped<IServiceAdjustmentReads, ServiceAdjustmentReads>();
+builder.Services.AddScoped<ProposeServiceAdjustment>();
+builder.Services.AddScoped<WithdrawServiceAdjustment>();
+builder.Services.AddScoped<ConfirmServiceAdjustment>();
+builder.Services.AddScoped<RejectServiceAdjustment>();
 builder.Services.AddScoped<AddSupplierEvidence>();
 builder.Services.AddScoped<RemoveSupplierEvidence>();
 builder.Services.AddScoped<RemindSupplierDeadlines>();
@@ -196,6 +237,7 @@ builder.Services.AddScoped<DevelopmentDatabaseSeeder>();
 builder.Services.AddScoped<ICustomerDashboardRepository, CustomerDashboardRepository>();
 builder.Services.AddScoped<ICustomerPaymentRepository, CustomerPaymentRepository>();
 builder.Services.AddScoped<IManagerPaymentRepository, ManagerPaymentRepository>();
+builder.Services.AddScoped<ISettlementRequestReads, SettlementRequestReads>();
 builder.Services.AddScoped<IAdminProjectRepository, AdminProjectRepository>();
 builder.Services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 builder.Services.AddScoped<IProjectManagerRepository, ProjectManagerRepository>();
@@ -269,8 +311,6 @@ builder.Services.AddScoped<IEmailDeliveryService, EmailDeliveryService>();
 builder.Services.AddScoped<EmailDispatchJob>();
 builder.Services.AddScoped<BeoCompilationJob>();
 builder.Services.AddScoped<EventStageJob>();
-builder.Services.AddScoped<IFinalSettlementService, IssueSettlementInvoices>();
-builder.Services.AddScoped<FinalSettlementJob>();
 builder.Services.AddScoped<FileCleanupJob>();
 builder.Services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
 builder.Services.AddScoped<IDomainEventHandler<DayOfTaskOverdueEvent>, DayOfTaskOverdueEventHandler>();
@@ -331,9 +371,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 new Claim("MustChangePassword", token.FindFirstValue(JwtTokenService.MustChangePasswordClaim) == "true" ? bool.TrueString : bool.FalseString)
             ], JwtBearerDefaults.AuthenticationScheme);
             if (sessionId is { } current) identity.AddClaim(new Claim(JwtTokenService.SessionClaim, current.ToString("N")));
-            // Second role claim: RequireRole("SuperAdmin") passes, and FindFirstValue(ClaimTypes.Role) still reads "Admin" everywhere else.
-            if (token.FindFirstValue(JwtTokenService.SuperAdminClaim) == "true" && token.FindFirstValue("role") == "Admin")
-                identity.AddClaim(new Claim(ClaimTypes.Role, "SuperAdmin"));
             context.Principal = new ClaimsPrincipal(identity);
         }
     };
@@ -395,16 +432,16 @@ if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Wps
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<DevelopmentDatabaseSeeder>().SeedAsync();
 }
-// First Super Admin: while none is active, the Admin account whose email is Wpsm:SuperAdminEmail (.env) is promoted. Never fatal.
+// First Admin: while none is active, the Accountant account whose email is Wpsm:AdminEmail (.env) is promoted. Never fatal.
 try
 {
-    await using var superAdminScope = app.Services.CreateAsyncScope();
-    await SuperAdminBootstrap.EnsureAsync(superAdminScope.ServiceProvider.GetRequiredService<WpsmDbContext>(),
-        builder.Configuration["Wpsm:SuperAdminEmail"], app.Logger);
+    await using var adminScope = app.Services.CreateAsyncScope();
+    await AdminBootstrap.EnsureAsync(adminScope.ServiceProvider.GetRequiredService<WpsmDbContext>(),
+        builder.Configuration["Wpsm:AdminEmail"] ?? builder.Configuration["Wpsm:SuperAdminEmail"], app.Logger);
 }
 catch (Exception ex)
 {
-    app.Logger.LogWarning(ex, "Super Admin bootstrap skipped. Run the pending migrations.");
+    app.Logger.LogWarning(ex, "Admin bootstrap skipped. Run the pending migrations.");
 }
 if (backgroundJobsEnabled)
 {
@@ -412,6 +449,11 @@ if (backgroundJobsEnabled)
     recurringJobs.AddOrUpdate<EmailDispatchJob>("job-07-email-dispatch", job => job.RunAsync(CancellationToken.None), "*/1 * * * *");
     // Deposit requests past their 3-day hall hold (and the grace period) are cancelled and the slot freed.
     recurringJobs.AddOrUpdate<ExpireDepositRequestsJob>("job-09-expire-deposit-requests", job => job.RunAsync(CancellationToken.None), "*/15 * * * *");
+    // Critical payment issues open for more than 24 hours are reminded to the accountants.
+    // Requests to take an event not answered within 24 hours expire; the Accountants choose another Manager.
+    recurringJobs.AddOrUpdate<ManagerAssignmentJob>("job-11-manager-assignments", job => job.RunAsync(CancellationToken.None), "*/15 * * * *");
+    recurringJobs.AddOrUpdate<SepayReconcileJob>("job-12-sepay-reconcile", job => job.RunAsync(CancellationToken.None), "5 * * * *");
+    recurringJobs.AddOrUpdate<PaymentIssueReminderJob>("job-10-payment-issue-reminders", job => job.RunAsync(CancellationToken.None), "0 * * * *");
     // Stage 3 starts at 00:05: lock events on their lock date, remind operators past the supplier deadline.
     recurringJobs.AddOrUpdate<EventStageJob>(
         "job-01-event-stages",
@@ -430,11 +472,6 @@ if (backgroundJobsEnabled)
         job => job.RunAsync(CancellationToken.None),
         "*/1 * * * *",
         new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
-    recurringJobs.AddOrUpdate<FinalSettlementJob>(
-        "job-06-final-settlement",
-        job => job.RunAsync(CancellationToken.None),
-        "0 1 * * *",
-        new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
     // Sundays 03:00: storage files no table refers to (kept files are never deleted).
     recurringJobs.AddOrUpdate<FileCleanupJob>("job-08-file-cleanup", job => job.RunAsync(CancellationToken.None), "0 3 * * 0",
         new RecurringJobOptions { TimeZone = VietnamTime.VietnamTimeZone });
@@ -442,7 +479,9 @@ if (backgroundJobsEnabled)
     // Schedules left in Hangfire storage by earlier builds (removed OperationsJobs, roadmap reminders, T-30 payment request, old e-mail id).
     // Hangfire keeps recurring jobs across restarts, so without this they would keep running next to the jobs above.
     foreach (var legacyId in new[] { "job-01-roadmap-reminders", "job-02-t30-payment", "job-03-beo-draft", "job-04-load-day-of", "job-05-overdue",
-                 "JOB-07-dispatch-emails", "job-01-roadmap-milestone-reminders", "job-02-t30-payment-request" })
+                 "JOB-07-dispatch-emails", "job-01-roadmap-milestone-reminders", "job-02-t30-payment-request",
+                 // Settlement invoices are no longer issued by date: the Manager reports the event operated, the Accountant approves.
+                 "job-06-final-settlement" })
         recurringJobs.RemoveIfExists(legacyId);
 }
 
@@ -481,6 +520,29 @@ app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+// One Manager per event (payment flow step 5): a Manager changes an event only once they accepted it as the Manager in charge.
+// Co-operators only watch. Reads, and answering a request to take the event, stay open.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "";
+    if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !HttpMethods.IsOptions(context.Request.Method)
+        && context.User.IsInRole("Manager") && path.StartsWith("/api/wpsm/projects/", StringComparison.OrdinalIgnoreCase))
+    {
+        var parts = path["/api/wpsm/projects/".Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var answering = parts.Length >= 2 && parts[1] is "assignment" or "handover";
+        if (parts.Length >= 2 && !answering && int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var managerId))
+        {
+            var refusal = await context.RequestServices.GetRequiredService<IOperatorGate>().RefusalAsync(Uri.UnescapeDataString(parts[0]), managerId, context.RequestAborted);
+            if (!string.IsNullOrEmpty(refusal))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(new { message = refusal });
+                return;
+            }
+        }
+    }
+    await next();
+});
 
 app.MapWpsmApi();
 app.MapHub<API.Hubs.PaymentHub>(API.Hubs.PaymentHub.Path);

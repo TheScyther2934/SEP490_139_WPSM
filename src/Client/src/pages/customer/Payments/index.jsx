@@ -7,6 +7,8 @@ import FinancialSummaryCards from "./components/FinancialSummaryCards";
 import PaymentMilestonesTable from "./components/PaymentMilestonesTable";
 import InvoiceCard from "../../../components/InvoiceCard";
 import FinalSettlementReceiptSection from "./components/FinalSettlementReceiptSection";
+import SettlementTransferCard from "./components/SettlementTransferCard";
+import { usePaymentEvents } from "../../../hooks/usePaymentEvents";
 import { useAsync } from "../../../hooks/useAsync";
 import { paymentService, saveBlobAsFile } from "../../../services/paymentService";
 import { notify } from "../../../store/notifySlice";
@@ -17,6 +19,9 @@ import { errorMessage } from "../../../utils/format";
 export default function Payments() {
   const dispatch = useDispatch();
   const { data, loading, error, reload } = useAsync(() => paymentService.getOverview());
+  const settlement = useAsync(() => paymentService.getSettlementRequest());
+  // Paid by transfer: SePay's confirmation is pushed (no polling), both parts refresh.
+  usePaymentEvents(() => { reload({ silent: true }); settlement.reload({ silent: true }); });
   const [downloadingType, setDownloadingType] = useState(null);
   const [downloadingFinal, setDownloadingFinal] = useState(false);
 
@@ -64,6 +69,7 @@ export default function Payments() {
           data && (
             <>
               <FinancialSummaryCards summary={data.summary} />
+              {settlement.data && <SettlementTransferCard request={settlement.data} />}
 
               <Typography variant="h6" component="h2" sx={{ mb: 1.5, fontWeight: 600 }}>
                 Hai lần thanh toán: đặt cọc và tất toán

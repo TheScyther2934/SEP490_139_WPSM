@@ -30,6 +30,8 @@ public partial class WeddingProject
 
     /// <summary>When the services were locked (10 days before the event, by the system or an operator).</summary>
     public DateTime? LockedAt { get; set; }
+    /// <summary>Since when the event waits for its Manager to accept it (assigned, refused or expired); null = the Manager in charge accepted it.</summary>
+    public DateTime? AwaitingManagerSince { get; set; }
 
     public DateTime? CancelledAt { get; set; }
 

@@ -89,6 +89,15 @@ public sealed class ContractDraftTests : IDisposable
             await Db.SaveChangesAsync(ct);
             return new StoredFileView(file.FileId, purpose, originalName, file.ContentType, file.SizeBytes, file.UploadedAt) { StorageKey = file.StorageKey };
         }
+        public async Task<StoredFileView> StoreForPaymentIssueAsync(int issueId, string purpose, string originalName, byte[] content, int? uploadedBy, CancellationToken ct = default)
+        {
+            Stored++;
+            var file = new StoredFile { FileId = Guid.NewGuid(), Purpose = purpose, StorageKey = $"payment-issues/{issueId}/{Stored}.jpg", OriginalName = originalName,
+                ContentType = "image/jpeg", SizeBytes = content.Length, UploadedBy = uploadedBy, UploadedAt = DateTime.UtcNow };
+            Db!.StoredFiles.Add(file);
+            await Db.SaveChangesAsync(ct);
+            return new StoredFileView(file.FileId, purpose, originalName, file.ContentType, file.SizeBytes, file.UploadedAt) { StorageKey = file.StorageKey };
+        }
         public Task<StoredFileView?> UploadAsync(FileUploadCommand command, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<SignedFileUrl?> GetSignedUrlAsync(Guid fileId, int userId, string? role, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<FileContent?> OpenSignedAsync(Guid fileId, long expires, string signature, CancellationToken ct = default) => throw new NotSupportedException();

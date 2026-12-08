@@ -4,7 +4,7 @@ namespace Domain.Rules;
 public sealed record SepayLinkedAccount(string BankBin, string BankShortName, string AccountNumber, string AccountHolder, bool Active, string? Label);
 
 /// <summary>
-/// SePay connection (Super Admin): API token and webhook secret, and the rule that money can only be received on an account SePay watches.
+/// SePay connection (Admin): API token and webhook secret, and the rule that money can only be received on an account SePay watches.
 /// A bank account linked to another SePay company is invisible to the token, and its transfers would be reported to that company's webhook,
 /// never to this system, so it is refused. Pure functions.
 /// </summary>

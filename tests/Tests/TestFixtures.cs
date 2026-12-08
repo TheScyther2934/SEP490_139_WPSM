@@ -119,8 +119,14 @@ internal static class TestFixtures
         UnitPrice = unitPrice
     };
 
-    public static AdjustServices NewAdjustServices(WpsmDbContext db) =>
-        new(new EventWorkStore(db, null!), new ProjectRepository(db, new ProjectReadModel(db)), new UnitOfWork(db));
+    public static ProposeServiceAdjustment NewProposeAdjustment(WpsmDbContext db, IEmailOutbox? outbox = null) =>
+        new(new EventWorkStore(db, null!), new ServiceAdjustmentStore(db), AdjustmentMessages(db, outbox), new ProjectRepository(db, new ProjectReadModel(db)), new UnitOfWork(db));
+
+    public static ConfirmServiceAdjustment NewConfirmAdjustment(WpsmDbContext db) =>
+        new(new EventWorkStore(db, null!), new ServiceAdjustmentStore(db), AdjustmentMessages(db, null), new UnitOfWork(db));
+
+    public static ServiceAdjustmentMessages AdjustmentMessages(WpsmDbContext db, IEmailOutbox? outbox) =>
+        new(db, outbox ?? new RecordingEmailOutbox(), new Infrastructure.Email.EmailOptions { PublicBaseUrl = "http://test.local" });
 
     /// <summary>Captures the e-mails the repositories enqueue.</summary>
     public sealed class RecordingEmailOutbox : IEmailOutbox

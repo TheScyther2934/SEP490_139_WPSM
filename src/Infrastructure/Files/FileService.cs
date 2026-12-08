@@ -52,6 +52,10 @@ public sealed class FileService(WpsmDbContext db, IFileStorage storage, FileStor
         CancellationToken cancellationToken = default) =>
         StoreCoreAsync(null, $"contract-drafts/{contractDraftId}", purpose, originalName, content, uploadedBy, cancellationToken);
 
+    public Task<StoredFileView> StoreForPaymentIssueAsync(int paymentIssueId, string purpose, string originalName, byte[] content, int? uploadedBy,
+        CancellationToken cancellationToken = default) =>
+        StoreCoreAsync(null, $"payment-issues/{paymentIssueId}", purpose, originalName, content, uploadedBy, cancellationToken);
+
     private async Task<StoredFileView> StoreCoreAsync(int? projectId, string ownerFolder, string purpose, string originalName, byte[] content, int? uploadedBy,
         CancellationToken cancellationToken)
     {
@@ -102,8 +106,8 @@ public sealed class FileService(WpsmDbContext db, IFileStorage storage, FileStor
         var allowed = await db.StoredFiles.AsNoTracking().AnyAsync(x => x.FileId == fileId && (
             (x.Project != null &&
                 ((role == "Customer" && x.Project.CustomerId == userId) || (role == "Manager" && (x.Project.ManagerId == userId || x.Project.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null)))))
-            // The accountant checks payment evidence (signed contract, transfer screenshots, receipts) of every event and contract draft.
-            || (role == "Admin" && (x.Purpose == "PaymentEvidence" || x.Purpose == "DepositReceipt" || x.Purpose == "PaymentReceipt"))
+            // The accountant (and the Admin, reading) checks payment evidence (signed contract, transfer screenshots, receipts) of every event and draft.
+            || ((role == "Accountant" || role == "Admin") && (x.Purpose == "PaymentEvidence" || x.Purpose == "DepositReceipt" || x.Purpose == "PaymentReceipt"))
             // Before the event exists (transfer from home): the customer sees the evidence of the contract drafts made for their account.
             || (x.Project == null && role == "Customer" && db.PaymentEvidences.Any(e => e.FileId == x.FileId && e.PaymentRequestId != null
                 && db.PaymentRequests.Any(r => r.PaymentRequestId == e.PaymentRequestId && r.ContractDraft != null && r.ContractDraft.CustomerUserId == userId)))), cancellationToken);

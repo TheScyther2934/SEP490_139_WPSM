@@ -10,6 +10,8 @@ const orNullOn404 = (request) =>
     });
 
 export const paymentService = {
+  // The settlement request the Accountant sent (QR, account, code), or null.
+  getSettlementRequest: () => axiosClient.get("/customer/settlement-request").then((r) => r.data),
   getOverview: (projectCode) =>
     orNullOn404(axiosClient.get(ENDPOINTS.customerPayments.overview(projectCode))),
 

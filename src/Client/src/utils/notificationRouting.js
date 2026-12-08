@@ -5,7 +5,7 @@ import { PATHS, ROLES } from "../routes/paths";
  * the notification's type, linkUrl and entity references. Never navigates to external URLs.
  *
  * @param {Object} notification
- * @param {string} role "Customer" | "Manager" | "Admin"
+ * @param {string} role "Customer" | "Manager" | "Accountant" | "Admin"
  * @returns {string | null} Target route or null if not navigable.
  */
 export function resolveNotificationRoute(notification, role) {
@@ -34,6 +34,12 @@ export function resolveNotificationRoute(notification, role) {
         return code ? PATHS.manager.project(code) : PATHS.manager.projects;
       }
       if (trimmed.startsWith("/manager/")) return trimmed;
+    } else if (role === ROLES.ACCOUNTANT) {
+      if (trimmed.startsWith("/accountant/")) return trimmed;
+      // Payment notifications are shared with the Admin: office screens exist under both roots.
+      const office = trimmed.match(/^\/admin\/((contracts|projects|photos|reports|payment-account|payment-logs)(\/.*)?)$/);
+      if (office) return `/accountant/${office[1]}`;
+      if (trimmed.startsWith("/admin/")) return PATHS.accountant.dashboard;
     } else if (trimmed.startsWith("/admin/")) {
       return trimmed;
     }
@@ -79,6 +85,7 @@ export function resolveNotificationRoute(notification, role) {
     }
   }
 
+  if (role === ROLES.ACCOUNTANT) return PATHS.accountant.dashboard;
   return null;
 }
 

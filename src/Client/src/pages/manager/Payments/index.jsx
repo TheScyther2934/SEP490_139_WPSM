@@ -18,13 +18,12 @@ import {
   Typography,
 } from "@mui/material";
 import DownloadIcon from "@mui/icons-material/Download";
-import AddCardIcon from "@mui/icons-material/AddCard";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import PageHeader from "../../../components/PageHeader";
 import DataState from "../../../components/DataState";
 import InvoiceCard from "../../../components/InvoiceCard";
 import StatusChip from "../../../components/StatusChip";
-import RecordPaymentDialog from "./components/RecordPaymentDialog";
+import SettlementRequestCard from "./components/SettlementRequestCard";
 import CoordinationWarning from "./components/CoordinationWarning";
 import { useAsync } from "../../../hooks/useAsync";
 import { projectService } from "../../../services/projectService";
@@ -33,17 +32,17 @@ import { notify } from "../../../store/notifySlice";
 import { dateVi, money, signedMoney, errorMessage } from "../../../utils/format";
 
 // M-13: Payments & Settlement (Manager)
-// Money of an event: contract after adjustments, confirmed addons, the deposit and the single settlement, the final invoice.
+// Money of an event: contract after adjustments, confirmed addons, the deposit and the single settlement, the final invoice. The Manager
+// reports the event operated (settlement request for the Accountant); money is recorded by the Accountant or SePay, never here.
 export default function ManagerPayments() {
   const { projectCode } = useParams();
   const dispatch = useDispatch();
 
-  const { data, loading, error, reload, setData } = useAsync(
+  const { data, loading, error, reload } = useAsync(
     () => projectService.getManagerPayments(projectCode),
     [projectCode]
   );
 
-  const [recordDialogOpen, setRecordDialogOpen] = useState(false);
   const [downloadingType, setDownloadingType] = useState(null);
 
   const handleDownloadReceipt = async (paymentType) => {
@@ -64,15 +63,6 @@ export default function ManagerPayments() {
     }
   };
 
-  const handleRecordSuccess = (result) => {
-    dispatch(notify({ message: result.message, severity: "success" }));
-    if (result.overview) {
-      setData(result.overview);
-    } else {
-      reload();
-    }
-  };
-
   const summary = data?.summary;
   const milestones = data?.milestones ?? [];
   const history = data?.history ?? [];
@@ -89,14 +79,6 @@ export default function ManagerPayments() {
         }
         actions={
           <Stack direction="row" spacing={1.5}>
-            <Button
-              variant="contained"
-              startIcon={<AddCardIcon />}
-              onClick={() => setRecordDialogOpen(true)}
-              disabled={isSettled}
-            >
-              Ghi nhận tất toán
-            </Button>
             <Button
               variant="outlined"
               color="primary"
@@ -120,6 +102,8 @@ export default function ManagerPayments() {
             ) : (
               <CoordinationWarning projectCode={projectCode} />
             )}
+
+            <SettlementRequestCard projectCode={projectCode} summary={summary} onChanged={reload} />
 
             {/* 1. Project Financial Summary */}
             <Box
@@ -342,15 +326,6 @@ export default function ManagerPayments() {
             </Card>
 
             <Box sx={{ mt: 3 }}><InvoiceCard invoice={data.invoice} /></Box>
-
-            {/* Record settlement dialog */}
-            <RecordPaymentDialog
-              open={recordDialogOpen}
-              onClose={() => setRecordDialogOpen(false)}
-              projectCode={projectCode}
-              summary={summary}
-              onSuccess={handleRecordSuccess}
-            />
           </>
         )}
       </DataState>

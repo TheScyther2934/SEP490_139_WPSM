@@ -10,7 +10,7 @@ import FilterAltOffIcon from "@mui/icons-material/FilterAltOff";
 import DataState from "../../../../components/DataState";
 import { useAsync } from "../../../../hooks/useAsync";
 import { adminService } from "../../../../services/adminService";
-import { PATHS } from "../../../../routes/paths";
+import useOfficePaths from "../../../../hooks/useOfficePaths";
 import { dateTimeVi, roleLabel } from "../../../../utils/format";
 import { actionColor, actionText } from "./paymentLogLabels";
 
@@ -18,6 +18,7 @@ const EMPTY = { search: "", action: "", from: "", to: "" };
 
 // Payment log: every step from creating a request to the SePay webhook (append-only). Search, action, date range, paging, details drawer.
 export default function PaymentLogTable({ initial = {}, onFiltersChange }) {
+  const paths = useOfficePaths();
   const [filters, setFilters] = useState({ ...EMPTY, ...initial });
   const [query, setQuery] = useState(filters.search);
   const [page, setPage] = useState(1);
@@ -95,7 +96,7 @@ export default function PaymentLogTable({ initial = {}, onFiltersChange }) {
                       <TableCell><Chip size="small" label={actionText(r.action)} color={actionColor(r.action)} /></TableCell>
                       <TableCell sx={{ fontFamily: "monospace", whiteSpace: "nowrap" }}>{r.paymentCode ?? "—"}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: "nowrap" }}>
-                        {r.projectCode ? <Link component={RouterLink} to={PATHS.admin.project(r.projectCode)}>{r.projectCode}</Link> : "—"}
+                        {r.projectCode ? <Link component={RouterLink} to={paths.project(r.projectCode)}>{r.projectCode}</Link> : "—"}
                       </TableCell>
                       <TableCell sx={{ maxWidth: 460 }}><Typography variant="body2" noWrap title={r.message}>{r.message}</Typography></TableCell>
                     </TableRow>

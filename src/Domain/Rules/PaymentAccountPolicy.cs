@@ -7,7 +7,7 @@ namespace Domain.Rules;
 public sealed record BankInfo(string Bin, string ShortName, string Name, string SepayName);
 
 /// <summary>
-/// The bank account that receives transfers (Super Admin only). Banks come from a fixed directory so the BIN in the QR is never typed by
+/// The bank account that receives transfers (Admin only). Banks come from a fixed directory so the BIN in the QR is never typed by
 /// hand (only banks SePay supports: Nam A Bank and SHB are marked unsupported in qr.sepay.vn/banks.json); the account number is digits/letters; the holder name is stored upper case without diacritics, as banks show it.
 /// </summary>
 public static class PaymentAccountPolicy

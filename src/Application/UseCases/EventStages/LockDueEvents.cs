@@ -8,6 +8,8 @@ public interface IEventStageStore
     /// <summary>Events still adjusting whose day has not passed, each with the terms it was signed with.</summary>
     Task<IReadOnlyList<(EventParty Party, EventPolicy Terms)>> GetAdjustingEventsAsync(CancellationToken cancellationToken = default);
     Task StageLockedAsync(int projectId, DateTime now, CancellationToken cancellationToken = default);
+    /// <summary>The adjustment proposal the customer did not answer before the lock date expires (staged).</summary>
+    Task ExpirePendingAdjustmentAsync(int projectId, DateTime now, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -27,6 +29,7 @@ public sealed class LockDueEvents(IEventStageStore store, IEventMessages message
         foreach (var (party, terms) in due)
         {
             await store.StageLockedAsync(party.ProjectId, now, cancellationToken);
+            await store.ExpirePendingAdjustmentAsync(party.ProjectId, now, cancellationToken);
             await messages.ServicesLockedAsync(party with { Status = EventStatus.Locked }, terms, cancellationToken);
         }
         await unitOfWork.SaveChangesAsync(cancellationToken);

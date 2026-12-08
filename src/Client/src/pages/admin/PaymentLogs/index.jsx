@@ -4,7 +4,7 @@ import PaymentLogTable from "./components/PaymentLogTable";
 
 const KEYS = ["search", "action", "from", "to"];
 
-// Payment log (accountant and Super Admin): every payment step, append-only. Filters stay on the URL.
+// Payment log (accountant and Admin): every payment step, append-only. Filters stay on the URL.
 export default function PaymentLogs() {
   const [params, setParams] = useSearchParams();
   const initial = Object.fromEntries(KEYS.map((k) => [k, params.get(k) || ""]));

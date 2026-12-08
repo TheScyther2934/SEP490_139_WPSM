@@ -22,7 +22,6 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import PrintIcon from "@mui/icons-material/Print";
 import DownloadIcon from "@mui/icons-material/Download";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import PageHeader from "../../../components/PageHeader";
 import DataState from "../../../components/DataState";
 import { useAsync } from "../../../hooks/useAsync";
@@ -42,25 +41,11 @@ export default function SettlementReceipt() {
     [projectCode]
   );
 
-  const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const summary = paymentsData?.summary;
   const settlement = paymentsData?.settlement;
   const history = paymentsData?.history ?? [];
-
-  const handleGenerateReceipt = async () => {
-    try {
-      setGenerating(true);
-      await projectService.generateReceipt(projectCode);
-      dispatch(notify({ message: "Đã phát hành biên nhận tất toán thành công.", severity: "success" }));
-      reload();
-    } catch (err) {
-      dispatch(notify({ message: errorMessage(err), severity: "error" }));
-    } finally {
-      setGenerating(false);
-    }
-  };
 
   const handleDownloadPdf = async () => {
     try {
@@ -160,21 +145,9 @@ export default function SettlementReceipt() {
                 <Alert
                   severity="success"
                   icon={<CheckCircleIcon fontSize="inherit" />}
-                  action={
-                    <Button
-                      variant="contained"
-                      color="success"
-                      size="small"
-                      disabled={generating}
-                      startIcon={generating ? <CircularProgress size={14} color="inherit" /> : <ReceiptLongIcon />}
-                      onClick={handleGenerateReceipt}
-                    >
-                      {generating ? "Đang phát hành..." : "Phát hành biên nhận tất toán"}
-                    </Button>
-                  }
                   sx={{ mb: 2 }}
                 >
-                  Sự kiện đã hoàn tất và số dư đã đối soát = 0 đ. Sự kiện đủ điều kiện tất toán chính thức!
+                  Sự kiện đã hoàn tất và không còn khoản phải thu. Kế toán phát hành biên nhận tất toán.
                 </Alert>
               )}
             </Box>

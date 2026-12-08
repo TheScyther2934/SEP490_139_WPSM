@@ -5,41 +5,41 @@ using static API.Endpoints.EndpointHelpers;
 
 namespace API.Endpoints;
 
-// Payment administration: the accountant (Admin) reads the payment log and the receiving account; only the Super Admin changes the account.
+// Payment administration: the Accountant and the Admin read the payment log and the receiving account; only the Admin changes the account.
 public static class PaymentAdminEndpoints
 {
     public static RouteGroupBuilder MapPaymentAdminEndpoints(this RouteGroupBuilder api)
     {
-        var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
-        var superAdmin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("SuperAdmin"));
+        var office = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole(Office));
+        var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole(AdminRole));
 
-        admin.MapGet("/payment-accounts", async (IPaymentReadRepository repo, CancellationToken ct) => Results.Ok(await repo.GetAccountsAsync(ct)));
-        superAdmin.MapPut("/payment-account", async (PaymentAccountCommand request, SetPaymentAccount useCase, IPaymentReadRepository repo, ClaimsPrincipal user,
+        office.MapGet("/payment-accounts", async (IPaymentReadRepository repo, CancellationToken ct) => Results.Ok(await repo.GetAccountsAsync(ct)));
+        admin.MapPut("/payment-account", async (PaymentAccountCommand request, SetPaymentAccount useCase, IPaymentReadRepository repo, ClaimsPrincipal user,
             CancellationToken ct) =>
         {
             await useCase.HandleAsync(request, UserId(user), ct);
             return Results.Ok(await repo.GetAccountsAsync(ct));
         });
 
-        superAdmin.MapPost("/payment-account/verify", async (VerifyPaymentAccount useCase, IPaymentReadRepository repo, CancellationToken ct) =>
+        admin.MapPost("/payment-account/verify", async (VerifyPaymentAccount useCase, IPaymentReadRepository repo, CancellationToken ct) =>
         {
             await useCase.HandleAsync(ct);
             return Results.Ok(await repo.GetAccountsAsync(ct));
         });
 
-        // SePay connection (Super Admin): masked status, set token / webhook secret (encrypted), try the token.
-        superAdmin.MapGet("/sepay-connection", async (ISepaySettingsStore store, ISecretProtector protector, CancellationToken ct) =>
+        // SePay connection (Admin): masked status, set token / webhook secret (encrypted), try the token.
+        admin.MapGet("/sepay-connection", async (ISepaySettingsStore store, ISecretProtector protector, CancellationToken ct) =>
             Results.Ok(SepayView(await store.GetAsync(ct), protector)));
-        superAdmin.MapPut("/sepay-connection", async (SepayConnectionCommand request, SetSepayConnection useCase, ISepaySettingsStore store, ISecretProtector protector,
+        admin.MapPut("/sepay-connection", async (SepayConnectionCommand request, SetSepayConnection useCase, ISepaySettingsStore store, ISecretProtector protector,
             ClaimsPrincipal user, CancellationToken ct) =>
         {
             var accounts = await useCase.HandleAsync(request, UserId(user), ct);
             return Results.Ok(new { connection = SepayView(await store.GetAsync(ct), protector), accounts = accounts.Select(AccountView) });
         });
-        superAdmin.MapPost("/sepay-connection/test", async (TestSepayConnection useCase, CancellationToken ct) =>
+        admin.MapPost("/sepay-connection/test", async (TestSepayConnection useCase, CancellationToken ct) =>
             Results.Ok((await useCase.HandleAsync(ct)).Select(AccountView)));
 
-        admin.MapGet("/payment-logs", async (string? search, string? action, DateOnly? from, DateOnly? to, int? page, int? pageSize,
+        office.MapGet("/payment-logs", async (string? search, string? action, DateOnly? from, DateOnly? to, int? page, int? pageSize,
             IPaymentReadRepository repo, CancellationToken ct) =>
         {
             if (from is { } f && to is { } t && f > t) return Results.BadRequest(new { message = "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc." });

@@ -25,9 +25,9 @@ public interface IPaymentLog
 /// <summary>Emails about payments, queued in the outbox with the use case's changes.</summary>
 public interface IPaymentMessages
 {
-    /// <summary>Every active Super Admin is told that the receiving bank account changed, and by whom.</summary>
+    /// <summary>Every active Admin and Accountant is told that the receiving bank account changed, and by whom.</summary>
     Task PaymentAccountChangedAsync(string? oldAccount, string newAccount, CancellationToken cancellationToken = default);
-    /// <summary>Every active Super Admin is told that the SePay connection (token, webhook secret) changed; values masked.</summary>
+    /// <summary>Every active Admin is told that the SePay connection (token, webhook secret) changed; values masked.</summary>
     Task SepayConnectionChangedAsync(string summary, CancellationToken cancellationToken = default);
 }
 
@@ -38,8 +38,8 @@ public interface IPaymentAccountStore
 }
 
 /// <summary>
-/// Use case (Super Admin): set the bank account that receives transfers. The current account is retired (kept for history and for the
-/// requests already issued, which carry their own copy) and the new one becomes active. Logged with old and new values; Super Admins are
+/// Use case (Admin): set the bank account that receives transfers. The current account is retired (kept for history and for the
+/// requests already issued, which carry their own copy) and the new one becomes active. Logged with old and new values; Admins are
 /// emailed, because a wrong number sends customers' money elsewhere. With a SePay token the account must be one SePay watches for this system
 /// (SepayPolicy.EnsureWatched) and the holder name is taken from SePay; without a token it is saved unverified, and the log says so.
 /// </summary>
@@ -105,7 +105,7 @@ public sealed class SetPaymentAccount(IPaymentAccountStore store, IPaymentLog lo
 }
 
 /// <summary>
-/// Use case (Super Admin): check the active receiving account against SePay without re-entering it, e.g. one saved before the token was
+/// Use case (Admin): check the active receiving account against SePay without re-entering it, e.g. one saved before the token was
 /// set. The account must be one SePay watches (SepayPolicy.EnsureWatched); the holder name is corrected to SePay's and the check is logged.
 /// </summary>
 public sealed class VerifyPaymentAccount(IPaymentAccountStore store, ISepaySettingsStore sepaySettings, ISepayClient sepay, IPaymentLog log, IUnitOfWork unitOfWork)

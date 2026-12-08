@@ -446,6 +446,7 @@ public partial class WpsmDbContext : DbContext
 
             entity.Property(e => e.BaseContractValue).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.LockedAt).HasPrecision(0);
+            entity.Property(e => e.AwaitingManagerSince).HasPrecision(0);
             entity.Property(e => e.CancelledAt).HasPrecision(0);
             entity.Property(e => e.CancelReason).HasMaxLength(500);
             entity.Property(e => e.CreatedAt)

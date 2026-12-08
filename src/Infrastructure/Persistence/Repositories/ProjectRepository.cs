@@ -9,17 +9,21 @@ public sealed class ProjectRepository(WpsmDbContext db, ProjectReadModel readMod
 {
     public Task<bool> CanAccessAsync(string projectCode, int userId, string role, CancellationToken cancellationToken = default) =>
         db.WeddingProjects.AnyAsync(x => x.ProjectCode == projectCode &&
-            (role == "Admin" || role == "Manager" && (x.ManagerId == userId || x.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null)) || role == "Customer" && x.CustomerId == userId), cancellationToken);
+            (role == "Admin" || role == "Accountant" ||
+             // A Manager also reaches a project it does not yet operate while a Handover to them is still Pending (I-042):
+             // RequestHandover only moves ManagerId once accepted, so without this the target cannot open the page to accept or refuse it.
+             role == "Manager" && (x.ManagerId == userId || x.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null)
+                || db.ManagerAssignments.Any(a => a.ProjectId == x.ProjectId && a.ManagerId == userId && a.Status == ManagerAssignmentStatus.Pending))
+             || role == "Customer" && x.CustomerId == userId), cancellationToken);
 
     public async Task<IReadOnlyList<WeddingProjectView>> GetProjectsAsync(int? userId = null, string? role = null, CancellationToken cancellationToken = default)
     {
         var query = readModel.ProjectViewsQuery();
         if (role == "Customer") query = query.Where(x => x.CustomerId == userId);
-        else if (role == "Manager") query = query.Where(x => (x.ManagerId == userId || x.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null)));
+        else if (role == "Manager") query = query.Where(x => x.ManagerId == userId || x.ProjectManagers.Any(pm => pm.ManagerId == userId && pm.RemovedAt == null)
+            || db.ManagerAssignments.Any(a => a.ProjectId == x.ProjectId && a.ManagerId == userId && a.Status == ManagerAssignmentStatus.Pending));
         var projects = await query.OrderByDescending(x => x.CreatedAt).ToListAsync(cancellationToken);
-        var result = new List<WeddingProjectView>(projects.Count);
-        foreach (var item in projects) result.Add(await readModel.MapProjectAsync(item, cancellationToken));
-        return result;
+        return await readModel.MapProjectsAsync(projects, cancellationToken);
     }
 
     public async Task<WeddingProjectView?> GetProjectAsync(string projectCode, CancellationToken cancellationToken = default)

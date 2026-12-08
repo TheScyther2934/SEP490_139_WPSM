@@ -17,7 +17,7 @@ import { useAction } from "../../../hooks/useAction";
 import { adminService } from "../../../services/adminService";
 import { projectService } from "../../../services/projectService";
 import { configurationService } from "../../../services/configurationService";
-import { PATHS } from "../../../routes/paths";
+import useOfficePaths from "../../../hooks/useOfficePaths";
 import { moneyInput } from "../../../utils/format";
 
 // paymentMethod "Cash" only switches off the receipt check of the shared validation: no money is taken on this page.
@@ -41,6 +41,7 @@ const linesFromDraft = (items, combo, catalog) => (items ?? []).map((i) => {
 export default function ContractEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const paths = useOfficePaths();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -107,7 +108,7 @@ export default function ContractEditor() {
       note: form.note.trim() || null,
     };
     const saved = await run(() => (id ? adminService.updateContractDraft(id, body) : adminService.createContractDraft(body)), "Đã lưu hợp đồng nháp.");
-    if (saved) navigate(PATHS.admin.contract(saved.summary.id));
+    if (saved) navigate(paths.contract(saved.summary.id));
   };
 
   return (
@@ -128,7 +129,7 @@ export default function ContractEditor() {
               onChange={(next) => change("lines", next)} onChoosePackage={choosePackage} onEditing={(v) => change("editing", v)} disabled={locked} />
             <DraftSection form={form} errors={errors} onChange={change} minimum={minimum} ratio={policy.data?.depositRatio} managers={managers.data ?? []} disabled={locked} />
             <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-              <Button component={RouterLink} to={id ? PATHS.admin.contract(id) : PATHS.admin.contracts} disabled={busy}>Hủy</Button>
+              <Button component={RouterLink} to={id ? paths.contract(id) : paths.contracts} disabled={busy}>Hủy</Button>
               <Button id="saveDraft" variant="contained" onClick={save} disabled={busy || locked}>Lưu hợp đồng nháp</Button>
             </Stack>
           </Stack>

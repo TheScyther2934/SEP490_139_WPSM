@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { Alert, Button, Card, CardContent, Stack, Tab, Tabs, TextField } from "@mui/material";
-import { PATHS } from "../../routes/paths";
-
-const TABS = [
-  { label: "Tổng hợp", to: PATHS.admin.reports },
-  { label: "Công suất sảnh", to: PATHS.admin.hallUtilization },
-  { label: "Doanh thu thuần", to: PATHS.admin.netRevenue },
-  { label: "Phát sinh & sự kiện", to: PATHS.admin.addonStatistics },
-];
+import useOfficePaths from "../../hooks/useOfficePaths";
 
 // Report tabs + date range in one row above the charts; switching tab keeps the range.
+// Tabs stay under the signed-in role's root (/admin or /accountant): the other root's routes answer 403.
 export default function ReportFilter({ range }) {
   const { pathname } = useLocation();
+  const paths = useOfficePaths();
+  const TABS = [
+    { label: "Tổng hợp", to: paths.reports },
+    { label: "Công suất sảnh", to: paths.hallUtilization },
+    { label: "Doanh thu thuần", to: paths.netRevenue },
+    { label: "Phát sinh & sự kiện", to: paths.addonStatistics },
+  ];
   const [draft, setDraft] = useState({ from: range.from, to: range.to });
   const draftValid = draft.from && draft.to && draft.from <= draft.to;
 

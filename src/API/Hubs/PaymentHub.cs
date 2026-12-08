@@ -7,11 +7,11 @@ namespace API.Hubs;
 
 /// <summary>
 /// Real-time payment events (no polling): a deposit paid, a transfer matched, a payment problem, an event created from a paid deposit.
-/// The accountants (Admin) get every event; a customer only those of the contracts made for their account (transfer from home); a Manager
+/// Accountants and Admins get every event; a customer only those of the contracts made for their account (transfer from home); a Manager
 /// those of the contracts they will operate. The browser connects with its access token (?access_token=, read in OnMessageReceived) and
 /// reloads what it shows when an event arrives.
 /// </summary>
-[Authorize(Roles = "Admin,Customer,Manager")]
+[Authorize(Roles = "Admin,Accountant,Customer,Manager")]
 public sealed class PaymentHub : Hub
 {
     public const string Path = "/hubs/payments";
@@ -23,7 +23,8 @@ public sealed class PaymentHub : Hub
     public override async Task OnConnectedAsync()
     {
         var user = Context.User;
-        if (user?.IsInRole("Admin") == true) await Groups.AddToGroupAsync(Context.ConnectionId, Accountants);
+        // The accountants act on payments; the Admin reads the same screens, so both follow them live.
+        if (user?.IsInRole("Accountant") == true || user?.IsInRole("Admin") == true) await Groups.AddToGroupAsync(Context.ConnectionId, Accountants);
         if (int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier) ?? user?.FindFirstValue("sub"), out var userId))
             await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId));
         await base.OnConnectedAsync();

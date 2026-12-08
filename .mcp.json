@@ -6,6 +6,11 @@
       "env": {
         "DISCORD_TOKEN": "${DISCORD_TOKEN}"
       }
+    },
+    "chrome-devtools": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "chrome-devtools-mcp@1.15.0"],
+      "env": {}
     }
   }
 }

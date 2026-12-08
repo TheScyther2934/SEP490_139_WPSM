@@ -16,7 +16,7 @@ public static class PackageEndpoints
     {
         // The contract form: active combos with their active services.
         api.MapGet("/packages", async (ListPackages useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(true, ct)))
-            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin"));
+            .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
         // Every picker of a category (catalog, specification): active categories.
         api.MapGet("/service-categories", async (ListServiceCategories useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(true, ct)))
             .RequireAuthorization();

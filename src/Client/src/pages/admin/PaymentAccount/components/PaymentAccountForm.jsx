@@ -5,7 +5,7 @@ import {
 
 const digits = (v) => v.replace(/\s+/g, "");
 
-// Super Admin only: set the receiving account. The number is typed twice (form + confirmation) because a wrong digit sends money elsewhere.
+// Admin only: set the receiving account. The number is typed twice (form + confirmation) because a wrong digit sends money elsewhere.
 // With SePay connected the server checks the account is one SePay watches and takes the holder name from SePay.
 export default function PaymentAccountForm({ banks, busy, onSave, hasActive, sepayConnected }) {
   const [form, setForm] = useState({ bankBin: "", accountNumber: "", accountHolder: "" });
@@ -31,7 +31,7 @@ export default function PaymentAccountForm({ banks, busy, onSave, hasActive, sep
         <Typography variant="h6" gutterBottom>{hasActive ? "Đổi tài khoản nhận tiền" : "Nhập tài khoản nhận tiền"}</Typography>
         <Alert severity="warning" sx={{ mb: 2 }}>
           {sepayConnected ? "Chỉ lưu được tài khoản đã liên kết với SePay của hệ thống. " : "Chưa kết nối SePay: tài khoản sẽ được lưu mà không đối chiếu. "}
-          Phiếu đã phát hành vẫn giữ tài khoản cũ in trên mã QR. Mọi Super Admin sẽ nhận email báo thay đổi, và thay đổi được ghi vào nhật ký thanh toán.
+          Phiếu đã phát hành vẫn giữ tài khoản cũ in trên mã QR. Mọi Admin sẽ nhận email báo thay đổi, và thay đổi được ghi vào nhật ký thanh toán.
         </Alert>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
           <TextField id="paymentBank" select label="Ngân hàng" value={form.bankBin} onChange={set("bankBin")} sx={{ minWidth: 240 }} required>

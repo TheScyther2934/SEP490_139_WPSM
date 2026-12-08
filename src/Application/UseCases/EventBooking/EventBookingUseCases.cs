@@ -29,6 +29,8 @@ public interface IEventBookingStore
     Task<User?> FindUserByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetProjectCodesAsync(string prefix, CancellationToken cancellationToken = default);
     void Add(WeddingProject project);
+    /// <summary>The request to the chosen Manager to accept the new event (24 hours).</summary>
+    void Add(ManagerAssignment assignment);
     /// <summary>The event with its customer, when <paramref name="managerId"/> operates it (creator or active co-manager).</summary>
     Task<WeddingProject?> GetOperatedEventAsync(string projectCode, int managerId, CancellationToken cancellationToken = default);
     /// <summary>The deposit payment with its event and customer.</summary>

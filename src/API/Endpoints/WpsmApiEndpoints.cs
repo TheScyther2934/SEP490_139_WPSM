@@ -47,6 +47,9 @@ public static class WpsmApiEndpoints
         api.MapManagerPaymentEndpoints();
         api.MapPaymentAdminEndpoints();
         api.MapContractDraftEndpoints();
+        api.MapSettlementRequestEndpoints();
+        api.MapPaymentIssueEndpoints();
+        api.MapAssignmentEndpoints();
         api.MapSepayWebhookEndpoints();
         api.MapNotificationEndpoints();
         api.MapOverdueAlertEndpoints();
