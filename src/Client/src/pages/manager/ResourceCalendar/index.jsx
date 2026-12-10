@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button } from "@mui/material";
+import { Button, Stack } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import PageHeader from "../../../components/PageHeader";
 import DataState from "../../../components/DataState";
 import TextDialog from "../../../components/TextDialog";
-import CalendarFilters from "./components/CalendarFilters";
-import { AllocationTable, BookingTable } from "./components/CalendarTables";
+import CalendarToolbar from "./components/CalendarToolbar";
+import CalendarSummaryCards from "./components/CalendarSummaryCards";
+import HallGrid from "./components/HallGrid";
+import ResourceGrid from "./components/ResourceGrid";
+import MonthCalendar from "./components/MonthCalendar";
+import UsageDialog from "./components/UsageDialog";
 import AllocationDialog from "./components/AllocationDialog";
 import ResourceStatusList from "./components/ResourceStatusList";
 import { useAsync } from "../../../hooks/useAsync";
@@ -16,32 +20,83 @@ import { projectService } from "../../../services/projectService";
 import { PATHS } from "../../../routes/paths";
 import { isoDate } from "../../../utils/format";
 
-// M-21 (UC-25, UC-26): hall bookings and shared-resource allocations; conflicts are checked on save.
+// Fixed by CK_Resources_Type (InitialPostgresExtras.cs); used for the toolbar's resource-type filter.
+const RESOURCE_TYPES = ["Audio", "Follow Light", "Decor Frame", "Technician", "Kitchen"];
+
+const addDays = (iso, amount) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + amount); return isoDate(d); };
+const addMonths = (iso, amount) => { const d = new Date(`${iso}T00:00:00`); d.setMonth(d.getMonth() + amount); return isoDate(d); };
+
+// The Day/Week/Month period containing `anchor` (SDS M-21: "browse ... across Day, Week, and Month views").
+function periodOf(view, anchor) {
+  if (view === "day") return { from: anchor, to: anchor };
+  if (view === "month") {
+    const d = new Date(`${anchor}T00:00:00`);
+    return { from: isoDate(new Date(d.getFullYear(), d.getMonth(), 1)), to: isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0)) };
+  }
+  const d = new Date(`${anchor}T00:00:00`);
+  const monday = addDays(anchor, -((d.getDay() + 6) % 7));
+  return { from: monday, to: addDays(monday, 6) };
+}
+function daysOf(from, to) {
+  const days = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  return days;
+}
+
+// M-21 (UC-25, UC-26, UC-47): hall grid and shared-resource grid by Day/Week/Month; capacity conflicts highlighted red,
+// re-checked whenever an allocation is saved.
 export default function ResourceCalendar() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const today = new Date();
-  const filters = {
-    from: params.get("from") || isoDate(today),
-    to: params.get("to") || isoDate(new Date(today.getTime() + 13 * 86400000)),
-    hallId: params.get("hallId") || "",
-    type: params.get("type") || "",
-  };
+  const today = isoDate(new Date());
+  const view = params.get("view") || "week";
+  const anchor = params.get("date") || today;
+  const hallId = params.get("hall") || "";
+  const type = params.get("type") || "";
+  const onlyConflicts = params.get("conflicts") === "1";
+  const range = periodOf(view, anchor);
+  const days = daysOf(range.from, range.to);
+
   const changeFilters = (patch) => {
-    const next = { ...filters, ...patch };
+    const next = { view, date: anchor, hall: hallId, type, conflicts: onlyConflicts ? "1" : "", ...patch };
     setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { replace: true });
   };
-  const calendar = useAsync(() => resourceService.calendar({ ...filters, hallId: filters.hallId || undefined, type: filters.type || undefined }),
-    [filters.from, filters.to, filters.hallId, filters.type]);
+  const onStep = (direction) => changeFilters({ date: view === "month" ? addMonths(anchor, direction) : addDays(anchor, direction * (view === "week" ? 7 : 1)) });
+  const onToday = () => changeFilters({ date: today });
+
+  // Resource type is filtered client-side (below) so the toolbar's per-type totals stay accurate however it is set.
+  const calendar = useAsync(() => resourceService.calendar({ from: range.from, to: range.to, hallId: hallId || undefined }), [range.from, range.to, hallId]);
   const lookups = useAsync(() => Promise.all([projectService.getHalls(), projectService.getProjects()]));
   const [halls, projects] = lookups.data ?? [[], []];
   const { busy, run } = useAction();
   const [editing, setEditing] = useState(null);
   const [conflict, setConflict] = useState(null);
   const [releasing, setReleasing] = useState(null);
-  const [reporting, setReporting] = useState(null); // { resourceId, name, broken }
+  const [reporting, setReporting] = useState(null);
+  const [usage, setUsage] = useState(null); // { lane, date }
 
-  const open = (initial) => { setConflict(null); setEditing(initial ?? {}); };
+  const allResources = calendar.data?.resources ?? [];
+  const allAllocations = calendar.data?.allocations ?? [];
+  const allLanes = calendar.data?.lanes ?? [];
+  const bookings = calendar.data?.bookings ?? [];
+  const resources = type ? allResources.filter((r) => r.type === type) : allResources;
+  const lanes = type ? allLanes.filter((l) => l.type === type) : allLanes;
+  const visibleHalls = hallId ? halls.filter((h) => String(h.hallId) === hallId) : halls;
+  const conflictCount = lanes.filter((l) => l.usages.some((u) => u.hasConflict)).length;
+  const types = useMemo(() => RESOURCE_TYPES.map((t) => ({
+    type: t, label: t, totalQuantity: allResources.filter((r) => r.type === t).reduce((sum, r) => sum + r.totalQuantity, 0),
+  })), [allResources]);
+  const summary = useMemo(() => {
+    const totalSlots = halls.reduce((sum, h) => sum + h.slots.length, 0) * (days.length || 1);
+    return {
+      events: bookings.length, bookedSlots: bookings.length, availableSlots: totalSlots,
+      hallUtilization: totalSlots ? (bookings.length / totalSlots) * 100 : 0,
+      allocations: allAllocations.length, pendingExceptions: allAllocations.filter((a) => a.exceptionStatus === "Pending").length,
+      conflicts: conflictCount,
+    };
+  }, [halls, bookings, allAllocations, conflictCount, days.length]);
+
+  const open = (initial) => { setConflict(null); setUsage(null); setEditing(initial ?? {}); };
   const save = async (body) => {
     const result = await run(() => (editing.allocationId ? resourceService.update(editing.allocationId, body) : resourceService.allocate(body)));
     if (!result) return;
@@ -67,18 +122,36 @@ export default function ResourceCalendar() {
     <>
       <PageHeader code="M-21" title="Lịch tài nguyên"
         actions={<Button variant="contained" startIcon={<AddIcon />} onClick={() => open(null)} disabled={!calendar.data}>Phân bổ tài nguyên</Button>} />
-      <CalendarFilters filters={filters} halls={halls} onChange={changeFilters} />
+      <CalendarToolbar view={view} range={range} halls={halls} types={types} filters={{ hallId, type, onlyConflicts }}
+        conflictCount={conflictCount} onChange={changeFilters} onStep={onStep} onToday={onToday} />
       <DataState loading={calendar.loading} error={calendar.error} onRetry={calendar.reload}>
         {calendar.data && (
           <>
-            <BookingTable bookings={calendar.data.bookings} />
-            <ResourceStatusList resources={calendar.data.resources} busy={busy}
+            <CalendarSummaryCards summary={summary} />
+            {view === "month" ? (
+              <MonthCalendar range={range} days={days} bookings={bookings} lanes={lanes} anchor={anchor}
+                onSelectDay={(day) => changeFilters({ view: "day", date: day })} />
+            ) : (
+              <Stack spacing={2}>
+                <HallGrid halls={visibleHalls} bookings={bookings} days={days} view={view}
+                  onSelectProject={(booking) => open({ projectCode: booking.projectCode })} />
+                <ResourceGrid lanes={lanes} days={days} view={view} onlyConflicts={onlyConflicts}
+                  onOpenUsage={(lane, date) => setUsage({ lane, date })} />
+              </Stack>
+            )}
+            <ResourceStatusList resources={resources} busy={busy}
               onReportIssue={(r, broken) => setReporting({ resourceId: r.resourceId, name: r.name, broken })} />
-            <AllocationTable resources={calendar.data.resources} allocations={calendar.data.allocations}
-              onEdit={(a) => open({ ...a })} onRelease={setReleasing} />
           </>
         )}
       </DataState>
+      <UsageDialog open={!!usage} lane={usage?.lane} date={usage?.date} onClose={() => setUsage(null)}
+        onAllocate={() => open({
+          resourceId: usage.lane.resourceId,
+          // AllocationDialog's toLocalInput expects a real UTC timestamp like the API sends, not a naive local string
+          // (it would otherwise shift the displayed time by the browser's timezone offset a second time).
+          startTime: new Date(`${usage.date}T08:00:00`).toISOString(), endTime: new Date(`${usage.date}T17:00:00`).toISOString(),
+        })}
+        onEdit={(a) => open({ ...a })} onRelease={setReleasing} />
       <AllocationDialog open={!!editing} resources={calendar.data?.resources ?? []} projects={activeProjects} initial={editing} conflict={conflict}
         busy={busy} onClose={() => setEditing(null)} onSave={save} onRequestException={requestException} />
       <TextDialog open={!!releasing} title="Giải phóng tài nguyên" busy={busy} confirmText="Giải phóng" color="error"

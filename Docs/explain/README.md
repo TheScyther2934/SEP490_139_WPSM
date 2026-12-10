@@ -9,6 +9,7 @@ Mỗi chức năng có một file, viết theo `_TEMPLATE.md`.
 | HALLS-ACCOUNTANT-ACCESS | Bỏ cột "Sự kiện sắp tới" ở Quản lý sảnh tiệc; Kế toán xem được Sảnh tiệc (chỉ đọc) | [HALLS-ACCOUNTANT-ACCESS.md](HALLS-ACCOUNTANT-ACCESS.md) |
 | ACC-CATALOG-ACCESS | Cho Kế toán xem Catalog/Packages/PriceFrames | [ACC-CATALOG-ACCESS.md](ACC-CATALOG-ACCESS.md) |
 | RESOURCE-STATUS | Trạng thái thiết bị/tài nguyên + quản lý CRUD | [RESOURCE-STATUS.md](RESOURCE-STATUS.md) |
+| RESOURCE-GRID | Lưới Lịch tài nguyên theo Day/Week/Month (sảnh×ca×ngày, tài nguyên×ngày tô đỏ/vàng) | [RESOURCE-GRID.md](RESOURCE-GRID.md) |
 | M-05 | Đặc tả và chốt baseline | [m05-specification-freeze.md](m05-specification-freeze.md) |
 | C-02 | Hợp đồng và đặc tả của khách | [c02-customer-baseline.md](c02-customer-baseline.md) |
 | C-09 | Phụ lục hợp đồng | [c09-contract-addendum.md](c09-contract-addendum.md) |

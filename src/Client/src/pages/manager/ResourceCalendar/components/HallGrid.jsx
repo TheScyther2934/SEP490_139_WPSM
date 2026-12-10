@@ -49,7 +49,7 @@ export default function HallGrid({ halls, bookings, days, view, onSelectProject 
                           <Box role="button" tabIndex={0} onClick={() => onSelectProject(booking)}
                             onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onSelectProject(booking); }}
                             sx={{ cursor: "pointer", border: 1, borderColor: "divider", borderRadius: 2, p: 1, bgcolor: "background.paper", "&:hover": { borderColor: "primary.main" } }}>
-                            <Typography variant="caption" fontWeight={700} color="primary">{booking.code}</Typography>
+                            <Typography variant="caption" fontWeight={700} color="primary">{booking.projectCode}</Typography>
                             <Typography variant="body2" noWrap title={booking.coupleName} sx={{ maxWidth: 190, mx: "auto" }}>{booking.coupleName}</Typography>
                             {view === "day" && <Typography variant="caption" color="text.secondary" component="p">Khách hàng · {dateVi(booking.eventDate)}</Typography>}
                             <Box sx={{ mt: 0.5 }}><StatusChip kind="project" status={booking.status} /></Box>

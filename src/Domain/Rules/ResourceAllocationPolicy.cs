@@ -26,6 +26,9 @@ public static class ResourceAllocationPolicy
 
     public static bool Overlaps(DateTime startA, DateTime endA, DateTime startB, DateTime endB) => startA < endB && startB < endA;
 
+    /// <summary>Committed quantity (Reserved + Exception Approved) exceeds the resource's total (GBR-09); highlights a day red in the grid.</summary>
+    public static bool IsOverCapacity(int committedQuantity, int totalQuantity) => committedQuantity > totalQuantity;
+
     /// <summary>Quantity and time range of an allocation request, checked before any database lookup but the resource.</summary>
     public static void ValidateRequest(int quantity, DateTime start, DateTime end)
     {

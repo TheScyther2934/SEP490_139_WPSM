@@ -11,6 +11,7 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | ACC-CATALOG-ACCESS | Cho Kế toán xem Catalog/Packages/PriceFrames | ⚠️ Xong code, chờ test thật | 60% | 1 | | [ACC-CATALOG-ACCESS.md](ACC-CATALOG-ACCESS.md) |
 | HALLS-ACCOUNTANT-ACCESS | Bỏ cột "Sự kiện sắp tới"; Kế toán xem được Sảnh tiệc (chỉ đọc) | ⚠️ Xong code, chờ test thật | 80% | 0.5 | 2026-12-10 | [HALLS-ACCOUNTANT-ACCESS.md](HALLS-ACCOUNTANT-ACCESS.md) |
 | RESOURCE-STATUS | Trạng thái thiết bị/tài nguyên + quản lý CRUD | ⚠️ Xong code, chờ migration | 60% | 2 | | [RESOURCE-STATUS.md](RESOURCE-STATUS.md) |
+| RESOURCE-GRID | Dựng lại lưới Lịch tài nguyên (M-21/M-22) theo SDS | ⚠️ Xong code, chưa test tay | 60% | | 2026-12-10 | [RESOURCE-GRID.md](RESOURCE-GRID.md) |
 | M-05 | Specification Editor & Freeze Baseline | ✅ Xong | 100% | 4 | 2026-10-30 | [M-05.md](M-05.md) |
 | C-02 | Baseline & Detailed Specification - Customer | ✅ Xong | 100% | 1 | 2026-10-31 | [C-02.md](C-02.md) |
 | C-09 | Contract Addendum (làm thêm theo yêu cầu) | ⚠️ Xong màn hình | 80% | 2 | 2026-10-31 | [C-09.md](C-09.md) |
