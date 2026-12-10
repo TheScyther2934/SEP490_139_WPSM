@@ -14,10 +14,13 @@ import { useAction } from "../../../hooks/useAction";
 import { adminService } from "../../../services/adminService";
 import { notify } from "../../../store/notifySlice";
 import { errorMessage } from "../../../utils/format";
+import { useIsAccountant } from "../../../hooks/useOfficePaths";
 
 // A-20 hall management (outside the SRS): list, add, edit (name, guests, price, slots), turn off / on. Halls are never deleted.
+// The Accountant only reads this screen (same pattern as Catalog, ACC-CATALOG-ACCESS): the Admin is the only one who adds or edits.
 export default function Halls() {
   const dispatch = useDispatch();
+  const readOnly = useIsAccountant();
   const [params, setParams] = useSearchParams();
   const { data, loading, error, reload, setData } = useAsync(() => adminService.getHalls());
   const [editing, setEditing] = useState(undefined);
@@ -80,14 +83,14 @@ export default function Halls() {
             <MenuItem value="inactive">Ngừng hoạt động</MenuItem>
           </TextField>
           <Box sx={{ flex: 1 }} />
-          <Button id="addHall" variant="contained" startIcon={<AddIcon />} onClick={() => setEditing(null)} sx={{ px: 3, py: 1 }}>Thêm sảnh</Button>
+          {!readOnly && <Button id="addHall" variant="contained" startIcon={<AddIcon />} onClick={() => setEditing(null)} sx={{ px: 3, py: 1 }}>Thêm sảnh</Button>}
         </Stack>
         <DataState loading={loading} error={error} onRetry={reload}>
-          {data && <HallTable items={items} busy={busy} onEdit={setEditing} onToggle={setToggling} />}
+          {data && <HallTable items={items} busy={busy} onEdit={setEditing} onToggle={setToggling} readOnly={readOnly} />}
         </DataState>
       </Card>
-      <HallDialog open={editing !== undefined} initial={editing} onClose={() => setEditing(undefined)} onSave={save} />
-      <HallConfirmDialog hall={toggling} busy={busy} onClose={() => setToggling(null)} onConfirm={confirmStatus} />
+      {!readOnly && <HallDialog open={editing !== undefined} initial={editing} onClose={() => setEditing(undefined)} onSave={save} />}
+      {!readOnly && <HallConfirmDialog hall={toggling} busy={busy} onClose={() => setToggling(null)} onConfirm={confirmStatus} />}
     </>
   );
 }

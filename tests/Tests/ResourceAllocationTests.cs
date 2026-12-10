@@ -103,8 +103,8 @@ public sealed class ResourceAllocationTests
         _db.Halls.Add(TestFixtures.NewHall());
         _db.Slots.Add(TestFixtures.NewSlot());
         _db.Resources.AddRange(
-            new Resource { ResourceId = AudioId, Name = "Dàn âm thanh JBL", Type = "Audio", TotalQuantity = 10 },
-            new Resource { ResourceId = LightId, Name = "Đèn follow", Type = "Follow Light", TotalQuantity = 4 });
+            new Resource { ResourceId = AudioId, Name = "Dàn âm thanh JBL", Type = "Audio", TotalQuantity = 10, Status = "Active" },
+            new Resource { ResourceId = LightId, Name = "Đèn follow", Type = "Follow Light", TotalQuantity = 4, Status = "Active" });
         _db.WeddingProjects.AddRange(
             TestFixtures.NewProject(14, "WPSM-2026-014", 1, ManagerId, eventDate: _eventDate, status: "Locked", frozen: true),
             TestFixtures.NewProject(15, "WPSM-2026-015", 1, ManagerId, eventDate: _eventDate, status: "Locked", frozen: true),

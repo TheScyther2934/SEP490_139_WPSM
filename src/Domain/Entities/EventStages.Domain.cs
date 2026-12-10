@@ -16,9 +16,9 @@ public partial class StageNote
 
 public partial class SupplierEvidence
 {
-    public static SupplierEvidence Attach(int projectId, int? specItemId, string supplier, string evidenceType, Guid fileId, string? note, int userId, DateTime nowUtc) => new()
+    public static SupplierEvidence Attach(int projectId, int? specItemId, int? addonItemId, string supplier, string evidenceType, Guid fileId, string? note, int userId, DateTime nowUtc) => new()
     {
-        ProjectId = projectId, SpecItemId = specItemId, SupplierName = supplier, EvidenceType = evidenceType,
+        ProjectId = projectId, SpecItemId = specItemId, AddonItemId = addonItemId, SupplierName = supplier, EvidenceType = evidenceType,
         FileId = fileId, Note = note, UploadedBy = userId, UploadedAt = nowUtc
     };
 }
@@ -45,9 +45,19 @@ public partial class WeddingProject
         foreach (var allocation in ResourceAllocations.Where(a => a.Status != ResourceAllocationPolicy.Released)) allocation.Release();
     }
 
-    /// <summary>Locked services booked from an outside supplier that still have no evidence. Needs SpecItems (with CatalogItem) and SupplierEvidences.</summary>
-    public IReadOnlyList<string> ServicesMissingSupplierEvidence() =>
-        SpecItems.Where(s => s.CatalogItem.RequiresSupplier && SupplierEvidences.All(e => e.SpecItemId != s.SpecItemId)).Select(s => s.CatalogItem.Name).ToList();
+    /// <summary>
+    /// Locked services booked from an outside supplier that still have no evidence, from the service list and from confirmed
+    /// addon contracts (I-044). Needs SpecItems (with CatalogItem), AddonContracts.Items (with CatalogItem) and SupplierEvidences.
+    /// </summary>
+    public IReadOnlyList<string> ServicesMissingSupplierEvidence()
+    {
+        var fromSpec = SpecItems.Where(s => s.CatalogItem.RequiresSupplier && SupplierEvidences.All(e => e.SpecItemId != s.SpecItemId))
+            .Select(s => s.CatalogItem.Name);
+        var fromAddons = AddonContracts.Where(a => a.Status == AddonContractPolicy.Confirmed).SelectMany(a => a.Items)
+            .Where(i => i.CatalogItem is { RequiresSupplier: true } && SupplierEvidences.All(e => e.AddonItemId != i.AddonItemId))
+            .Select(i => i.CatalogItem!.Name);
+        return fromSpec.Concat(fromAddons).ToList();
+    }
 
     /// <summary>
     /// Stage 2: the service lines become exactly the adjusted ones (checked by EventStagePolicy) and the total follows. Needs SpecItems

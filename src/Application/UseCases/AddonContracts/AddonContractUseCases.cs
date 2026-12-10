@@ -1,5 +1,6 @@
 using Application.Persistence;
 using Domain.Rules;
+using Domain.Services;
 
 namespace Application.UseCases.AddonContracts;
 
@@ -13,6 +14,9 @@ public interface IAddonContractStore
     Task<bool> IsSettlementPaidAsync(int projectId, CancellationToken cancellationToken = default);
     /// <summary>True when every catalog item given exists and is active.</summary>
     Task<bool> AreCatalogItemsActiveAsync(IReadOnlyCollection<int> catalogItemIds, CancellationToken cancellationToken = default);
+    /// <summary>Catalog services by id: name and the price frame in force today (null when the service has none).</summary>
+    Task<IReadOnlyDictionary<int, (string Name, decimal? Min, decimal? Max)>> GetServicesWithFramesAsync(IReadOnlyCollection<int> catalogItemIds,
+        DateOnly todayVn, CancellationToken cancellationToken = default);
     /// <summary>Stages a new contract waiting for the customer; returns its code (PS-{event}-{n}).</summary>
     Task<string> StageNewAsync(EventParty party, string title, string? note, IReadOnlyList<AddonLine> lines, int createdBy, DateTime now, CancellationToken cancellationToken = default);
     Task<AddonContractState?> GetAsync(string eventCode, string addonCode, CancellationToken cancellationToken = default);
@@ -39,6 +43,17 @@ public sealed class CreateAddonContract(IAddonContractStore store, IAddonContrac
         var catalogIds = lines.Where(l => l.CatalogItemId is not null).Select(l => l.CatalogItemId!.Value).Distinct().ToList();
         if (catalogIds.Count > 0 && !await store.AreCatalogItemsActiveAsync(catalogIds, cancellationToken))
             throw new BusinessRuleException("Có dịch vụ không còn hoạt động trong bảng dịch vụ.");
+        if (catalogIds.Count > 0)
+        {
+            // Same price-frame check as stage 1 (booking) and stage 2 (EnsureWithinFrame): an addon line tied to a catalog
+            // service must not be priced far outside its frame either (I-047).
+            var services = await store.GetServicesWithFramesAsync(catalogIds, VietnamTime.GetVietnamToday(), cancellationToken);
+            foreach (var line in lines.Where(l => l.CatalogItemId is not null))
+            {
+                var (name, min, max) = services[line.CatalogItemId!.Value];
+                EventStagePolicy.EnsureWithinFrame(name, line.UnitPrice, min, max);
+            }
+        }
 
         var note = string.IsNullOrWhiteSpace(command.Note) ? null : command.Note.Trim();
         var code = await store.StageNewAsync(party, title, note, lines, userId, DateTime.UtcNow, cancellationToken);

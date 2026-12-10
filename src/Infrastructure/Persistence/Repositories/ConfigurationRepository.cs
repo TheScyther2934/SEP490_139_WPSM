@@ -16,11 +16,13 @@ public sealed class ConfigurationRepository(WpsmDbContext db) : IConfigurationRe
         var frames = (await db.PriceFrames.AsNoTracking().Where(x => x.EffectiveFrom <= today).OrderByDescending(x => x.EffectiveFrom)
                 .ToListAsync(cancellationToken))
             .GroupBy(x => x.ItemId).ToDictionary(g => g.Key, g => g.First());
+        var supplierNames = await db.Suppliers.AsNoTracking().ToDictionaryAsync(x => x.SupplierId, x => x.Name, cancellationToken);
         return items.Select(x =>
         {
             var frame = frames.GetValueOrDefault(x.ItemId);
+            var supplierName = x.SupplierId is int supplierId ? supplierNames.GetValueOrDefault(supplierId) : null;
             return new CatalogItemView(x.ItemId.ToString(), x.Name, WpsmCategoryNames.ToDisplay(x.Category), x.Unit, x.DefaultPrice, x.Status == "Active",
-                x.RequiresSupplier, frame?.MinPrice, frame?.MaxPrice);
+                x.RequiresSupplier, frame?.MinPrice, frame?.MaxPrice, x.SupplierId, supplierName);
         }).ToList();
     }
 

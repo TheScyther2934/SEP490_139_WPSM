@@ -58,9 +58,16 @@ public partial class WpsmDbContext
 
     public virtual DbSet<ContractDraft> ContractDrafts { get; set; }
 
+    public virtual DbSet<CoordinationTaskRule> CoordinationTaskRules { get; set; }
+
+    public virtual DbSet<Supplier> Suppliers { get; set; }
+
+    public virtual DbSet<SupplierPayment> SupplierPayments { get; set; }
+
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
         MapPayments(modelBuilder);
+        MapSuppliers(modelBuilder);
 
         modelBuilder.Entity<ProjectManager>(entity =>
         {
@@ -181,6 +188,8 @@ public partial class WpsmDbContext
     private static void ConfigureEventFlow(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<ServiceCatalogItem>(entity => entity.Property(e => e.RequiresSupplier).HasDefaultValue(false));
+        modelBuilder.Entity<ServiceCatalogItem>()
+            .HasOne(e => e.Supplier).WithMany(s => s.CatalogItems).HasForeignKey(e => e.SupplierId).OnDelete(DeleteBehavior.ClientSetNull);
 
         modelBuilder.Entity<WeddingProject>(entity =>
             entity.HasOne<User>().WithMany().HasForeignKey(d => d.CancelledBy).OnDelete(DeleteBehavior.ClientSetNull).HasConstraintName("FK_Projects_CancelledBy"));
@@ -291,6 +300,7 @@ public partial class WpsmDbContext
             entity.Property(e => e.UploadedAt).HasPrecision(0).HasDefaultValueSql(UtcNowSql);
             entity.HasOne(d => d.Project).WithMany(p => p.SupplierEvidences).HasForeignKey(d => d.ProjectId).OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne(d => d.SpecItem).WithMany().HasForeignKey(d => d.SpecItemId).OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne(d => d.AddonItem).WithMany().HasForeignKey(d => d.AddonItemId).OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne(d => d.File).WithMany().HasForeignKey(d => d.FileId).OnDelete(DeleteBehavior.ClientSetNull);
             entity.HasOne(d => d.UploadedByNavigation).WithMany().HasForeignKey(d => d.UploadedBy).OnDelete(DeleteBehavior.ClientSetNull);
         });
@@ -318,6 +328,23 @@ public partial class WpsmDbContext
         });
         modelBuilder.Entity<ServiceCatalogItem>()
             .HasOne<ServiceCategory>().WithMany().HasForeignKey(e => e.Category).HasPrincipalKey(c => c.Code).OnDelete(DeleteBehavior.ClientSetNull);
+
+        // Admin-configured task-generation rules (replaces the hard-coded CoordinationPlan.Rules dictionary).
+        modelBuilder.Entity<CoordinationTaskRule>(entity =>
+        {
+            entity.ToTable("CoordinationTaskRules", t =>
+            {
+                t.HasCheckConstraint("CK_CoordinationTaskRules_Department", "\"Department\" IN ('Kitchen','Service','Decor','Tech-MC')");
+                t.HasCheckConstraint("CK_CoordinationTaskRules_SortOrder", "\"SortOrder\" BETWEEN 0 AND 99");
+                t.HasCheckConstraint("CK_CoordinationTaskRules_Timing",
+                    "(\"DayOffset\" IS NOT NULL AND \"AtTime\" IS NOT NULL AND \"MinutesBeforeSlot\" IS NULL) OR (\"DayOffset\" IS NULL AND \"AtTime\" IS NULL AND \"MinutesBeforeSlot\" IS NOT NULL)");
+            });
+            entity.HasKey(e => e.RuleId);
+            entity.Property(e => e.Category).HasMaxLength(30);
+            entity.Property(e => e.TaskName).HasMaxLength(200);
+            entity.Property(e => e.Department).HasMaxLength(20);
+            entity.HasOne<ServiceCategory>().WithMany().HasForeignKey(e => e.Category).HasPrincipalKey(c => c.Code).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<ServicePackageItem>(entity =>
         {

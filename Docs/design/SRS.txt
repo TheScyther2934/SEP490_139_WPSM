@@ -1,0 +1,2905 @@
+﻿ 
+ 
+ 
+ 
+ 
+CAPSTONE PROJECT REPORT
+Report 3 – Software Requirement Specification
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+        – Hanoi, October 2026 –
+Table of Contents
+ TOC \h \u \z \t "Heading 1,1,Heading 2,2,Heading 3,3,"Change Log	3
+Definition and Acronyms	3
+I. Overall Requirements	5
+1. Context Diagram	5
+2. Main Business Flow	7
+3. Conceptual Data Model	13
+4. User Requirements	21
+5. System Functionalities	30
+II. Use Case Specifications	37
+1. Authentication	38
+2. Contract Baseline and Specification (FE-01, FE-02)	38
+3. Change Request and Cost Impact (FE-05, FE-06)	40
+4. Resource Calendar (FE-07)	43
+5. Banquet Event Order (FE-04)	43
+6. Day-of Operations and Overdue Alert (FE-08, FE-09)	45
+7. Payment and Settlement (FE-10)	46
+8. Rating and Complaint (FE-11)	47
+9. Administration and Exceptions (FE-13, FE-06, FE-07)	49
+III. Functional Requirements	51
+1. Authentication and Common	51
+2. Contract Baseline and Specification	55
+3. Master Roadmap and Dashboards	62
+4. Change Request and Cost Impact	65
+5. Resource Calendar	74
+6. Banquet Event Order	76
+7. Day-of Operations and Overdue Alert	78
+8. Payment and Settlement	82
+9. Rating and Complaint	86
+10. Venue Administration and Executive Dashboard	91
+11. Background Job Inventory	102
+12. External API Inventory	104
+IV. Non-Functional Requirements	105
+1. External Interfaces	105
+2. Quality Attributes	106
+V. Requirement Appendix	108
+1. Business Rules	108
+2. System Messages	111
+3. Other Requirements	113
+ 
+Change Log
+Date
+ | A*
+M, D
+ | In charge
+ | Change Description
+2/10/2026
+ | A
+ | Nguyễn Văn Đức
+ | Initial SRS structure and Report 1/2 baseline mapping.
+5/10/2026
+ | M
+ | All members
+ | Completed actors, business flows, data model, use cases and functional requirements.
+7/10/2026
+ | M
+ | All members
+ | Baseline SRS for SDS and implementation.
+9/10/2026
+ | M
+ | All members
+ | Update document format and fix conflicts between reports
+23/10/2026
+ | M
+ | All members
+ | Change the scope of project to post-contract wedding operations for a single multi-hall wedding venue
+ *A - Added M - Modified D - Deleted
+Definition and Acronyms
+Term
+ | Definition
+WPSM
+ | Wedding Planning and Service Management – the post-contract banquet execution and service management platform for a single multi-hall wedding venue.
+Customer
+ | The engaged couple or their authorized representative; logs in after contract signing to track the roadmap, approve CRs, view proof photos, rate services and file complaints.
+Manager
+ | Venue Operations Manager; the single operating role that initializes the baseline, negotiates CRs, schedules resources, freezes the BEO, runs event-day tasks and records payments. Technicians, kitchen and vendors have no login.
+Admin
+ | Venue Executive Administrator; configures the catalog, PriceFrames and policies, monitors dashboards and resolves escalations.
+RBAC
+ | Role-Based Access Control – access rights enforced across the three roles: Customer, Manager, Admin.
+Wedding Project
+ | The post-contract record of one wedding, created at baseline initialization; the root of all project data.
+NRD
+ | Non-Refundable Deposit – paid offline by the Customer when signing the physical contract; required to initialize the Wedding Project.
+Contract Baseline
+ | The legally binding physical contract digitized at initialization; immutable reference for Hall, Slot, Event Date and Base Contract Value.
+Original Material Baseline
+ | The frozen detailed specification (Spec Items, version 1) entered by the Manager; changed only through approved CRs.
+Spec Item
+ | One line of the detailed material and service specification (catalog item, description, quantity, unit price).
+Core Combo
+ | Mandatory baseline services of a main reception: Hall, Catering, Stage Decor, MC, AV.
+AV
+ | Audiovisual: sound, microphones, lighting, follow lights, LED screens.
+Hall / Slot
+ | A banquet hall of the venue / a bookable time window (Lunch or Evening) of a hall on a given date.
+Master Roadmap
+ | Unified countdown checklist (T-90, T-30, T-7, Event Day) for Customer and Manager; the Single Source of Truth for task tracking.
+T-n
+ | n calendar days before the event date (e.g., T-30). T-90m / T-60m on the event day mean 90 / 60 minutes before the event start.
+CR
+ | Change Request – a digital ticket to propose, negotiate and approve post-signing modifications (menu, decor, table count, script).
+Cost Impact
+ | Surcharge or deduction of a CR plus the T-day penalty fee, calculated by rule (no AI).
+ 
+ 
+I. Overall Requirements
+1. Context Diagram
+WPSM is a responsive web application that digitizes post-contract wedding operations for a single multi-hall wedding venue. The system starts from a legally signed physical contract backed by a Non-Refundable Deposit (NRD) and manages everything that follows: contract baseline, detailed specification, Master Roadmap, Change Requests (CR), multi-hall resource scheduling, Banquet Event Order (BEO) freezing, day-of execution with photo proof, payment milestones, ratings and complaints.
+The system boundary is shown below. Three human actors (Customer, Manager, Admin) and two external services (File Service, Email Service) interact with WPSM.
+ 
+External entities
+Entity
+ | Type
+ | Description
+Customer
+ | Human actor
+ | The engaged couple or their authorized representative; uses the web portal after the contract is signed.
+Manager
+ | Human actor
+ | Venue Operations Manager; the single operating role for contract initialization, CR negotiation, resource scheduling, BEO, day-of execution and payments.
+Admin
+ | Human actor
+ | Venue Executive Administrator; configures catalog, PriceFrames and policies, monitors dashboards, resolves escalations.
+File Service
+ | External system
+ | Stores uploaded files, images and generated PDFs (NRD receipts, proof photos, addenda, BEO sheets) and returns stored URLs.
+Email Service
+ | External system
+ | Delivers credential emails, reminders and alerts and reports delivery status.
+Data flows
+Flow
+ | Data exchanged
+Customer → WPSM
+ | Login; requests to view specification and roadmap; create CR ticket; approve / reject CR; service ratings; complaint tickets
+WPSM → Customer
+ | Credentials; Master Roadmap and countdown; cost impact and contract addendum; payment status; proof-of-execution photos
+Manager → WPSM
+ | Contract baseline and NRD receipt; specification; CR negotiation; BEO approval; proof photos; payment records; complaint replies
+WPSM → Manager
+ | Roadmap tasks and balances; CR cost calculation; resource conflicts; overdue alerts; BEO PDFs
+Admin → WPSM
+ | Service catalog; PriceFrames; NRD and CR T-day policies; exception approvals
+WPSM → Admin
+ | Executive dashboard; live proof-photo feed; overdue alerts; escalated complaints
+WPSM → File Service
+ | Files, images, PDFs
+File Service → WPSM
+ | Stored file URLs
+WPSM → Email Service
+ | Credential emails, reminders and alerts
+Email Service → WPSM
+ | Delivery status
+2. Main Business Flow
+The business flows below are modeled as swimlane diagrams. BF-01 is the end-to-end flow; BF-02 to BF-09 are the detailed sub-flows it relies on.
+2.1 End-to-End Post-Contract Wedding Management (BF-01)
+[Insert Figure 2 – Main Business Flow (draw.io page “2. Main Business Flow”)]
+ 
+Trigger: The Customer signs the physical contract and pays the NRD offline. End condition: The final settlement is issued and the Customer’s ratings/complaints have been stored or resolved (project closed). Lanes: Admin, Customer, Manager, System (WPSM).
+1.       Admin has configured the service catalog, PriceFrames, NRD ratio and CR T-day policies; these apply to every project.
+2.       Manager inputs the contract baseline (hall, slot, date, base value) and the NRD receipt; the System initializes the Wedding Project in Active Baseline state and sends credentials to the Customer.
+3.       Customer logs in to view the baseline, specification and roadmap; Manager enters the detailed material specification and freezes the baseline; the System generates the Master Roadmap (T-90, T-30, T-7, Event Day).
+4.       When a change is needed, a CR ticket is created and negotiated; the System calculates the cost impact, generates a Contract Addendum after both parties approve, and drafts a BEO revision.
+5.       At T-30 the Customer pays the second installment offline; the Manager records it and the System updates the balance.
+6.       At T-7 the Manager approves and freezes the BEO; the System generates department PDFs, flags a Stale BEO if a later CR changes the scope, and checks hall resource conflicts.
+7.       On the event day the Manager executes tasks and uploads 1–3 proof photos; the Customer views them live; the System raises an Overdue alert when a deadline is missed and escalates it to the Admin dashboard.
+8.       After the event the Manager records the final settlement and issues the receipt.
+9.       The Customer rates services or files a complaint; the Manager resolves it or escalates it to the Admin.
+2.2 Contract Baseline and Specification Freeze (BF-02)
+[Insert Figure 3 – Sub-flow 16: Contract Baseline and Specification Freeze]
+ 
+Trigger: The Customer signs the physical contract and pays the NRD offline. End condition: The Original Material Baseline is frozen, the Master Roadmap is generated and visible to the Customer.
+1.       Manager inputs hall, slot, event date and base contract value; the System checks hall/slot availability.
+2.       If the slot is not available, the Manager chooses another hall or slot and re-checks. If available, the Manager attaches the NRD receipt.
+3.       The System initializes the Wedding Project (Active Baseline) and emails credentials to the Customer.
+4.       The Manager enters the detailed material and service specification; the System freezes the Original Material Baseline and generates the Master Roadmap.
+5.       The Customer logs in and views the baseline and the roadmap (T-90 … Event Day).
+2.3 Change Request Negotiation (BF-03)
+[Insert Figure 4 – Sub-flow 10: Change Request (CR)]
+ 
+Trigger: A service (menu, decor, table count, script) needs to be modified after contract signing. End condition: The CR is rejected/closed, or an approved Contract Addendum is signed offline and attached.
+1.       The Customer (or the Manager) creates a CR ticket.
+2.       The System validates the request against the Contract Baseline and calculates the cost impact (surcharge/deduction plus T-day penalty).
+3.       The Manager and Customer review and negotiate (counter-proposals); the Admin approves a special exception when needed.
+4.       Decision “Both parties approve?”: No → continue negotiating; Rejected → CR closed with audit trail kept; Yes → the System generates the Contract Addendum and updates the total balance.
+5.       Decision “BEO already frozen (T-7 passed)?”: No → the Manager updates the draft BEO revision; Yes → the System flags the BEO as Stale and the Manager re-approves and re-freezes it.
+6.       The addendum is signed offline and attached to the project.
+2.4 BEO Freeze and Stale BEO (BF-04)
+[Insert Figure 5 – Sub-flow 11: BEO Freeze and Stale BEO]
+ 
+Trigger: The project reaches T-7. End condition: The BEO is Frozen and its department PDFs are distributed; or a Stale BEO is re-approved and redistributed.
+1.       The System reminds the Manager and compiles the specification plus approved addenda into a BEO draft.
+2.       The Manager reviews it. If content is wrong or CRs are unresolved, the System notifies pending issues and the Manager fixes them; otherwise the Manager approves and freezes the BEO.
+3.       The System generates department PDFs (Kitchen, Service, Decor, Tech/MC); the Manager distributes them.
+4.       The System monitors CRs: if an approved CR after the freeze changes the scope, it flags the BEO as Stale and alerts the Manager, who re-approves, re-freezes and redistributes the PDFs; otherwise the BEO stays Frozen.
+2.5 Payment Milestones and Final Settlement (BF-05)
+[Insert Figure 6 – Sub-flow 12: Payment Milestones and Settlement]
+ 
+Trigger: The contract is signed offline. End condition: The Customer receives the final settlement receipt.
+1.       The Customer pays the NRD offline (bank/cash); the Manager records it with the receipt; the System initializes the project with NRD status = Paid (NRD ratio comes from the Admin’s policy).
+2.       At T-30 the System issues the second payment request (balance includes approved CRs); the Customer pays offline.
+3.       “Payment verified?”: No → clarify/resubmit; Yes → the System updates the outstanding balance.
+4.       After the event the System calculates the final settlement (base + CR variance − payments); the Manager collects and records the final payment; the System generates the settlement receipt.
+2.6 Day-of Operations, Proof and Overdue Alert (BF-06)
+[Insert Figure 7 – Sub-flow 13: Day-of Operations, Proof and Overdue Alert]
+ 
+Trigger: The event day starts. End condition: All day-of tasks are completed and the event proceeds.
+1.       The System loads the day-of timeline tasks with deadlines and starts monitoring them.
+2.       The Manager executes a task (e.g., T-90m decor, T-60m sound check). If a photo is required, the Manager captures and uploads 1–3 live photos; the System marks the task Completed and the Customer can view the photos.
+3.       In parallel, if a deadline is missed, the System flags the task Red (Overdue), reminds the Manager and raises a dashboard alert; the Admin reviews the live photo feed; the Manager resolves and completes the task late.
+2.7 Multi-hall Resource Conflict Check (BF-07)
+[Insert Figure 8 – Sub-flow 15: Multi-hall Resource Conflict Check]
+ 
+Trigger: The Manager assigns or changes a hall, slot or resource for an event. End condition: The allocation is confirmed on the resource calendar.
+1.       The System queries the resource calendar (hall slots, audio, follow lights, decor frames, technicians, kitchen).
+2.       If no conflict exists, the System reserves the resources and confirms the allocation.
+3.       If a conflict exists, the Manager receives an alert listing the clashing events and either reschedules/substitutes (then the System re-checks) or, when impossible, escalates to the Admin, who approves a special exception; the System then reserves the resources.
+2.8 Rating, Complaint and Escalation (BF-08)
+[Insert Figure 9 – Sub-flow 14: Rating, Complaint and Escalation]
+ 
+Trigger: The event is completed and settled. End condition: The Customer is informed of the outcome.
+1.       The Customer submits 1–5 star ratings for Hall, Menu, Decor and MC; the System stores them and updates reports.
+2.       Optionally the Customer files a complaint ticket about a BEO discrepancy; the System creates the ticket and notifies the Manager.
+3.       The Manager reviews it against the approved BEO and execution photos. If resolved, the Manager records the resolution; otherwise the ticket is escalated and the Admin reviews and decides.
+4.       The System closes the ticket and notifies the parties.
+2.9 Admin Configuration (BF-09)
+[Insert Figure 10 – Sub-flow 17: Admin Configuration (Catalog, PriceFrame, Policies)]
+ 
+Trigger: Venue setup or policy review. End condition: The configuration is active.
+1.       The Admin manages the master service catalog (add/edit/deactivate), sets a PriceFrame (min–max) per item, defines the NRD deposit ratio and the CR T-day penalty rules.
+2.       The System validates and saves with an effective date. If invalid, the Admin fixes the errors; if valid, the System applies the configuration to specifications, the CR cost engine and NRD calculation.
+3.       The Manager uses the catalog and policies in baselines and CRs.
+3. Conceptual Data Model
+3.1 Entity Relationship Diagram
+The conceptual model uses Crow-Foot notation; relationship labels are business verbs. WPSM models one multi-hall venue, so there is no branch-level entity: Hall is the top-level venue resource. The complete attribute-level diagram is kept in the draw.io file (page “3b. ERD (with attributes)”).
+[Insert Figure 11 – Entity Relationship Model (draw.io page “3. Entity Relationship Model”)]
+ 
+Entity A
+ | Relationship
+ | Entity B
+ | Cardinality
+User (Customer)
+ | owns
+ | Wedding Project
+ | 1 : N
+User (Manager)
+ | manages
+ | Wedding Project
+ | 1 : N
+User
+ | receives
+ | Notification
+ | 1 : N
+Hall
+ | has
+ | Slot
+ | 1 : N
+Hall
+ | hosts
+ | Wedding Project
+ | 1 : N
+Slot
+ | is scheduled for
+ | Wedding Project
+ | 1 : N
+Hall
+ | is used in
+ | Resource Allocation
+ | 1 : N
+Resource
+ | is allocated as
+ | Resource Allocation
+ | 1 : N
+Wedding Project
+ | reserves
+ | Resource Allocation
+ | 1 : N
+Service Catalog Item
+ | is bounded by
+ | Price Frame
+ | 1 : N
+Service Catalog Item
+ | is specified as
+ | Spec Item
+ | 1 : N
+Wedding Project
+ | contains
+ | Spec Item
+ | 1 : N
+Wedding Project
+ | tracks
+ | Roadmap Task
+ | 1 : N
+Wedding Project
+ | executes
+ | Day-of Task
+ | 1 : N
+Wedding Project
+ | changes through
+ | Change Request
+ | 1 : N
+Wedding Project
+ | generates
+ | BEO
+ | 1 : N
+Wedding Project
+ | is paid by
+ | Payment
+ | 1 : N
+Wedding Project
+ | receives
+ | Rating
+ | 1 : N
+Wedding Project
+ | raises
+ | Complaint
+ | 1 : N
+BEO
+ | is disputed in
+ | Complaint
+ | 1 : N
+BEO
+ | has
+ | BEO Department Sheet
+ | 1 : N
+Change Request
+ | contains
+ | CR Item
+ | 1 : N
+Spec Item
+ | is modified by
+ | CR Item
+ | 1 : N
+Change Request
+ | logs
+ | CR History
+ | 1 : N
+Change Request
+ | generates
+ | Contract Addendum
+ | 1 : 0..1
+Day-of Task
+ | is proved by
+ | Execution Photo
+ | 1 : N (1–3 required when the task requires a photo)
+Policy Config has no foreign-key relationship; it is a stand-alone configuration entity maintained by the Admin and read by the cost engine and NRD calculation.
+3.2 Entity Descriptions
+A. Venue and access entities
+Entity
+ | Purpose
+ | Key business attributes
+ | Business identity
+ | Status / lifecycle
+User
+ | Every person with an account, regardless of role.
+ | Full name, email, phone, role (Customer / Manager / Admin), account status, created date
+ | Email is unique across the system.
+ | Active · Inactive (deactivated; never deleted)
+Hall
+ | A banquet hall of the venue, rented per event.
+ | Name, minimum and maximum capacity, base price, status
+ | Hall name is unique within the venue.
+ | Active · Inactive
+Slot
+ | A bookable time window of a hall on a date (Lunch or Evening).
+ | Slot name (Lunch / Evening), start time, end time, owning hall
+ | A hall has at most one Slot of each name.
+ | Defined by Hall; occupied once a project is scheduled on a date
+Notification
+ | An in-app/email message sent to a user (reminders, alerts, CR and payment updates).
+ | Recipient, type, message, read flag, created date
+ | No natural unique key.
+ | Unread → Read
+B. Configuration entities (maintained by Admin)
+Entity
+ | Purpose
+ | Key business attributes
+ | Business identity
+ | Status / lifecycle
+Service Catalog Item
+ | A standardized service the venue can sell (menu, decor, MC, AV, media, etc.).
+ | Name, category, unit, default price, status
+ | Item name is unique within its category.
+ | Active · Inactive (items in use are deactivated, not deleted)
+Price Frame
+ | The minimum and maximum price allowed for a service item.
+ | Item, min price, max price, effective-from date, updated by
+ | One effective Price Frame per item at any date.
+ | Versioned by effective-from date
+Policy Config
+ | A configurable policy: NRD deposit ratio or CR penalty by T-day range.
+ | Type (NRD ratio / T-30 payment ratio / CR penalty), T-day min, T-day max, rate percent, effective-from date, updated by
+ | Unique per type and T-day range at any date.
+ | Versioned by effective-from date
+C. Wedding Project core entities
+Entity
+ | Purpose
+ | Key business attributes
+ | Business identity
+ | Status / lifecycle
+Wedding Project
+ | The post-contract record of one wedding; the root of all other project data.
+ | Customer, Manager, hall, slot, event date, base contract value, NRD amount, current total, status, baseline-frozen timestamp
+ | One project per hall + slot + event date.
+ | Active Baseline → Baseline Frozen → Event Completed → Settled → Closed
+Spec Item
+ | One line of the detailed material and service specification.
+ | Project, catalog item, description, quantity, unit price, baseline flag, version
+ | Unique per project, item and version.
+ | Baseline (frozen, immutable) · Revised (created by an approved CR)
+Roadmap Task
+ | A task on the Master Roadmap for Customer or Manager.
+ | Project, milestone (T-90 / T-30 / T-7 / Event Day), title, assignee role, due date, status
+ | No natural unique key.
+ | Pending → Done (Overdue if past due)
+Resource
+ | A shared venue resource used across halls.
+ | Name, type (Audio / Follow Light / Decor Frame / Technician / Kitchen), quantity
+ | Resource name is unique within its type.
+ | Available quantity changes through allocations
+Resource Allocation
+ | A reservation of a resource for a project/hall in a time range.
+ | Resource, hall, project, StartTime and EndTime, status, AllocatedQuantity, IsExceptionApproved, ExceptionApprovedBy, ExceptionApprovedAt, ExceptionNote.
+ | A resource cannot be over-allocated in overlapping time ranges.
+ | Reserved → Exception Approved → Released
+D. Change, BEO and execution entities
+Entity
+ | Purpose
+ | Key business attributes
+ | Business identity
+ | Status / lifecycle
+Change Request
+ | A formal ticket proposing a post-signing modification.
+ | Project, creator, type, description, cost impact, penalty fee, status, created date
+ | No natural unique key; many CRs per project.
+ | Draft → Negotiating → Approved or Rejected (terminal)
+CR Item
+ | One modified line inside a CR (old value vs new value).
+ | CR, target Spec Item, old value, new value, delta amount
+ | Unique per CR and Spec Item.
+ | Follows its CR
+CR History
+ | Audit trail of every action on a CR.
+ | CR, actor, action, note, timestamp
+ | Append-only.
+ | Permanent
+Contract Addendum
+ | The supplementary contract generated after a CR is approved by both sides.
+ | CR, project, total variance, file, signed-at date
+ | At most one per approved CR.
+ | Generated → Signed offline and attached
+BEO
+ | The Banquet Event Order of a project, versioned.
+ | Project, version, status, frozen-at, approved by
+ | Unique per project and version.
+ | Draft → Frozen → Stale (after scope-changing CR) → re-approved as a new Frozen version
+BEO Department Sheet
+ | A printable PDF sheet of a BEO for one department.
+ | BEO, department (Kitchen / Service / Decor / Tech-MC), PDF file
+ | One sheet per BEO and department.
+ | Generated with its BEO version
+Day-of Task
+ | A time-boxed task on the event day.
+ | Project, name, deadline, completed-at, status, photo-required flag
+ | No natural unique key.
+ | Pending → Done, or Pending → Overdue → Done (late)
+Execution Photo
+ | A live photo proving a completed day-of task.
+ | Day-of task, uploader, image file, upload time
+ | 1–3 photos per task that requires proof.
+ | Permanent
+E. Financial and feedback entities
+Entity
+ | Purpose
+ | Key business attributes
+ | Business identity
+ | Status / lifecycle
+Payment
+ | A recorded payment milestone.
+ | Project, type (NRD / T30 / FINAL), amount, method (Bank / Cash), receipt file, recorded by, paid date
+ | At most one payment per project and type.
+ | Recorded (verified by Manager)
+Rating
+ | A 1–5 star rating of one service module after the event.
+ | Project, module (Hall / Menu / Decor / MC), stars, comment, created date
+ | One rating per project and module.
+ | Submitted (final)
+Complaint
+ | A formal complaint about a discrepancy against the approved BEO.
+ | Project, BEO, description, status, resolution note, created date
+ | No natural unique key.
+ | Open → Resolved, or Open → Escalated → Resolved
+3.3 Data Business Rules
+Rule
+ | Description
+ | Enforced on
+Unique email
+ | No two users may share the same email address.
+ | Account creation
+Customer accounts are system-created
+ | A Customer account exists only as a result of Contract Baseline initialization by a Manager; there is no public self-registration.
+ | Project initialization
+Accounts are never deleted
+ | Users are deactivated, not deleted; all related data stays accessible.
+ | Account deactivation
+No double booking
+ | A hall slot on a given date can belong to at most one active Wedding Project.
+ | Contract Baseline initialization, hall/slot change
+NRD precondition
+ | A Wedding Project can be initialized only with an attached NRD receipt.
+ | Contract Baseline initialization
+Baseline is immutable
+ | After the baseline is frozen, the Original Material Baseline (hall, slot, date, base value, baseline Spec Items) cannot be edited or overwritten; changes exist only as approved CRs and Addenda.
+ | Specification freeze, CR approval
+Spec prices stay within PriceFrame
+ | The unit price of a Spec Item and the price of any CR Item must lie within the item’s min–max Price Frame effective on that date.
+ | Specification entry, CR creation/negotiation
+Deterministic cost impact
+ | CR cost impact and penalty fee are computed only by rule: price delta from Price Frames plus the penalty rate of the Policy Config matching the T-day range. No manual or AI-estimated pricing.
+ | CR cost calculation
+CR approval needs both parties
+ | A CR becomes Approved only when both Customer and Manager approve; an Admin special exception may be required. A Rejected CR is closed and kept for audit.
+ | CR approval
+CR history is append-only
+ | CR History entries cannot be edited or deleted.
+ | Every CR action
+Addendum follows approval
+ | A Contract Addendum is generated only for an Approved CR and updates the project’s current total; the base contract value is never changed.
+ | CR approval
+BEO freeze at T-7
+ | The BEO is compiled and approved at T-7; a Frozen BEO cannot be edited directly.
+ | BEO approval
+Stale BEO
+ | When a CR is approved after the BEO is Frozen and changes its scope, the BEO becomes Stale and must be re-approved as a new version before it is used again.
+ | CR approval
+Photo proof before completion
+ | A day-of task flagged as requiring proof cannot be marked Done until 1–3 photos are uploaded.
+ | Day-of task completion
+Overdue is automatic
+ | A day-of task that passes its deadline without completion is flagged Overdue by the system; the flag cannot be cleared manually, only by completing the task.
+ | Day-of monitoring
+Payments are manual
+ | Payments are recorded by the Manager (bank transfer or cash); the system never processes online payments. Outstanding balance = base value + approved CR variances − recorded payments.
+ | Payment recording
+One rating per module
+ | A Customer may rate each module (Hall, Menu, Decor, MC) once per project, only after the event is settled; ratings cannot be edited.
+ | Rating submission
+Complaints reference a BEO
+ | A complaint must reference the BEO version it disputes and can be filed only after the event.
+ | Complaint creation
+Policy versioning
+ | Changes to Price Frames, NRD ratio and CR penalty rules apply from their effective date and never change the totals of Addenda already generated.
+ | Admin configuration
+Files are access-controlled
+ | Receipts, photos, addenda and BEO PDFs are accessible only to users with rights to the owning project; access is verified on every request.
+ | File access
+4. User Requirements
+4.1 Actors
+#
+ | Actor
+ | Description
+1
+ | Customer
+ | The engaged couple or their authorized representative. Receives credentials after contract signing; views the baseline, specification and roadmap, creates and approves CRs, tracks payments, views live proof photos, rates services and files complaints.
+2
+ | Manager
+ | Venue Operations Manager and the single operating role. Initializes the Contract Baseline, enters and freezes the specification, negotiates CRs, schedules multi-hall resources, freezes the BEO, runs event-day execution with photo proof, records payments and handles complaints. Technicians, kitchen and external vendors have no login; the Manager updates on their behalf.
+3
+ | Admin
+ | Venue Executive Administrator. Configures the service catalog, PriceFrames, NRD ratio and CR T-day penalty rules; monitors the executive dashboard and live photo feed; receives overdue alerts; approves special exceptions; resolves escalated complaints.
+4
+ | File Service
+ | External system that stores and serves uploaded files, images and generated PDFs.
+5
+ | Email Service
+ | External system that delivers credential emails, reminders and alerts.
+6
+ | System Scheduler
+ | Timer actor that triggers time-based behavior: T-day reminders, T-30 payment request, T-7 BEO draft, event-day task loading and overdue detection.
+4.2 Use Cases (UC)
+Use cases marked sub-UC are «include»/«extend» use cases shown in the UC diagrams.
+ID
+ | Use Case
+ | Feature
+ | Use Case Description
+UC-01
+ | Login
+ | Common
+ | Any user authenticates and reaches the role-specific home screen.
+UC-02
+ | Change Password
+ | Common
+ | A logged-in user changes their own password.
+UC-03
+ | View Notifications
+ | Common
+ | Customer or Manager views reminders, alerts and status updates.
+UC-04
+ | View Contract Baseline and Detailed Specification
+ | FE-02
+ | Customers view the frozen baseline and itemized specification.
+UC-05
+ | View Master Roadmap and Countdown
+ | FE-03
+ | Customers view the T-90 / T-30 / T-7 / Event Day roadmap and countdown.
+UC-06
+ | Complete Customer Tasks
+ | FE-03
+ | Customers mark their own roadmap tasks as done (sub-UC of UC-05).
+UC-07
+ | Create Change Request Ticket
+ | FE-05
+ | Customer creates a CR ticket for a requested modification.
+UC-08
+ | Select Item and Requested Change
+ | FE-05
+ | The customer picks the specification item and the new value (sub-UC of UC-07).
+UC-09
+ | Review Cost Impact and Approve / Reject CR
+ | FE-06
+ | The customer reviews the calculated cost impact and approves or rejects the CR.
+UC-10
+ | View Cost Impact and Surcharge
+ | FE-06
+ | Customer views the cost breakdown (sub-UC of UC-09).
+UC-11
+ | View Contract Addendum
+ | FE-06
+ | Customer views the generated addendum (sub-UC of UC-09).
+UC-12
+ | Track Payment Milestones and Balance
+ | FE-10
+ | Customer views NRD, T-30 and final payments and the outstanding balance.
+UC-13
+ | View Live Proof-of-Execution Photos
+ | FE-08
+ | Customer views photos uploaded by the Manager on the event day.
+UC-14
+ | Submit Service Ratings
+ | FE-11
+ | Customer rates Hall, Menu, Decor and MC from 1 to 5 stars after settlement.
+UC-15
+ | File Complaint Ticket
+ | FE-11
+ | Customer files a complaint about a BEO discrepancy.
+UC-16
+ | Track Complaint Status
+ | FE-11
+ | Customer follows the status of a complaint (extends UC-15).
+UC-17
+ | Initialize Contract Baseline
+ | FE-01
+ | The manager inputs the signed contract (hall, slot, date, base value) and creates the Wedding Project.
+UC-18
+ | Attach NRD Receipt
+ | FE-01
+ | Manager attaches the NRD receipt (sub-UC of UC-17).
+UC-19
+ | Send Customer Credentials
+ | FE-01
+ | System emails login credentials to the Customer (sub-UC of UC-17).
+UC-20
+ | Enter Specification and Freeze Baseline
+ | FE-02
+ | Manager enters the detailed specification and freezes the Original Material Baseline.
+UC-21
+ | Manage Master Roadmap Tasks
+ | FE-03
+ | Manager manages and completes roadmap tasks assigned to the Manager.
+UC-22
+ | Create / Negotiate CR Ticket
+ | FE-05
+ | The manager creates a CR or negotiates one with counter-proposals.
+UC-23
+ | Calculate Cost Impact
+ | FE-06
+ | The system calculates surcharge/deduction and T-day penalty (sub-UC of UC-22).
+UC-24
+ | Generate Contract Addendum
+ | FE-06
+ | The system generates the addendum after approval (sub-UC of UC-22).
+UC-25
+ | Manage Resource Calendar
+ | FE-07
+ | The manager allocates halls, slots and shared resources on the calendar.
+UC-26
+ | Detect and Alert Conflicts
+ | FE-07
+ | The system detects and reports allocation conflicts (sub-UC of UC-25).
+UC-27
+ | Approve and Freeze BEO at T-7
+ | FE-04
+ | The manager approves and freezes the BEO.
+UC-28
+ | Generate Department PDFs
+ | FE-04
+ | The system generates Kitchen, Service, Decor and Tech/MC sheets (sub-UC of UC-27).
+UC-29
+ | Re-approve Stale BEO
+ | FE-04
+ | Manager re-approves a BEO flagged Stale (extends UC-27).
+UC-30
+ | Run Event-Day Operations
+ | FE-08
+ | Manager executes the day-of timeline task by task.
+UC-31
+ | Upload 1–3 Proof Photos
+ | FE-08
+ | Manager uploads live photos before completing a task (sub-UC of UC-30).
+UC-32
+ | Receive Overdue Alert
+ | FE-09
+ | Manager is alerted when a day-of task misses its deadline (extends UC-30).
+UC-33
+ | Record Payments and Final Settlement
+ | FE-10
+ | Manager records NRD/T-30/final payments and closes the settlement.
+UC-34
+ | Issue Settlement Receipt
+ | FE-10
+ | The system generates the final settlement receipt (sub-UC of UC-33).
+UC-35
+ | Handle Customer Complaints
+ | FE-11
+ | Manager reviews and resolves complaints.
+UC-36
+ | Escalate Complaint to Admin
+ | FE-11
+ | Manager escalates an unresolved complaint (extends UC-35).
+UC-37
+ | Manage Master Service Catalog
+ | FE-13
+ | Admin adds, edits or deactivates catalog service items.
+UC-38
+ | Configure PriceFrames
+ | FE-13
+ | Admin sets min–max price per service item.
+UC-39
+ | Configure Payment Milestone Ratios (NRD &amp; T-30 Ratios)
+ | FE-13
+ | Admin defines the NRD ratio.
+UC-40
+ | Configure CR Surcharge / T-day Penalty Policy
+ | FE-13
+ | Admin defines CR penalty rules by T-day range.
+UC-41
+ | View Executive Dashboard
+ | FE-12
+ | Admin views venue-level operational indicators.
+UC-42
+ | View Hall Utilization and Net Revenue
+ | FE-12
+ | Admin views utilization and revenue (sub-UC of UC-41).
+UC-43
+ | View CR Statistics
+ | FE-12
+ | Admin views CR statistics (sub-UC of UC-41).
+UC-44
+ | View Live Proof-Photo Feed
+ | FE-12
+ | Admin audits live photos from event-day preparation (sub-UC of UC-41).
+UC-45
+ | Receive Overdue Operational Alerts
+ | FE-09
+ | Admin receives overdue alerts on the dashboard.
+UC-46
+ | Resolve Escalated Complaints
+ | FE-11
+ | Admin decides on a complaint escalated by the Manager.
+UC-47
+ | Approve Special Exceptions
+ | FE-06 / FE-07
+ | Admin approves an exception to a CR rule or to an unresolved resource conflict.
+4.3 Use Case Diagrams
+4.3.1 UCs for Customer
+ 
+4.3.2 UCs for Manager
+ 
+4.3.3 UCs for Admin
+ 
+4.4 Permission Matrix
+Full = unrestricted · Restricted = conditions apply (see footnotes) · No = denied.
+Entity
+ | Action
+ | Admin
+ | Manager
+ | Customer
+Customer account
+ | Create
+ | No
+ | Restricted 
+ | No
+Own profile
+ | Change password
+ | Full
+ | Full
+ | Full
+Notification
+ | View own
+ | Full
+ | Full
+ | Full
+Wedding Project
+ | Initialize (baseline + NRD)
+ | No
+ | Restricted 
+ | No
+Wedding Project
+ | View
+ | Restricted 
+ | Restricted 
+ | Restricted 
+Baseline fields (hall, slot, date, base value)
+ | Edit after freeze
+ | No
+ | No
+ | No
+Spec Item
+ | Create / Edit
+ | No
+ | Restricted 
+ | No
+Spec Item
+ | Freeze baseline
+ | No
+ | Restricted 
+ | No
+Spec Item
+ | View
+ | No
+ | Restricted 
+ | Restricted 
+Roadmap Task
+ | View
+ | No
+ | Restricted 
+ | Restricted 
+Roadmap Task
+ | Complete own tasks
+ | No
+ | Restricted 
+ | Restricted 
+Change Request
+ | Create
+ | No
+ | Restricted 
+ | Restricted 
+Change Request
+ | Negotiate / counter-propose
+ | No
+ | Restricted 
+ | Restricted 
+Change Request
+ | Approve / Reject
+ | No
+ | Restricted 
+ | Restricted 
+Change Request
+ | View
+ | Restricted ³
+ | Restricted 
+ | Restricted 
+Special exception
+ | Approve
+ | Full
+ | No
+ | No
+Contract Addendum
+ | View
+ | No
+ | Restricted 
+ | Restricted 
+Contract Addendum
+ | Attach signed copy
+ | No
+ | Restricted 
+ | No
+BEO
+ | Approve / freeze / re-approve
+ | No
+ | Restricted 
+ | No
+BEO
+ | View / download department PDFs
+ | No
+ | Restricted 
+ | No
+Resource Calendar
+ | View / allocate
+ | No
+ | Full
+ | No
+Day-of Task
+ | Execute / complete
+ | No
+ | Restricted 
+ | No
+Execution Photo
+ | Upload
+ | No
+ | Restricted 
+ | No
+Execution Photo
+ | View
+ | Full
+ | Restricted 
+ | Restricted 
+Overdue alert
+ | Receive
+ | Full
+ | Restricted 
+ | No
+Payment
+ | Record / verify
+ | No
+ | Restricted 
+ | No
+Payment
+ | View
+ | Restricted 
+ | Restricted 
+ | Restricted 
+Settlement receipt
+ | Issue
+ | No
+ | Restricted 
+ | No
+Settlement receipt
+ | View
+ | No
+ | Restricted 
+ | Restricted
+Rating
+ | Submit
+ | No
+ | No
+ | Restricted 
+Rating
+ | View
+ | Restricted 
+ | Restricted 
+ | Restricted 
+Complaint
+ | File / track
+ | No
+ | No
+ | Restricted 
+Complaint
+ | Respond / resolve / escalate
+ | No
+ | Restricted 
+ | No
+Complaint
+ | Resolve escalated
+ | Full
+ | No
+ | No
+Service Catalog
+ | Add / edit / deactivate
+ | Full
+ | No
+ | No
+Service Catalog
+ | View
+ | Full
+ | Full
+ | No
+PriceFrame
+ | Configure
+ | Full
+ | No
+ | No
+PriceFrame
+ | View
+ | Full
+ | Full
+ | No
+NRD ratio / CR penalty policy
+ | Configure
+ | Full
+ | No
+ | No
+NRD ratio / CR penalty policy
+ | View
+ | Full
+ | Full
+ | No
+Executive Dashboard and Reports
+ | View
+ | Full
+ | No
+ | No
+Manager Dashboard
+ | View
+ | No
+ | Restricted 
+ | No
+Project Dashboard
+ | View
+ | No
+ | No
+ | Restricted
+5. System Functionalities
+5.1 Screen Inventory
+a. Screen Flow
+The screen flows are drawn per role. Solid boxes are screens, dashed boxes are dialogs/popups, dashed arrows are secondary navigation.
+ 
+ 
+ 
+b. Screen List
+Screens marked (dialog) open as popups from their parent screen.
+Shared screens
+#
+ | Screen Name
+ | Feature
+ | Description
+G-01
+ | Login
+ | Authentication
+ | Allows any user to authenticate and reach the role-specific dashboard.
+G-02
+ | Profile
+ | Authentication
+ | Shows the user’s own profile information.
+G-03
+ | Change Password (dialog)
+ | Authentication
+ | Allows the user to change their password.
+G-04
+ | Notifications
+ | Notification
+ | Lists reminders, alerts and status updates (Customer and Manager).
+Customer screens
+#
+ | Screen Name
+ | Feature
+ | Description
+C-01
+ | Dashboard (project overview)
+ | FE-03
+ | Overview of the Wedding Project, countdown and navigation to all Customer screens.
+C-02
+ | Contract Baseline and Detailed Specification
+ | FE-02
+ | Shows the frozen baseline and itemized specification.
+C-03
+ | Master Roadmap (T-90 / T-30 / T-7 / Event Day)
+ | FE-03
+ | Shows milestones, tasks and countdown.
+C-04
+ | Task Detail / Mark Done (dialog)
+ | FE-03
+ | Shows a task and lets the Customer mark their own task done.
+C-05
+ | Change Request List
+ | FE-05
+ | Lists all CRs of the project with status.
+C-06
+ | Create CR Ticket
+ | FE-05
+ | Form to select an item and the requested change.
+C-07
+ | CR Detail and Cost Impact
+ | FE-06
+ | Shows CR content, cost breakdown, penalty and negotiation history.
+C-08
+ | Approve / Reject CR (dialog)
+ | FE-06
+ | Customer approves or rejects the CR.
+C-09
+ | Contract Addendum
+ | FE-06
+ | Shows the addendum generated for an approved CR.
+C-10
+ | Payment Milestones and Balance
+ | FE-10
+ | Shows NRD, T-30, final payment and outstanding balance.
+C-11
+ | Event-day Live Proof Photos
+ | FE-08
+ | Shows proof photos as the Manager uploads them.
+C-12
+ | Post-event
+ | FE-11
+ | Entry point for ratings and complaints after the event.
+C-13
+ | Rate Services (1–5)
+ | FE-11
+ | Rating form for Hall, Menu, Decor and MC.
+C-14
+ | Complaint List
+ | FE-11
+ | Lists the Customer’s complaints.
+C-15
+ | File Complaint
+ | FE-11
+ | Form to file a complaint about a BEO discrepancy.
+C-16
+ | Complaint Status
+ | FE-11
+ | Shows complaint progress and resolution.
+Manager screens
+#
+ | Screen Name
+ | Feature
+ | Description
+M-01
+ | Manager Dashboard (tasks, alerts)
+ | FE-03 / FE-09
+ | Today’s tasks, upcoming milestones and overdue alerts.
+M-02
+ | Wedding Projects List
+ | FE-01
+ | Lists projects assigned to the Manager.
+M-03
+ | Initialize Contract Baseline + NRD
+ | FE-01
+ | Form for hall, slot, date, base value, Customer details and NRD receipt.
+M-04
+ | Project Hub
+ | FE-01
+ | Central screen of one project linking all project functions.
+M-05
+ | Specification Editor and Freeze Baseline
+ | FE-02
+ | Edits specification items and freezes the baseline.
+M-06
+ | Master Roadmap and Tasks
+ | FE-03
+ | Manages roadmap tasks of the project.
+M-07
+ | CR List
+ | FE-05
+ | Lists CRs of the project.
+M-08
+ | CR Detail and Negotiation
+ | FE-05
+ | Reviews a CR, counter-proposes, approves or rejects.
+M-09
+ | Cost Impact and Addendum
+ | FE-06
+ | Shows the cost calculation and the generated addendum.
+M-10
+ | BEO (Draft / Frozen / Stale)
+ | FE-04
+ | Shows BEO content and status; approves and freezes.
+M-11
+ | Department PDFs
+ | FE-04
+ | Lists and downloads Kitchen, Service, Decor and Tech/MC sheets.
+M-12
+ | Re-approve Stale BEO (dialog)
+ | FE-04
+ | Confirms re-approval of a Stale BEO.
+M-13
+ | Payments and Settlement
+ | FE-10
+ | Shows milestones, balance and settlement.
+M-14
+ | Record Payment (dialog)
+ | FE-10
+ | Records a verified payment with receipt.
+M-15
+ | Final Settlement Receipt
+ | FE-10
+ | Shows and prints the final settlement receipt.
+M-16
+ | Day-of Board (timeline)
+ | FE-08
+ | Timeline of event-day tasks with status and deadlines.
+M-17
+ | Upload 1–3 Proof Photos (dialog)
+ | FE-08
+ | Captures/uploads proof photos for a task.
+M-18
+ | Complaints
+ | FE-11
+ | Lists complaints of the project.
+M-19
+ | Complaint Detail and Response
+ | FE-11
+ | Reviews a complaint against the BEO and photos; records the response.
+M-20
+ | Escalate to Admin (dialog)
+ | FE-11
+ | Escalates an unresolved complaint.
+M-21
+ | Resource Calendar
+ | FE-07
+ | Calendar of halls, slots and shared resources.
+M-22
+ | Conflict Alert Detail
+ | FE-07
+ | Shows the clashing events of a conflict.
+M-23
+ | Overdue Alerts
+ | FE-09
+ | Lists overdue tasks; opens the Day-of Board.
+Admin screens
+#
+ | Screen Name
+ | Feature
+ | Description
+A-01
+ | Executive Dashboard
+ | FE-12
+ | Venue-level indicators and navigation to Admin screens.
+A-02
+ | Master Service Catalog
+ | FE-13
+ | Lists catalog service items.
+A-03
+ | Add / Edit Service Item (dialog)
+ | FE-13
+ | Creates or edits a service item.
+A-04
+ | PriceFrames
+ | FE-13
+ | Lists min–max price per item.
+A-05
+ | Set Min-Max Price (dialog)
+ | FE-13
+ | Sets a PriceFrame with effective date.
+A-06
+ | Policies
+ | FE-13
+ | Shows NRD ratio and CR penalty rules.
+A-07
+ | Payment Milestone Ratios (dialog)
+ | FE-13
+ | Edits the NRD ratio.
+A-08
+ | CR T-day Penalty Rules (dialog)
+ | FE-13
+ | Edits penalty rates by T-day range.
+A-09
+ | Reports
+ | FE-12
+ | Entry point for utilization, revenue and CR statistics.
+A-10
+ | Hall Utilization
+ | FE-12
+ | Utilization rate per hall.
+A-11
+ | Net Revenue
+ | FE-12
+ | Net revenue including CR variances.
+A-12
+ | CR Statistics
+ | FE-12
+ | Counts and amounts of CRs by status.
+A-13
+ | Live Proof-Photo Feed
+ | FE-12
+ | Live photos from event-day preparation.
+A-14
+ | Photo Audit Detail
+ | FE-12
+ | Photo with its task, time and uploader.
+A-15
+ | Overdue Alerts
+ | FE-09
+ | Lists overdue tasks and links to the photo feed.
+A-16
+ | Escalated Complaints
+ | FE-11
+ | Lists complaints escalated by Managers.
+A-17
+ | Resolve Complaint (dialog)
+ | FE-11
+ | Records the Admin’s decision.
+A-18
+ | Special Exception Requests
+ | FE-06 / FE-07
+ | Lists exception requests to approve or reject.
+5.2 External API Inventory
+Version 1 has no payment gateway integration (LI-07); payments are recorded manually. Only the two services in the Context Diagram are integrated.
+#
+ | API Name
+ | Calling Path
+ | Description
+API-01
+ | Upload file
+ | WPSM → File Service
+ | Uploads NRD receipts, payment receipts, proof photos, addenda and generated BEO PDFs.
+API-02
+ | Get file URL
+ | File Service → WPSM
+ | The File Service must not expose uploaded files through unrestricted public URLs. WPSM must authorize the current user before providing access to a file.
+API-03
+ | Send email
+ | WPSM → Email Service
+ | Sends credential emails, roadmap/payment reminders and overdue alerts.
+API-04
+ | Delivery status
+ | Email Service → WPSM
+ | Reports whether an email was delivered or failed.
+5.3 Background Job Inventory
+Schedules below are proposed defaults and can be adjusted during design.
+#
+ | Job Name
+ | Group
+ | Description
+JOB-01
+ | Send roadmap milestone reminders
+ | Scheduled — daily at 07:00
+ | Notifies Customer and Manager of tasks due at T-90, T-30, T-7 and Event Day.
+JOB-02
+ | Issue T-30 payment request
+ | Scheduled — daily at 07:00
+ | For projects reaching T-30, issues the second payment request with the balance including approved CRs.
+JOB-03
+ | Compile BEO draft at T-7
+ | Scheduled — daily at 07:00
+ | For projects reaching T-7, compiles the specification and approved addenda into a BEO draft and reminds the Manager.
+JOB-04
+ | Load day-of timeline
+ | Scheduled — daily at 00:00
+ | For projects whose event date is today, loads day-of tasks with deadlines.
+JOB-05
+ | Detect overdue day-of tasks
+ | Scheduled — every 1 minute on event days
+ | Flags tasks past their deadline as Overdue, reminds the Manager and raises the Admin dashboard alert.
+JOB-06
+ | Calculate final settlement
+ | Scheduled — daily at 01:00
+ | For events held the previous day, calculate final settlement (base + CR variance − payments).The job prepares the settlement information for Manager verification.
+The job does not automatically mark the Wedding Project as Settled.
+JOB-07
+ | Dispatch notification emails
+ | Event-driven queue
+ | Sends queued emails through the Email Service and retries failed deliveries.
+II. Use Case Specifications
+This part specifies the use cases that belong to the main business flows or are complex. The remaining use cases are simple view/CRUD functions (UC-02 to UC-06, UC-10, UC-11, UC-12, UC-13, UC-14, UC-16, UC-18, UC-19, UC-21, UC-23, UC-24, UC-26, UC-28, UC-31, UC-32, UC-34, UC-36, UC-41 to UC-45) and are described through their screens in Part III.
+1. Authentication
+1.1 Login (UC-01)
+Field
+ | Content
+Primary Actors
+ | Customer, Manager, Admin
+Secondary Actors
+ | None
+Description
+ | As a user, I want to log in so that I can access the functions and data of my role.
+Preconditions
+ | The user account exists and is Active. A Customer account is created by the system when the Manager initializes the Contract Baseline (UC-17).
+Normal Flow
+1.       The user opens the web portal; the system shows the Login screen (G-01).
+2.       The user enters email and password and clicks Login.
+3.       The system validates the credentials and the account status.
+4.       The system opens the role-specific home screen: Project Dashboard (Customer), Manager Dashboard (Manager) or Executive Dashboard (Admin).
+Alternative Flows
+•         Step 3 – Invalid credentials: the system shows a generic error that does not reveal whether the email or the password was wrong.
+•         Step 3 – Inactive account: the system denies access and shows an account-disabled message.
+•         Step 4 – First login with system-issued credentials: the system asks the user to change the password (UC-02) before continuing.
+•         Step 1 – Direct URL to a protected screen: the system redirects to Login and returns the user to the requested screen after success.
+Postconditions: The user is authenticated and sees only the screens permitted for their role.
+2. Contract Baseline and Specification (FE-01, FE-02)
+2.1 Initialize Contract Baseline (UC-17)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | File Service, Email Service, Customer (receives credentials)
+Description
+ | As a Manager, I want to digitize the signed contract and NRD receipt so that a Wedding Project is created and the Customer gets access. Includes UC-18 (Attach NRD Receipt) and UC-19 (Send Customer Credentials).
+Preconditions
+ | Manager is logged in. The physical contract is signed and the NRD is paid offline. Admin has configured the NRD ratio.
+Normal Flow
+1.       The Manager opens the Wedding Projects List (M-02) and chooses Initialize; the system shows the Initialize Contract Baseline screen (M-03).
+2.       The Manager enters the Customer details (name, email, phone), hall, slot, event date and base contract value.
+3.       The system checks that the hall slot is available on the event date.
+4.       The system calculates the required NRD from the Admin’s NRD ratio and shows it.
+5.       The Manager enters the NRD amount and attaches the NRD receipt (UC-18); the system stores it through the File Service.
+6.       The Manager confirms. The system creates the Customer account and the Wedding Project in Active Baseline state with NRD status Paid, assigned to this Manager, and reserves the slot.
+7.       The system emails the credentials to the Customer through the Email Service (UC-19) and opens the Project Hub (M-04).
+Alternative Flows
+•         Step 3 – Slot not available: the system reports the conflict; the Manager chooses another hall or slot and repeats from step 2.
+•         Step 5 – Receipt missing or invalid file: the system blocks confirmation until a valid receipt is attached.
+•         Step 5 – NRD amount below the required amount: the system shows the shortfall and does not allow confirmation.
+•         Step 6 – Email already belongs to an existing user: the system rejects the request and asks the Manager to check the email.
+•         Step 7 – Credential email fails: the project remains created; the delivery status is shown and the Manager can resend the credentials.
+Postconditions: A Wedding Project exists in Active Baseline state; the hall slot is reserved; the NRD payment is recorded; the Customer has received credentials.
+2.2 Enter Specification and Freeze Baseline (UC-20)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | Customer (views the result)
+Description
+ | As a Manager, I want to record 100% of the material and service details and freeze them so that the contract scope is unambiguous and cannot be overwritten.
+Preconditions
+ | The Wedding Project is in Active Baseline state and the baseline is not yet frozen. Catalog items and PriceFrames exist.
+Normal Flow
+1.       The Manager opens the Specification Editor (M-05) from the Project Hub.
+2.       The Manager adds Spec Items from the catalog: hall rental, catering set menu dishes, stage decor (fresh/silk floral ratios), sound and lighting specification, MC tier and media coverage, with quantity and unit price.
+3.       For each item the system validates that the unit price lies within the item’s PriceFrame.
+4.       The Manager reviews the full list and total, then clicks Freeze Baseline.
+5.       The system marks all Spec Items as baseline (version 1), records the freeze time, and makes the baseline read-only.
+6.       The system generates the Master Roadmap (T-90, T-30, T-7, Event Day) with tasks for Customer and Manager and notifies the Customer.
+Alternative Flows
+•         Step 3 – Price outside PriceFrame: the system rejects the line and shows the allowed min–max.
+•         Step 4 – A mandatory Core Combo service (hall, catering, stage decor, MC, AV) is missing: the system blocks the freeze and lists the missing services.
+•         After step 5 – Any later edit: not allowed; changes are possible only through an approved Change Request.
+Postconditions: The Original Material Baseline is frozen; the Master Roadmap is generated; the Customer can view the specification (UC-04) and roadmap (UC-05).
+3. Change Request and Cost Impact (FE-05, FE-06)
+3.1 Create Change Request Ticket (UC-07)
+Field
+ | Content
+Primary Actors
+ | Customer
+Secondary Actors
+ | Manager (notified)
+Description
+ | As a Customer, I want to request a change to a contracted service so that it is negotiated formally with a transparent cost. Includes UC-08 (Select Item and Requested Change).
+Preconditions
+ | Customer is logged in; the baseline is frozen; the event has not yet taken place.
+Normal Flow
+1.       The Customer opens the Change Request List (C-05) and chooses Create CR (C-06).
+2.       The Customer selects one or more Spec Items and enters the requested new value or quantity and a reason (UC-08).
+3.       The system validates each change against the baseline and PriceFrames and shows a preview of the cost impact (UC-23).
+4.       The Customer submits the CR.
+5.       The system creates the CR in Negotiating status, writes the first CR History entry and notifies the Manager.
+Alternative Flows
+•         Step 4 – Save as Draft: the CR stays Draft and is not visible for negotiation until submitted.
+•         Step 3 – Requested price outside the PriceFrame: the system rejects that line and shows the allowed range.
+•         Step 3 – Late change inside a penalty T-day range: the preview shows the penalty fee, and the Customer may continue or cancel.
+•         Step 1 – Project settled or closed: the Create action is disabled.
+Postconditions: A CR ticket exists in Negotiating status with its audit trail; the original contract data is unchanged.
+3.2 Create / Negotiate CR Ticket (UC-22)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | Customer, Admin (special exception)
+Description
+ | As a Manager, I want to review, counter-propose and finalize CRs so that approved changes become addenda with correct cost. Includes UC-23 (Calculate Cost Impact) and UC-24 (Generate Contract Addendum).
+Preconditions
+ | Manager is logged in; a CR exists in Negotiating status for a project assigned to the Manager, or the Manager creates one on the Customer’s behalf.
+Normal Flow
+1.       The Manager opens the CR List (M-07) and the CR Detail and Negotiation screen (M-08).
+2.       The Manager reviews the requested items and the system-calculated cost breakdown: price delta, surcharge or deduction, and T-day penalty.
+3.       The Manager enters a counter-proposal if needed; the system recalculates the cost impact (UC-23), logs the action in CR History and notifies the Customer.
+4.       The Customer responds (UC-09); steps 3–4 repeat until both parties agree.
+5.       When both parties have approved, the system sets the CR to Approved, generates the Contract Addendum (UC-24) and updates the project’s current total.
+6.       The system handles the BEO: if the BEO is not frozen it updates the draft BEO revision; if it is Frozen it flags it Stale (see UC-29).
+7.       The addendum is signed offline and the Manager attaches the signed copy.
+Alternative Flows
+•         Step 1 – Manager creates the CR: the Manager records a request received by phone or Zalo; the creator is stored as Manager and the flow continues from step 2.
+•         Step 3 – Exception needed (e.g., penalty waiver): the Manager requests a special exception from the Admin (UC-47); the CR continues after the Admin decides.
+•         Step 4 – Either party rejects: the CR is set to Rejected and closed; the audit trail is kept.
+Postconditions: The CR is Approved with a Contract Addendum, or Rejected and closed; CR History records every step; the balance is updated for approved CRs.
+3.3 Review Cost Impact and Approve / Reject CR (UC-09)
+Field
+ | Content
+Primary Actors
+ | Customer
+Secondary Actors
+ | Manager
+Description
+ | As a Customer, I want to see exactly what a change costs and approve or reject it so that I can control cost inflation. Includes UC-10 (View Cost Impact and Surcharge) and UC-11 (View Contract Addendum).
+Preconditions
+ | Customer is logged in; a CR in Negotiating status awaits the Customer’s decision.
+Normal Flow
+1.       The Customer opens the CR Detail and Cost Impact screen (C-07).
+2.       The system shows the old and new values, price delta, surcharge/deduction, T-day penalty and the new total (UC-10).
+3.       The Customer clicks Approve (C-08).
+4.       If the Manager has also approved, the system sets the CR to Approved, generates the Contract Addendum and shows it (UC-11); otherwise the system records the Customer’s approval and waits for the Manager.
+Alternative Flows
+•         Step 3 – Reject: the Customer rejects with an optional reason; the CR is set to Rejected and closed.
+•         Step 3 – Request adjustment: the Customer adds a comment; the CR stays in Negotiating and the Manager is notified.
+Postconditions: The CR is Approved, Rejected or still Negotiating; the decision is logged in CR History.
+4. Resource Calendar (FE-07)
+4.1 Manage Resource Calendar (UC-25)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | Admin (special exception)
+Description
+ | As a Manager, I want to allocate halls and shared resources across events so that no resource is double-booked. Includes UC-26 (Detect and Alert Conflicts).
+Preconditions
+ | Manager is logged in; halls, slots and resources are defined.
+Normal Flow
+1.       The Manager opens the Resource Calendar (M-21) and selects a date, hall and slot.
+2.       The Manager assigns or changes a resource (audio system, follow lights, decor frames, technicians, kitchen team) for an event.
+3.       The system queries the calendar for overlapping allocations of the same resource and hall slot.
+4.       No conflict: the system reserves the resource and confirms the allocation.
+Alternative Flows
+•         Step 3 – Conflict detected (UC-26): the system shows an alert with the clashing events (M-22). The Manager reschedules or substitutes the resource and the system re-checks.
+•         Step 3 – No reschedule or substitute possible: the Manager requests a special exception from the Admin (UC-47). If approved, the system reserves the resource; if rejected, no allocation is made.
+•         Change of hall, slot or date of an existing project: treated as a baseline modification and handled through a Change Request (assumption to be confirmed).
+Postconditions: Allocations are saved without double booking, or the conflict is documented.
+5. Banquet Event Order (FE-04)
+5.1 Approve and Freeze BEO at T-7 (UC-27)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | System Scheduler, File Service
+Description
+ | As a Manager, I want to freeze the BEO seven days before the event so that all departments work from one final instruction set. Includes UC-28 (Generate Department PDFs).
+Preconditions
+ | The project reaches T-7 and the BEO draft was compiled from the specification and approved addenda (JOB-03).
+Normal Flow
+1.       The system reminds the Manager that the BEO is due.
+2.       The Manager opens the BEO screen (M-10) and reviews the timeline, menu specification and department content.
+3.       The system confirms that no pending CRs remain.
+4.       The Manager clicks Approve and Freeze.
+5.       The system sets the BEO to Frozen, records the version, time and approver, and generates the Kitchen, Service, Decor and Tech/MC PDFs (UC-28), stored through the File Service.
+6.       The Manager downloads the PDFs (M-11) and distributes them to the departments.
+Alternative Flows
+•         Step 3 – Pending CRs or issues: the system notifies the Manager, who resolves them and returns to step 2.
+•         Step 5 – PDF generation fails: the BEO remains Draft and the Manager retries.
+Postconditions: A Frozen BEO version exists with four department PDFs.
+5.2 Re-approve Stale BEO (UC-29)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | File Service
+Description
+ | As a Manager, I want to re-approve a BEO made outdated by a late CR so that departments never act on obsolete instructions. Extends UC-27.
+Preconditions
+ | The BEO is Frozen and an approved CR after the freeze changed the event scope; the system flagged the BEO Stale and alerted the Manager.
+Normal Flow
+1.       The Manager opens the BEO screen (M-10), which shows the Stale status and the changes from the approved addendum.
+2.       The Manager reviews the revised content and chooses Re-approve (M-12).
+3.       The system creates a new BEO version in Frozen status, keeps the previous version for audit, and regenerates the department PDFs.
+4.       The Manager redistributes the new PDFs.
+Alternative Flows
+•         Step 2 – Another CR is approved during review: the system recompiles the BEO and the Manager reviews again.
+•         Step 2 – Manager postpones: the BEO stays Stale and the alert remains visible.
+Postconditions: The latest BEO version is Frozen; no Stale BEO remains.
+6. Day-of Operations and Overdue Alert (FE-08, FE-09)
+6.1 Run Event-Day Operations (UC-30)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | Customer (views photos), Admin (views alerts and feed), File Service, System Scheduler
+Description
+ | As a Manager, I want to execute the event-day timeline and prove each key setup step with photos so that quality is transparent to the Customer and Admin. Includes UC-31 (Upload 1–3 Proof Photos); extended by UC-32 (Receive Overdue Alert).
+Preconditions
+ | The event date is today; the BEO is Frozen and not Stale; the day-of tasks were loaded (JOB-04).
+Normal Flow
+1.       The Manager opens the Day-of Board (M-16); the system lists tasks with deadlines and status.
+2.       The Manager performs a task (e.g., decor completion at T-90m, sound check at T-60m).
+3.       For a task that requires proof, the Manager opens Upload Proof Photos (M-17) and captures or uploads 1–3 live photos (UC-31).
+4.       The system stores the photos through the File Service, marks the task Done and records the completion time.
+5.       The Customer sees the new photos on the Live Proof Photos screen (C-11) and the Admin sees them in the Live Proof-Photo Feed (A-13).
+6.       Steps 2–5 repeat until all tasks are Done.
+Alternative Flows
+•         Step 3 – Fewer than 1 or more than 3 photos: the system blocks completion and states the allowed range.
+•         Step 4 – Upload fails: the task stays Pending and the Manager retries.
+•         Any time – Deadline missed (UC-32): the system flags the task Red (Overdue), reminds the Manager and raises an Overdue Alerts entry for the Admin (A-15); the Manager resolves and completes the task late; the late completion remains visible.
+•         Step 1 – BEO is Stale: the board shows a warning; the Manager should re-approve the BEO (UC-29).
+Postconditions: All day-of tasks are Done with required photos; overdue events are recorded.
+7. Payment and Settlement (FE-10)
+7.1 Record Payments and Final Settlement (UC-33)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | Customer (views balance), File Service
+Description
+ | As a Manager, I want to record verified offline payments and close the final settlement so that the balance, including CR adjustments, is always accurate. Includes UC-34 (Issue Settlement Receipt).
+Preconditions
+ | The Wedding Project exists; the Customer has paid offline (bank transfer or cash) and the Manager has verified the payment. The NRD is recorded at initialization (UC-17).
+Normal Flow
+1.       The Manager opens Payments and Settlement (M-13); the system shows milestones (NRD, T-30 second payment, final) and the outstanding balance.
+2.       For the T-30 installment, the Manager chooses Record Payment (M-14) and enters amount, method (Bank/Cash), payment date and receipt.
+3.       The system validates the amount, stores the receipt and updates the outstanding balance; the Customer sees the update (UC-12).
+4.       After the event, the system calculates the final settlement: base contract value + approved CR variances − recorded payments.
+5.       The Manager collects the final payment and records it as in steps 2–3.
+6.       The system generates the final settlement receipt (UC-34), shown on M-15, and notifies the Customer.
+Alternative Flows
+•         Step 2 – Payment cannot be verified: the Manager does not record it and asks the Customer to clarify or resubmit.
+•         Step 3 – Amount exceeds the outstanding balance: the system rejects the entry.
+•         Step 5 – Final payment before the event is completed: not allowed.
+Postconditions: Payments are recorded; the balance is up to date; after the final payment a settlement receipt exists and the project becomes Settled.
+8. Rating and Complaint (FE-11)
+8.1 File Complaint Ticket (UC-15)
+Field
+ | Content
+Primary Actors
+ | Customer
+Secondary Actors
+ | Manager (notified)
+Description
+ | As a Customer, I want to file a complaint when the delivered service deviates from the approved BEO so that it is reviewed formally. Followed by UC-16 (Track Complaint Status).
+Preconditions
+ | Customer is logged in; the event is completed and settled.
+Normal Flow
+1.       The Customer opens Post-event (C-12), then the Complaint List (C-14), and chooses File Complaint (C-15).
+2.       The Customer selects the BEO version being disputed and describes the discrepancy.
+3.       The Customer submits the complaint.
+4.       The system creates the complaint in Open status linked to the project and the BEO, and notifies the Manager.
+Alternative Flows
+•         Step 3 – Empty description: the system shows a required-field error.
+•         Step 1 – Event not yet settled: the action is disabled.
+Postconditions: An Open complaint exists and the Customer can track it (UC-16).
+8.2 Handle Customer Complaints (UC-35)
+Field
+ | Content
+Primary Actors
+ | Manager
+Secondary Actors
+ | Customer, Admin
+Description
+ | As a Manager, I want to review complaints against the approved BEO and the execution photos and resolve them, escalating when needed. Extended by UC-36 (Escalate Complaint to Admin).
+Preconditions
+ | Manager is logged in; an Open complaint exists on a project assigned to the Manager.
+Normal Flow
+1.       The Manager opens Complaints (M-18) and then Complaint Detail and Response (M-19).
+2.       The Manager compares the complaint with the approved BEO and the execution photos of the event.
+3.       The Manager records the response and resolution.
+4.       The system sets the complaint to Resolved, closes the ticket and notifies the Customer.
+Alternative Flows
+•         Step 3 – Cannot be resolved at Manager level: the Manager chooses Escalate to Admin (M-20, UC-36) with a note; the system sets the complaint to Escalated and notifies the Admin and the Customer.
+Postconditions: The complaint is Resolved, or Escalated to the Admin.
+8.3 Resolve Escalated Complaints (UC-46)
+Field
+ | Content
+Primary Actors
+ | Admin
+Secondary Actors
+ | Manager, Customer
+Description
+ | As an Admin, I want to decide on escalated complaints so that unresolved disputes reach a final outcome.
+Preconditions
+ | Admin is logged in; a complaint is in Escalated status.
+Normal Flow
+1.       The Admin opens Escalated Complaints (A-16) and selects a complaint.
+2.       The Admin reviews the complaint, the Manager’s notes, the BEO and the execution photos.
+3.       The Admin records the decision (A-17).
+4.       The system sets the complaint to Resolved, closes the ticket and notifies the Manager and the Customer.
+Alternative Flows
+•         Step 2 – More information needed: the Admin sends a note to the Manager; the complaint stays Escalated.
+Postconditions: The complaint is Resolved and closed; the Customer is informed of the outcome.
+9. Administration and Exceptions (FE-13, FE-06, FE-07)
+9.1 Manage Master Service Catalog (UC-37)
+Field
+ | Content
+Primary Actors
+ | Admin
+Secondary Actors
+ | None
+Description
+ | As an Admin, I want to maintain the catalog of standardized services so that specifications and CRs use consistent items.
+Preconditions
+ | Admin is logged in.
+Normal Flow
+1.       The Admin opens the Master Service Catalog (A-02) and chooses Add or Edit (A-03).
+2.       The Admin enters name, category, unit, default price and status.
+3.       The system validates the data and saves the item.
+4.       The item is immediately available for new specifications and CRs.
+Alternative Flows
+•         Step 3 – Duplicate name in the same category: the system rejects the item.
+•         Deactivate an item: the item becomes unavailable for new specifications and CRs; existing Spec Items that use it are unchanged.
+Postconditions: The catalog is updated.
+9.2 Configure PriceFrames (UC-38)
+Field
+ | Content
+Primary Actors
+ | Admin
+Secondary Actors
+ | None
+Description
+ | As an Admin, I want to set minimum and maximum prices per service item so that pricing stays compliant.
+Preconditions
+ | Admin is logged in; the service item exists.
+Normal Flow
+1.       The Admin opens PriceFrames (A-04) and chooses Set Min-Max Price (A-05) for an item.
+2.       The Admin enters min price, max price and the effective date.
+3.       The system validates and saves the PriceFrame.
+4.       The new frame applies to specifications and CRs from the effective date.
+Alternative Flows
+•         Step 3 – Min greater than max or negative value: the system rejects the input.
+Postconditions: The PriceFrame is active from its effective date; Addenda already generated are unchanged.
+9.3 Configure NRD Deposit Ratio (UC-39) and CR Surcharge / T-day Penalty Policy (UC-40)
+Field
+ | Content
+Primary Actors
+ | Admin
+Secondary Actors
+ | None
+Description
+ | As an Admin, I want to define the NRD ratio and the late-change penalty rates by T-day range so that deposits and CR surcharges follow venue policy.
+Preconditions
+ | Admin is logged in.
+Normal Flow
+1.       The Admin opens Policies (A-06) and chooses the NRD Deposit Ratio dialog (A-07) or the CR T-day Penalty Rules dialog (A-08).
+2.       For the NRD ratio, the Admin enters the ratio (%) and the effective date. For penalty rules, the Admin enters rows of T-day range (min–max) and rate (%) with the effective date.
+3.       The system validates and saves the policy.
+4.       The cost engine and the NRD calculation use the new policy from the effective date.
+Alternative Flows
+•         Step 3 – Ratio or rate outside 0–100%: the system rejects the input.
+•         Step 3 – Overlapping T-day ranges: the system rejects the rule set and highlights the overlap.
+Postconditions: The policy is active from its effective date.
+9.4 Approve Special Exceptions (UC-47)
+Field
+ | Content
+Primary Actors
+ | Admin
+Secondary Actors
+ | Manager
+Description
+ | As an Admin, I want to approve or reject exception requests raised by the Manager so that rules are bent only with executive approval.
+Preconditions
+ | Admin is logged in; the Manager raised a request from a CR (UC-22) or an unresolved resource conflict (UC-25).
+Normal Flow
+1.       The Admin opens Special Exception Requests (A-18) and selects a request.
+2.       The Admin reviews the context (CR cost breakdown and penalty, or the clashing events).
+3.       
+The Admin reviews the context and approves or rejects the exception request with a mandatory decision note (ExceptionNote).
+If Approved for Resource Conflict: 
+-System updates the target Resource Allocation record: sets Status = Exception Approved, sets IsExceptionApproved = True, records ApprovedByAdminID, ApprovedTimestamp, and ExceptionNote.
+-System reserves the over-allocated resource and confirms the schedule.
+If Approved for CR Policy Waiver:
+System logs the waiver approval in CR History and allows CR Addendum generation without charging standard late penalty fees.
+4.       The decision is recorded with full audit trails (IsExceptionApproved, Admin ID, Timestamp, Note) in the database and is visible on Manager calendars and CR ticket logs.
+Alternative Flows
+•         Step 3 – Rejected: the Manager is informed; the CR continues without the exception or is closed; the allocation is not made.
+Postconditions: The decision is recorded and visible to the Manager.
+III. Functional Requirements
+Each screen below is specified with its related use cases, a layout description (to be drawn as a mock-up), and a field table. Dialogs are specified inside their parent screen. Message codes (MSGxx) and business rules (GBR-xx) are defined in Part V. “T-n” means n days before the event date.
+1. Authentication and Common
+1.1 Login (G-01)
+Use cases: UC-01. Actors: Customer, Manager, Admin.
+Description: This screen allows the User (Customer, Manager, or Admin) to: 
+Authenticate Credentials: enter registered Email address and Password to log into the web portal. 
+Toggle Password Visibility: show or hide password characters while typing. 
+Submit Sign-In Request: validate account status and redirect to the corresponding role dashboard (Project Dashboard for Customer, Manager Dashboard for Manager, Executive Dashboard for Admin). 
+Field Name
+ | Description
+Email
+ | Text, required, valid email format, max 100 characters. Blank → MSG02.
+Password
+ | Password, required, masked, 8–64 characters.
+Login button
+ | Validates credentials (GBR-11). Failure → MSG04; inactive account → MSG05. Success → role home screen (C-01 / M-01 / A-01).
+1.2 Profile and Change Password (G-02, G-03)
+Use cases: UC-02. Actors: all roles.
+Description: This screen allows the User to: 
+View Profile Details: inspect personal account information including Full Name, Email, Phone Number, and assigned Role. 
+Open Change Password Dialog: open the modal dialog to update authentication credentials. 
+Enter Password Credentials: input Current Password, New Password (8–64 characters complying with complexity rules), and Confirm New Password. 
+On the screen, s/he can also: 
+Save New Password: submit password change request to update system credentials.
+ Cancel Password Dialog: dismiss the dialog without altering the current password.
+Field Name
+ | Description
+Full name, Email, Phone, Role
+ | Read-only text. Changes to profile data are made by the venue, not by the user.
+Current password (dialog)
+ | Password, required; must match the stored password.
+New password (dialog)
+ | Password, required, 8–64 characters, at least one letter and one digit, different from the current password.
+Confirm new password (dialog)
+ | Must equal New password.
+Save
+ | Updates the password → MSG03.
+1.3 Notifications (G-04)
+Use cases: UC-03. Actors: Customer, Manager.
+Description: This screen allows the Customer / Manager to: 
+• View Notification List: view system notifications, roadmap reminders, payment requests, CR updates, and overdue alerts. 
+• Filter Notifications: switch between All and Unread notification tabs. 
+• Navigate to Related Workflow: click an individual notification row to jump directly to the referenced screen. 
+On the screen, s/he can also: 
+• Mark All as Read: clear unread badges across all notifications in a single action.
+Field Name
+ | Description
+Type
+ | Badge: Roadmap reminder, Payment, CR update, BEO, Overdue alert, Complaint.
+Message
+ | Text, max 300 characters, links to the related screen.
+Created at
+ | Date-time, newest first.
+Read state
+ | Unread items are bold; opening an item marks it read. Empty list → MSG01.
+2. Contract Baseline and Specification
+2.1 Wedding Projects List (M-02)
+Use cases: UC-17 (entry). Actors: Manager.
+Description: This screen allows the Manager to: 
+View Assigned Projects: view the list of all Wedding Projects assigned to the logged-in Manager. 
+Search Projects: search projects by Customer Name, Email, or Project Code. 
+Filter Projects: filter projects by lifecycle Status (Active Baseline, Baseline Frozen, Event Completed, Settled, Closed), Hall, and Event Month.
+Definition:
+Event Completed: The event-day operations have been completed and the required operational tasks have been completed or reviewed by the Manager.
+Settled: The final settlement amount has been calculated, verified and confirmed by the Manager, and the project's financial settlement is complete.
+Closed: Post-event processing has been completed and the project is no longer subject to normal operational changes.
+On the screen, s/he can also: 
+Open Project Hub: click the Open button on a project row to enter its Project Hub.
+Initialize New Project: click the Initialize Contract Baseline button to open the baseline intake form .
+Field Name
+ | Description
+Search
+ | Text; matches Customer name, email or project code.
+Status filter
+ | Dropdown: All, Active Baseline, Baseline Frozen, Event Completed, Settled, Closed.
+Hall filter / Event month
+ | Dropdowns populated from active halls and months.
+Table columns
+ | Project code, Customer name, Hall, Slot, Event date, T-day countdown, Status, Open action. Only projects assigned to the Manager (GBR-12).
+2.2 Initialize Contract Baseline + NRD (M-03)
+Use cases: UC-17, UC-18, UC-19. Actors: Manager.
+Description: This screen allows the Manager to: 
+Input Customer Identification: enter Customer Full Name, unique Email, and Mobile Phone Number. 
+Define Contract Core Parameters: select Banquet Hall, Slot (Lunch/Evening), future Event Date, and Base Contract Value. 
+Verify Hall Slot Availability: observe real-time availability feedback for the chosen Hall, Date, and Slot. 
+Record NRD Payment: enter the paid Non-Refundable Deposit amount (must be ≥ system-calculated minimum) and select payment method (Bank Transfer or Cash). 
+Upload NRD Receipt: attach a valid payment voucher/receipt file (JPG, PNG, PDF up to 10 MB). 
+On the screen, s/he can also: 
+Confirm and Create Project: trigger creation of the Wedding Project in Active Baseline state, lock the hall slot, and dispatch credentials to the customer's email. 
+Cancel Initialization: abort data entry and return to the Wedding Projects List.
+Field Name
+ | Description
+Customer
+ |  
+Full name
+ | Text, required, max 100 characters.
+Email
+ | Text, required, valid email, unique in the system (else MSG15). Credentials are sent here.
+Phone
+ | Text, required, 9–11 digits.
+Contract
+ |  
+Hall
+ | Dropdown of active halls, required; shows capacity range.
+Event date
+ | Date, required, future date.
+Slot
+ | Dropdown (Lunch / Evening) of the selected hall; unavailable slots are disabled with MSG07.
+Base contract value
+ | Number (VND), required, > 0.
+NRD
+ |  
+Required NRD
+ | Read-only; base contract value × NRD ratio effective today.
+NRD amount paid
+ | Number (VND), required, ≥ required NRD (else MSG14).
+Payment method
+ | Dropdown: Bank, Cash.
+NRD receipt
+ | File upload (JPG, PNG, PDF, max 10 MB), required (else MSG13; invalid file → MSG17).
+Confirm
+ | Creates the project in Active Baseline and sends credentials (MSG03; email failure → MSG27).
+2.3 Project Hub (M-04)
+Use cases: entry to UC-20, UC-21, UC-22, UC-27, UC-30, UC-33, UC-35. Actors: Manager.
+Description: This screen allows the Manager to: 
+View Project Header Summary: view Project Code, Customer Name, Hall, Slot, Event Date, current Lifecycle Status, and Master Countdown.
+ Monitor Operational Progress Cards: inspect at-a-glance status indicators for Baseline, Roadmap Progress, Open CRs, BEO Status, Outstanding Balance, Day-of Progress, and Open Complaints. 
+Identify Stale BEO Alert: view a prominent red banner warning when an approved post-freeze CR has made the active BEO Stale. 
+On the screen, s/he can also: 
+Navigate to Project Modules: click any summary card or tab bar to navigate to Specification Editor , Roadmap, CRs, BEO, Payments, Day-of Board, or Complaints.
+Field Name
+ | Description
+Project header
+ | Read-only.
+Summary cards
+ | Each card shows a count/status and opens the related screen 
+Stale BEO banner
+ | Red banner shown when the BEO is Stale (MSG22) with a link to M-10.
+2.4 Specification Editor and Freeze Baseline (M-05)
+Use cases: UC-20. Actors: Manager.
+Description: This screen allows the Manager to: 
+Select Catalog Services: pick standardized items across categories (Hall Rental, Set Menu dishes, Stage Decor, MC, AV, Media). 
+Specify Item Details: input itemized descriptions (dish names, fresh/silk flower ratio, wattage, MC tier), quantity, and unit price. 
+Validate PriceFrame Boundaries: verify in real-time that entered unit prices fall strictly between configured min-max limits. 
+Check Mandatory Core Combo: verify the checklist confirming presence of all 5 mandatory core services (Hall, Catering, Decor, MC, AV). 
+Review Specification Total: compare calculated specification sum against the initial Base Contract Value. 
+On the screen, s/he can also: 
+Freeze Original Baseline: open the confirmation dialog to permanently lock items into baseline version 1, rendering the specification read-only and generating the Master Roadmap.
+Field Name
+ | Description
+Catalog item
+ | Dropdown/picker of active catalog items, required.
+Description
+ | Text, required, max 500 characters (dishes, floral ratio, wattage, MC tier, media coverage).
+Quantity
+ | Positive integer.
+Unit price
+ | Number (VND), required; must lie within the PriceFrame (else MSG06) (GBR-02).
+Line total
+ | Read-only, quantity × unit price.
+Core Combo checklist
+ | Indicator for Hall rental, Catering menu, Stage decor, MC, AV; all required (else MSG12) (GBR-15).
+Total
+ | Read-only sum, shown beside the base contract value.
+Freeze Baseline
+ | Confirmation dialog (MSG18). On confirm, items become baseline v1, the screen turns read-only (GBR-01) and the Master Roadmap is generated.
+2.5 Contract Baseline and Detailed Specification — Customer view (C-02)
+Use cases: UC-04. Actors: Customer.
+Description: This screen allows the Customer to: 
+Review Contract Summary: inspect contracted Hall, Slot, Wedding Date, Base Contract Value, and paid NRD amount. 
+Inspect Itemized Baseline: browse detailed specification tables grouped by category showing exact dish names, decor specifications, equipment wattage, quantities, and prices. 
+Check Version Immutability: verify baseline version stamps confirming that initial terms cannot be altered arbitrarily.
+On the screen, s/he can also:
+Navigate to Contract Addenda: click the link to open the Contract Addenda screen to view supplementary addenda resulting from approved CRs.
+Field Name
+ | Description
+Contract summary
+ | Read-only.
+Specification table
+ | Category, item, description, quantity, unit price, line total; baseline version marker. Read-only.
+Addenda link
+ | Opens C-09. Before the baseline is frozen, the screen shows an informational message that the specification is being prepared.
+3. Master Roadmap and Dashboards
+3.1 Customer Dashboard — Project Overview (C-01)
+Use cases: UC-05. Actors: Customer.
+Description: This screen allows the Customer to: 
+View Countdown Banner: track the exact days remaining until the wedding event (displaying Today on the event day). 
+Track Upcoming Tasks: review up to 5 immediate pending preparation tasks with upcoming due dates.
+ Check High-Level Financials: view current outstanding balance and count of active Change Requests. 
+Preview Live Photo Thumbnail: see a preview of recent proof-of-execution photos uploaded on the event day. 
+On the screen, s/he can also: 
+Navigate to Functional Areas: use the main navigation bar to access Baseline, Roadmap, CRs, Payments, Live Photos, or Post-event Feedback.
+Field Name
+ | Description
+Countdown
+ | Days to event date; Event Day shows “Today”.
+Next tasks
+ | Up to 5 pending tasks for the Customer with due dates.
+Open CRs / Balance
+ | Counts and outstanding balance, each linking to its screen.
+3.2 Master Roadmap and Task Detail (C-03, C-04)
+Use cases: UC-05, UC-06. Actors: Customer.
+Description: This screen allows the Customer to: 
+View Timeline Roadmap: browse vertical milestone groups across T-90, T-30, T-7, and Event Day. 
+Inspect Milestone Tasks: view task titles, responsible owner (Customer vs Manager), due dates, and status badges (Pending, Done, Overdue). 
+Open Task Detail Dialog: click an assigned task to inspect requirements and checklist guidance. 
+On the screen, s/he can also: 
+Mark Own Task Done: confirm completion of Customer-assigned tasks (e.g., menu tasting attendance, opening song selection). 
+Collapse Completed Milestone Groups: minimize completed time buckets to keep focus on upcoming milestones.
+Field Name
+ | Description
+Milestone group
+ | Read-only; completed groups are collapsed.
+Task title, Owner, Due date, Status
+ | Status: Pending, Done, Overdue.
+Mark done (dialog)
+ | Available only for tasks owned by the Customer; confirms completion.
+3.3 Manager Dashboard (M-01)
+Use cases: UC-21, UC-32. Actors: Manager.
+Description: This screen allows the Manager to: 
+Monitor Operational KPI Strip: view metrics for active projects, tasks due today, open CR tickets, Stale BEOs, and overdue operational alerts. 
+Review "My Tasks" Queue: inspect pending roadmap tasks assigned to the Manager across all active projects sorted by urgency]. 
+• Track Urgent Alert Panel: view prominent red notifications for overdue day-of tasks and Stale BEOs requiring immediate re-approval.
+On the screen, s/he can also: 
+Navigate via Sidebar: jump to Projects , Resource Calendar, Overdue Alerts , or Notifications .
+Field Name
+ | Description
+KPI cards
+ | Counts for the Manager’s projects only; each opens the relevant list.
+My tasks
+ | Tasks assigned to the Manager sorted by due date.
+Alert panel
+ | Overdue tasks and Stale BEOs, red-highlighted.
+3.4 Master Roadmap and Tasks — Manager (M-06)
+Use cases: UC-21. Actors: Manager.
+Description:
+This screen allows the Manager to: 
+View Project Roadmap: track all preparation milestones (T-90, T-30, T-7, Event Day) for a specific project. 
+Filter Tasks by Owner: toggle task view between All, Manager Tasks, and Customer Tasks. 
+Inspect Task Execution Status: review completion timestamps and overdue status markers. 
+On the screen, s/he can also: 
+Mark Manager Task Done: record completion of Manager-assigned preparation duties (e.g., material ordering, vendor alignment). 
+Monitor Customer Task Completion: verify whether the couple has completed their respective duties without editing customer permissions.
+Field Name
+ | Description
+Owner filter
+ | Dropdown.
+Task row
+ | Title, milestone, owner, due date, status.
+Mark done
+ | Sets Done and records completion time; not available for Customer-owned tasks.
+4. Change Request and Cost Impact
+4.1 Change Request List — Customer (C-05)
+Use cases: UC-07. Actors: Customer.
+Description: This screen allows the Customer to: 
+View Project CR List: browse all Change Request tickets created for the wedding project. 
+Filter CRs by Status: filter tickets by status (All, Draft, Negotiating, Approved, Rejected). 
+Inspect Cost Summaries: review summarized cost impact figures (surcharges or deductions) on each ticket row. 
+On the screen, s/he can also: 
+Open CR Detail: click View on any ticket row to access CR Detail and Cost Impact. 
+Initiate New Change Request: click the Create CR button to open the ticket creation workspace.
+Field Name
+ | Description
+Status filter
+ | Dropdown: All, Draft, Negotiating, Approved, Rejected.
+Table columns
+ | CR code, type, summary, cost impact, status, created date, View action. Empty → MSG01.
+4.2 Create CR Ticket (C-06)
+Use cases: UC-07, UC-08. Actors: Customer (the Manager uses the same form on M-08).
+Description: This screen allows the Customer / Manager to: 
+Select Change Type: choose modification category (Menu change, Decor change, Table count adjustment, Script edit, Other). 
+Pick Target Specification Items: select one or more existing Spec Items from the active project baseline. 
+Input Proposed Modifications: specify new quantities or values, and enter the business justification/reason. 
+Monitor Live Cost Impact Preview: view instant calculations of price delta, late adjustment penalty fee, and estimated revised total. 
+On the screen, s/he can also: 
+• Submit CR Ticket: dispatch the ticket into Negotiating status and notify the counterparty. 
+• Save as Draft: save the current modification selections as a draft without submitting for negotiation.
+Field Name
+ | Description
+CR type
+ | Dropdown: Menu change, Decor change, Table count, Script edit, Other. Required.
+Spec Item
+ | Dropdown of the project’s current Spec Items, required, unique per CR.
+Current value
+ | Read-only (from baseline or latest revision).
+New value / quantity
+ | Required; new price must lie in the PriceFrame (MSG06).
+Reason
+ | Text, required, max 500 characters.
+Cost preview
+ | Read-only: price delta, surcharge/deduction, T-day penalty, new total (GBR-03). Shown as an estimate before submission.
+Submit
+ | Creates the CR as Negotiating (MSG19). Save Draft keeps it Draft.
+4.3 CR Detail and Cost Impact — Customer (C-07, C-08)
+Use cases: UC-09, UC-10. Actors: Customer.
+Description: This screen allows the Customer to: 
+Compare Line-by-Line Changes: review side-by-side comparison tables displaying old values versus proposed new values and line deltas. 
+Inspect Detailed Cost Breakdown: review net price variance, late modification penalty fee based on T-days policy, and revised project total. 
+Review Negotiation History: browse chronological, append-only negotiation logs showing previous counter-proposals and notes. 
+Open Decision Dialog: open the modal dialog to record formal approval or rejection of the proposed terms. 
+On the screen, s/he can also: 
+Approve CR Terms: confirm agreement with the cost calculation (triggering Contract Addendum generation if Manager has approved). 
+Reject CR: reject the ticket with an optional explanation note, closing the ticket permanently. 
+Request Adjustments: submit a negotiation feedback note to request revised terms while keeping the CR in Negotiating status.
+Field Name
+ | Description
+Item comparison
+ | Spec Item, old value, new value, delta amount.
+Cost breakdown
+ | Price delta, surcharge or deduction, T-day penalty fee and rate applied, total variance, new project total.
+Negotiation timeline
+ | Actor, action, note, time (read-only CR History).
+Approve / Reject (dialog)
+ | Confirms the decision; Reject accepts an optional reason (max 300 characters). Result → MSG20.
+Request adjustment
+ | Adds a comment; CR stays Negotiating.
+4.4 Contract Addendum (C-09)
+Use cases: UC-11. Actors: Customer.
+Description: This screen allows the Customer to: 
+View Addenda List: view all legally binding Contract Addenda generated from approved Change Requests. 
+Inspect Addendum Details: review addendum code, referenced CR code, itemized modifications, total cost variance, and signing date. 
+Verify Signed Status: check whether the physical signed copy has been digitized and verified by the venue manager. 
+On the screen, s/he can also:
+Download Addendum PDF: download the official supplementary contract document for record-keeping.
+Field Name
+ | Description
+Addendum code, CR reference
+ | Read-only.
+Total variance
+ | Currency; positive = surcharge, negative = deduction.
+Signed at
+ | Date; blank until the signed copy is attached by the Manager.
+Download
+ | Downloads the addendum PDF (access-controlled, GBR-12).
+4.5 CR List and CR Detail and Negotiation — Manager (M-07, M-08)
+Use cases: UC-22, UC-23. Actors: Manager.
+Description: This screen allows the Manager to: 
+Manage Project CR Pipeline: filter project CR tickets by status and review ticket origin (Customer-created vs Manager-created). 
+Evaluate Cost Impact: review system-calculated price deltas, mandatory price frame compliance, and applicable T-day penalty surcharges. 
+Input Counter-Proposals: adjust proposed unit prices or quantities, automatically recalculating cost breakdowns and alerting the customer. 
+Record Manager Approval: sign off on agreed terms, transitioning the ticket to Approved once mutual consent is established. 
+On the screen, s/he can also: 
+Create CR on Behalf of Customer: log change requests received offline via phone or direct meetings. 
+Request Admin Special Exception: submit an escalation ticket to the Admin requesting policy waivers (e.g., penalty fee forgiveness). 
+Reject Ticket: reject unfeasible modification requests with mandatory explanation notes.
+Field Name
+ | Description
+Created by
+ | Customer or Manager; stored on the CR.
+Counter-proposal values
+ | Editable new values per item; saving recalculates the cost impact and notifies the Customer.
+Request special exception
+ | Note (required, max 300 characters); creates a request in A-18 (UC-47).
+Approve
+ | Records the Manager’s approval; when both parties approved, the CR becomes Approved (GBR-04) and M-09 opens.
+Reject
+ | Closes the CR; the audit trail stays (GBR-13).
+4.6 Cost Impact and Addendum — Manager (M-09)
+Use cases: UC-23, UC-24. Actors: Manager.
+Description: This screen allows the Manager to: 
+Inspect Financial Recalculation: review itemized cost delta tables and updated project balances reflecting approved CR changes. 
+Inspect BEO Operational Impact: verify system warnings indicating whether draft BEO revisions were updated or active frozen BEO was flagged Stale. 
+Preview Contract Addendum: review the generated PDF addendum summarizing legal modifications and cost variances. 
+Upload Signed Addendum: upload the scanned physical contract addendum signed offline by both parties. 
+On the screen, s/he can also: 
+Download Addendum: export the printable PDF addendum to present to the client for offline signature.
+Field Name
+ | Description
+Calculation table
+ | Per item: old, new, delta, penalty rate, penalty fee, total CR Impact(CR Price Delta + Penalty Amount).
+Updated balance
+ | Read-only:
+Current Project Total = Base Contract Value + Total Approved CR Impact
+Outstanding Balance = Current Project Total - Total Amount Paid
+BEO effect
+ | Text: “Draft BEO revision updated” or “BEO flagged Stale” (MSG22).
+Signed addendum
+ | File upload (PDF/JPG/PNG, max 10 MB); sets Signed at.
+5. Resource Calendar
+5.1 Resource Calendar and Conflict Alert Detail (M-21, M-22)
+Use cases: UC-25, UC-26, UC-47. Actors: Manager.
+Description: This screen allows the Manager to: 
+View Resource Schedule Grid: browse timeline allocations across Day, Week, and Month views filtered by Hall and Resource Type. 
+Track Multi-Hall Resource Lanes: monitor bookings of shared assets including audio systems, follow lights, decor frames, technical crew, and kitchen staff. 
+Allocate Shared Resources: open the allocation dialog to assign specific resource quantities, halls, and time ranges to a confirmed project.
+Inspect Highlighted Conflicts: identify real-time schedule collisions outlined in red where resource demand exceeds available capacity. 
+Review Conflict Breakdown: open the side panel to examine conflicting project codes, overlapping hours, and resource shortages. 
+On the screen, s/he can also: 
+Reschedule / Substitute Resource: adjust allocation timing or select alternative equipment to resolve detected collisions.
+Escalate to Admin for Exception: submit an exception request to Admin when resource shortages cannot be resolved internally.
+Field Name
+ | Description
+Hall / Slot cells
+ | Show project code and status; empty cells are available.
+Allocate resource (dialog)
+ | Resource (dropdown, required), project (dropdown), hall, start and end time (required, end after start), quantity (positive integer ≤ available).
+Conflict alert
+ | Shown on save when:
+1. The selected hall and slot conflict with another active Wedding Project; or
+2. The total AllocatedQuantity of the same Resource during overlapping time ranges exceeds Resource.TotalQuantity.
+The alert lists the conflicting projects, time ranges and resource quantities.
+Reschedule / Substitute
+ | Actions in the conflict panel; the system re-checks after change.
+Request exception
+ | Note (required); sends a request to the Admin (A-18).
+6. Banquet Event Order
+6.1 BEO and Department PDFs (M-10, M-11, M-12)
+Use cases: UC-27, UC-28, UC-29. Actors: Manager.
+Description: This screen allows the Manager to: 
+Inspect BEO Content Tabs: browse compiled operational instructions across Timeline, Menu Specifications, Department Duties, and Version History. 
+Verify Pre-Freeze Compliance: confirm that the project has reached T-7 and that zero unresolved Change Requests remain pending. 
+Freeze Official BEO: click Approve and Freeze to lock instructions into a frozen version and automatically compile department execution PDFs. 
+Download Department Sheets: access and download customized execution PDFs for Kitchen, Service, Decor, and Tech/MC teams. 
+Review Stale BEO Re-approval Modal: inspect highlighted scope discrepancies on a Stale BEO caused by late CRs and confirm re-approval into a new frozen version. 
+On the screen, s/he can also: 
+Distribute Department PDFs: export official printable documents for internal venue operational teams.
+Field Name
+ | Description
+BEO status / version
+ | Read-only.
+Content tabs
+ | Compiled from the baseline and approved addenda; read-only except for Manager notes in Draft.
+Pending CRs
+ | Count and links; Approve and Freeze is disabled while pending CRs exist (GBR-05).
+Department PDFs
+ | Department, generated time, Download. Available only when Frozen.
+Re-approve (dialog)
+ | Shows what changed since the previous version and a confirm checkbox; creates a new Frozen version (MSG22 cleared).
+7. Day-of Operations and Overdue Alert
+7.1 Day-of Board and Upload Proof Photos (M-16, M-17)
+Use cases: UC-30, UC-31. Actors: Manager.
+Description:This screen allows the Manager to: 
+Track Event-Day Timeline: monitor ordered execution cards displaying task names, mandatory deadlines, and status badges (Pending, Done, Overdue). 
+Identify Proof-Required Tasks: spot tasks requiring visual evidence (e.g., T-90m decor completion, T-60m sound check) marked by camera icons. 
+Open Proof Upload Dialog: capture live camera photos or select image files (1 to 3 images, JPG/PNG up to 10 MB each) directly from mobile/tablet devices. 
+Complete Timeline Task: submit photos to validate milestone completion, automatically updating task state to Done with exact completion timestamps. 
+On the screen, s/he can also: 
+Monitor Stale BEO Warnings: receive visual warnings if event execution is proceeding against an un-refreshed Stale BEO. 
+Review Late Completion Markers: inspect audit flags on tasks finished after established deadlines.
+Field Name
+ | Description
+Task name / Deadline / Status
+ | Read-only; Overdue is set by the system (GBR-07).
+Photos
+ | 1–3 images (JPG/PNG, max 10 MB each), required when the task requires proof (else MSG10; invalid file → MSG17) (GBR-06).
+Complete
+ | Enabled only when the photo requirement is met; records completion time.
+Late marker
+ | Shown on tasks completed after the deadline.
+7.2 Overdue Alerts — Manager (M-23)
+Use cases: UC-32. Actors: Manager.
+Description: This screen allows the Manager to: 
+View Active Overdue Tasks: inspect all event-day tasks across assigned projects that have missed their execution deadlines. 
+Analyze Overdue Metrics: review project code, task title, scheduled deadline, and elapsed minutes overdue. 
+On the screen, s/he can also: 
+Jump to Day-of Board: click any overdue row to navigate directly to the specific task card on the Day-of Board to upload proof photos and resolve delays.
+Field Name
+ | Description
+Table columns
+ | Project, task, deadline, overdue duration, status. Empty → MSG01.
+7.3 Event-day Live Proof Photos — Customer (C-11)
+Use cases: UC-13. Actors: Customer.
+Description: This screen allows the Customer to: 
+Browse Live Setup Gallery: view real-time photo cards uploaded by the venue manager on the event day, ordered chronologically with newest uploads first. 
+Inspect Milestone Verification: view setup photos tagged with task names (e.g., Main Stage Floral Setup, Lighting and Audio Test) and exact upload timestamps. 
+Open Full-Size Viewer: click any photo thumbnail to open a high-resolution lightbox inspection view. 
+On the screen, s/he can also: 
+Auto-Refresh Photo Stream: benefit from automatic periodic refreshes (every 30 seconds) displaying freshly uploaded setup photos without manual reloading.
+Field Name
+ | Description
+Gallery
+ | Read-only thumbnails with task and time; refreshes automatically (about every 30 seconds).
+Empty state
+ | Before the event day or before any upload: informational message (MSG01).
+8. Payment and Settlement
+8.1 Payment Milestones and Balance — Customer (C-10)
+Use cases: UC-12. Actors: Customer.
+Description: This screen allows the Customer to: 
+Review Financial Summary: inspect Base Contract Value, Total Approved CR Variance, Current Project Total, Total Amount Paid, and Remaining Outstanding Balance. 
+Track Milestone Installment Table: view payment stages (NRD Deposit, T-30 Second Payment, Final Settlement) with due dates, amounts, payment methods, and receipt links. 
+Monitor Installment Status: check color-coded status badges (Paid, Due, Upcoming). 
+On the screen, s/he can also: 
+Download Final Settlement Receipt: access and download the official venue settlement receipt once the project reaches Settled state.
+Field Name
+ | Description
+Summary figures
+ | Read-only currency (GBR-08).
+Milestone table
+ | Type (NRD, T-30 second payment, Final), due date, amount, status (Paid / Due / Upcoming), method, receipt link.
+Final receipt
+ | Download link, visible after settlement.
+8.2 Payments and Settlement and Record Payment — Manager (M-13, M-14, M-15)
+Use cases: UC-33, UC-34. Actors: Manager.
+Description: This screen allows the Manager to: 
+Inspect Project Balance Breakdown: review contractual totals, recorded installments, and remaining balances including all approved CR cost impacts. 
+Open Record Payment Dialog: select payment milestone (T-30 Second Payment or Final Settlement), enter payment amount, payment date, and method (Bank Transfer or Cash). 
+Upload Payment Evidence: attach customer transfer receipt or physical cash deposit voucher. 
+Calculate Final Settlement Balance: execute post-event settlement calculations 
+Generate Final Settlement Receipt: issue the formal financial settlement receipt certifying zero balance and closing project accounting. 
+On the screen, s/he can also:
+Print / Export Settlement Receipt: download or print the official settlement receipt document.
+Field Name
+ | Description
+Payment type (dialog)
+ | Dropdown: T-30 payment or Final (NRD is recorded at initialization). Required.
+Amount
+ | Number (VND), required, > 0 and ≤ outstanding balance (else MSG11).
+Method
+ | Dropdown: Bank, Cash. Required.
+Payment date
+ | Date, required, not in the future.
+Receipt
+ | File upload (JPG, PNG, PDF, max 10 MB), required for Bank; optional for Cash.
+Settlement calculation
+ | Read-only: base value + CR variance − payments = final amount due.
+Receipt content
+ | Project code, Customer, itemized totals, payments by date, balance 0, issue date and issuing Manager.
+9. Rating and Complaint
+9.1 Post-event, Rate Services (C-12, C-13)
+Use cases: UC-14. Actors: Customer.
+Description:  This screen allows the Customer to: 
+Access Post-Event Portal: choose between rating completed wedding services or filing formal operational complaints. 
+Rate Service Modules: assign 1-to-5 star ratings independently across 4 core modules: Banquet Hall, Catering Menu, Stage Decor, and MC/Entertainment. 
+Enter Qualitative Comments: input detailed feedback notes (up to 500 characters per module) sharing personal experience and suggestions. 
+On the screen, s/he can also:
+Submit Final Ratings: save ratings permanently to system records (ratings are immutable once submitted and only available after settlement).
+Field Name
+ | Description
+Module
+ | Hall, Menu, Decor, MC.
+Stars
+ | Integer 1–5, required for each module submitted.
+Comment
+ | Text, optional, max 500 characters (else MSG16).
+Submit
+ | Saves ratings, which cannot be changed afterwards (GBR-10) → MSG26. Disabled until the project is Settled.
+9.2 Complaint List, File Complaint, Complaint Status — Customer (C-14, C-15, C-16)
+Use cases: UC-15, UC-16. Actors: Customer.
+Description: This screen allows the Customer to:  
+View Complaint History: browse the list of filed complaint tickets with assigned ticket codes and current resolution statuses. 
+Select Disputed BEO Version: select the specific frozen BEO version from a dropdown selector to establish the baseline of the dispute. 
+Input Discrepancy Description: enter comprehensive descriptions (up to 1,000 characters) detailing how delivered services failed to match approved BEO instructions. 
+Monitor Ticket Progress: follow timeline progress across Open, Escalated, and Resolved stages and view management responses. 
+On the screen, s/he can also: 
+Submit Complaint Ticket: register the formal dispute and alert the venue operations manager.
+Field Name
+ | Description
+BEO version
+ | Dropdown of the project’s Frozen BEO versions, required.
+Description
+ | Text, required, max 1000 characters.
+Submit
+ | Creates an Open complaint → MSG25.
+Status / Resolution note
+ | Read-only; updated by the Manager or Admin.
+9.3 Complaints, Complaint Detail and Response, Escalate — Manager (M-18, M-19, M-20)
+Use cases: UC-35, UC-36. Actors: Manager.
+Description:  This screen allows the Manager to: 
+Review Complaint Queue: browse complaint tickets associated with assigned projects filtered by resolution state.
+Audit Evidence Side-by-Side: compare customer complaint descriptions against referenced BEO department sections and event-day proof photos.
+Formulate Resolution Response: enter official venue responses and corrective settlement proposals (up to 1,000 characters). 
+Resolve Complaint: mark the ticket as Resolved and dispatch formal explanations to the customer. 
+On the screen, s/he can also: 
+Escalate Ticket to Admin: open the escalation dialog, input escalation justification notes, and transfer resolution authority to venue executives.
+Field Name
+ | Description
+Linked BEO / photos
+ | Read-only references for comparison.
+Response / resolution
+ | Text, required to resolve, max 1000 characters.
+Resolve
+ | Sets Resolved and notifies the Customer.
+Escalation note (dialog)
+ | Text, required, max 500 characters; sets Escalated and notifies the Admin.
+10. Venue Administration and Executive Dashboard
+10.1 Executive Dashboard (A-01)
+Use cases: UC-41, UC-45. Actors: Admin.
+Description: This screen allows the Administrator to: 
+Monitor Venue Executive KPIs: inspect aggregated cards displaying Upcoming Events, Hall Utilization %, Net Monthly Revenue, Active CR Counts, Overdue Tasks, and Escalated Complaints. 
+Track Live Overdue Strip: observe flashing red alert banners highlighting tasks that have missed deadlines across any banquet hall. 
+Preview Live Photo Feeds: inspect recent proof-of-execution photos streaming in from active event setups. 
+On the screen, s/he can also: 
+Navigate Administrative Modules: access Master Catalog , PriceFrames, Policies, Reports, Photo Feed, Overdue Alerts, Escalated Complaints, or Exception Requests. 
+Field Name
+ | Description
+KPI cards
+ | Aggregated, read-only; each opens its detail screen.
+Alert strip
+ | Overdue tasks flagged red with link to A-15.
+10.2 Master Service Catalog and Add / Edit Item (A-02, A-03)
+Use cases: UC-37. Actors: Admin.
+Description: This screen allows the Administrator to: 
+Browse Service Catalog: view all standardized services across categories (Hall, Catering, Decor, MC, AV, Media, Attire, Makeup, Transport). 
+Filter and Search Services: filter items by category or active/inactive operational status. 
+Open Add / Edit Service Dialog: configure Service Name (unique per category), Category, Unit of measurement, and Default Price. 
+On the screen, s/he can also: 
+Toggle Item Active Status: deactivate retired service items to prevent selection in new specifications while preserving historical contract baselines.
+Field Name
+ | Description
+Name
+ | Text, required, max 100 characters; unique within category (else rejected with a duplicate message).
+Category
+ | Dropdown: Hall, Catering, Decor, MC, AV, Photo/Video, Attire, Makeup, Transport.
+Unit
+ | Text, required, max 20 characters (e.g., table, set, hour).
+Default price
+ | Number (VND), required, > 0.
+Status
+ | Active / Inactive toggle.
+10.3 PriceFrames and Set Min-Max Price (A-04, A-05)
+Use cases: UC-38. Actors: Admin.
+Description: This screen allows the Administrator to: 
+View Active PriceFrames: inspect minimum and maximum price boundaries configured for every catalog service item. 
+Open Min-Max Price Dialog: define allowed Minimum Price, Maximum Price, and Effective-From Date for an item. 
+Validate Pricing Consistency: enforce rule validation ensuring Minimum Price is ≥0 and does not exceed Maximum Price. 
+On the screen, s/he can also: 
+Review Price History: view timestamped logs of previous price boundaries and effective dates.
+Field Name
+ | Description
+Item
+ | Read-only.
+Min price / Max price
+ | Numbers (VND), required, min ≥ 0 and min ≤ max (else MSG24).
+Effective from
+ | Date, required, today or later.
+10.4 Policies, NRD Ratio, CR Penalty Rules (A-06, A-07, A-08)
+Use cases: UC-39, UC-40. Actors: Admin.
+Description: This screen allows the Administrator to: 
+Review Active Venue Policies: inspect configured policy cards for Non-Refundable Deposit (NRD) ratio and T-days Change Request  penalty rules. 
+Configure NRD Deposit Ratio: open dialog A-07 to adjust mandatory deposit percentage (0–100%) and effective date applied during project initialization.
+Configure T-day Penalty Matrix: open dialog A-08 to manage editable tables of T-day ranges (min to max days) and corresponding penalty fee percentages. 
+On the screen, s/he can also: 
+Validate Policy Non-Overlap: ensure T-day milestone ranges do not overlap and enforce versioning for legal predictability.
+Field Name
+ | Description
+NRD ratio (%)
+ | Number 0–100, required.
+T-day min / T-day max
+ | Integers ≥ 0, min ≤ max; ranges must not overlap (else MSG23).
+Penalty rate (%)
+ | Number 0–100, required.
+Effective from
+ | Date, required, today or later.
+10.5 Reports: Hall Utilization, Net Revenue, CR Statistics (A-09 to A-12)
+Use cases: UC-42, UC-43. Actors: Admin.
+Description: This screen allows the Administrator to: 
+Filter Analytics by Date Range: set custom From/To date windows to aggregate historical operational data. 
+Analyze Hall Utilization: review charts and tables displaying total available slots, booked slots, and occupancy percentages per banquet hall
+Track Net Revenue Trends: inspect monthly financial figures comparing base contract values, net CR variances, recorded payments, and outstanding balances.
+Review CR Operational Statistics: evaluate total counts and financial volumes of Change Requests grouped by type and status, alongside average negotiation turnaround time. 
+On the screen, s/he can also:
+Export Executive Summaries: export analytical tables and metrics to spreadsheet/PDF formats for executive review.
+Field Name
+ | Description
+Date range
+ | From/To dates, required, from ≤ to.
+Hall Utilization
+ | Per hall: available slots, booked slots, utilization %.
+Net Revenue
+ | Per month: base value, CR variance, payments received, outstanding.
+CR Statistics
+ | Counts and amounts by status and type; average negotiation time.
+10.6 Live Proof-Photo Feed, Photo Audit Detail, Overdue Alerts (A-13, A-14, A-15)
+Use cases: UC-44, UC-45. Actors: Admin.
+Field Name
+ | Description
+Feed filters
+ | Project, hall, task status.
+Photo detail
+ | Read-only.
+Overdue list
+ | Project, task, deadline, overdue duration; opens the feed filtered to that project.
+10.7 Escalated Complaints and Resolve (A-16, A-17)
+Use cases: UC-46. Actors: Admin.
+Description: This screen allows the Administrator to: 
+Inspect Escalated Disputes Queue: review unresolved customer complaints transferred by operations manager]. 
+Examine Multi-Source Evidence: audit customer claims against referenced frozen BEO versions, execution photo logs, and manager investigation notes]. 
+Record Executive Decision: open modal to enter the final binding administrative resolution note (up to 1,000 characters). 
+On the screen, s/he can also: 
+Close Escalated Complaint: finalize the dispute, automatically updating ticket status to Resolved and notifying both Manager and Customer.
+Field Name
+ | Description
+Decision
+ | Text, required, max 1000 characters.
+Resolve
+ | Sets Resolved, closes the ticket and notifies Manager and Customer.
+10.8 Special Exception Requests (A-18)
+Use cases: UC-47. Actors: Admin.
+Description: This screen allows the Administrator to: 
+Review Pending Exception Queue: browse exception tickets submitted by managers regarding CR policy waivers or unresolvable resource calendar conflicts. 
+Audit Contextual Details: examine itemized CR cost calculations, penalty waivers, or conflicting hall-resource schedules. 
+Record Decision Note: enter executive justification notes (optional for approval, mandatory for rejection up to 300 characters).
+On the screen, s/he can also: 
+Authorize / Reject Exception: click Approve to authorize the policy bypass (allowing CR addendum generation or double-booking override) or click Reject to enforce standard venue rules.
+Field Name
+ | Description
+Source
+ | CR cost breakdown or conflict detail, read-only.
+Manager note
+ | Read-only.
+Decision note
+ | Text, required for both Approve and Reject, max 300 characters. Explains the operational or financial justification for audit logs.
+11. Background Job Inventory
+11.1 Send Roadmap Milestone Reminders (JOB-01)
+Trigger: Scheduled — daily at 07:00. Purpose: Notify Customer and Manager of tasks due at T-90, T-30, T-7 and Event Day. Processing steps:
+1.     Find Roadmap Tasks with status Pending whose due date is today or within the next 3 days and that have not been reminded.
+2.      Create a notification for each owner and queue an email (JOB-07).
+3.      Log the number of reminders sent.
+Scenario
+ | System behavior
+No tasks due
+ | Completes with no action.
+Email queue unavailable
+ | Notifications are still created in-app; the job logs a warning.
+11.2 Issue T-30 Payment Request (JOB-02)
+Trigger: Scheduled — daily at 07:00. Purpose: Issue the second payment request at T-30. Processing steps:
+1.      Find projects whose event date is 30 days away and without a T-30 payment.
+2.      Calculate T-30 required amount = (Current Project Total × T-30 Payment Ratio) − Recorded NRD Payment.
+3.      Create the T-30 milestone as Due and notify Customer and Manager.
+Scenario
+ | System behavior
+Project already fully paid
+ | No request is issued.
+A CR is Negotiating
+ | The balance uses approved CRs only; the Manager is reminded of the open CR.
+11.3 Compile BEO Draft at T-7 (JOB-03)
+Trigger: Scheduled — daily at 07:00. Purpose: Prepare the BEO draft and remind the Manager. Processing steps:
+1.      Find projects whose event date is 7 days away without a Frozen BEO.
+2.      Compile the baseline specification and approved addenda into a BEO Draft.
+3.      Notify the Manager and list pending CRs.
+Scenario
+ | System behavior
+BEO Draft already exists
+ | The draft is refreshed from the latest approved data.
+Compilation fails
+ | Logs an error and retries at the next run; the Manager gets a notification to compile manually.
+11.4 Load Day-of Timeline (JOB-04)
+Trigger: Scheduled — daily at 00:00. Purpose: Create the day-of tasks for events happening today. Processing steps:
+1.      Find projects with event date = today and status Baseline Frozen.
+2.      Create Day-of Tasks with deadlines from the Frozen BEO timeline (including tasks that require photos, e.g., T-90m decor, T-60m sound check).
+3.      Notify the Manager.
+Scenario
+ | System behavior
+BEO not Frozen or Stale
+ | Tasks are created from the latest version, and a warning is sent to the Manager and Admin.
+11.5 Detect Overdue Day-of Tasks (JOB-05)
+Trigger: Scheduled — every 1 minute, active only on event days. Purpose: Flag tasks that missed their deadline. Processing steps:
+1.      Find Day-of Tasks with status Pending and deadline earlier than now.
+2.      Set status to Overdue, create a notification for the Manager and a dashboard alert for the Admin.
+3.      Log the number of tasks flagged.
+Scenario
+ | System behavior
+Task is completed during the run
+ | The task is not flagged.
+Database unreachable
+ | Retries on the next run; logs an error.
+11.6 Calculate Final Settlement (JOB-06)
+Trigger: Scheduled — daily at 01:00. Purpose: Prepare the final settlement after the event. Processing steps:
+1.      Find projects whose event date was yesterday and whose status is not yet Event Completed.
+2.      Set status to Event Completed.
+3.      Calculate final settlement = base value + approved CR variances − recorded payments and notify the Manager.
+Scenario
+ | System behavior
+Outstanding day-of tasks
+ | The project is still completed; open tasks are listed in the notification.
+11.7 Dispatch Notification Emails (JOB-07)
+Trigger: Event-driven queue, checked every minute. Purpose: Send queued emails and retry failures. Processing steps:
+1.      Read queued emails.
+2.      Send each through the Email Service (API-03).
+3.      Store the delivery status (API-04).
+Scenario
+ | System behavior
+Delivery fails
+ | Retries up to 3 times at 5-minute intervals, then marks Failed; credential emails show Failed on M-03/M-04 for resend.
+12. External API Inventory
+12.1 Upload File (API-01)
+Field
+ | Content
+URL
+ | POST: /file-service/v1/files
+Purpose
+ | Stores a receipt, photo, addendum or PDF and returns its stored URL.
+Caller
+ | WPSM backend
+Auth
+ | Yes — service API key
+12.2 Get File URL (API-02)
+Field
+ | Content
+URL
+ | GET: /file-service/v1/files/{file_id}
+Purpose
+ | Returns a time-limited URL used to show or download a stored file after WPSM verified the user’s permission.
+Caller
+ | WPSM backend
+Auth
+ | Yes — service API key
+12.3 Send Email (API-03)
+Field
+ | Content
+URL
+ | POST: /email-service/v1/messages
+Purpose
+ | Sends credential emails, reminders and alerts.
+Caller
+ | WPSM backend (JOB-07)
+Auth
+ | Yes — service API key
+12.4 Delivery Status (API-04)
+Field
+ | Content
+URL
+ | POST: /api/v1/notifications/email-status
+Purpose
+ | Receives the delivery result of a sent email.
+Caller
+ | Email Service
+Auth
+ | Yes — shared secret signature validation
+IV. Non-Functional Requirements
+1. External Interfaces
+Interface
+ | Requirement
+User interface
+ | Responsive web application used on desktop and mobile browsers (LI-01: no native app). Layouts adapt from 360 px to 1920 px width. The Manager’s Day-of Board and photo upload must be fully usable on a phone, including the camera. UI language is Vietnamese; currency is VND; dates use dd/mm/yyyy and time zone UTC+7.
+Hardware interface
+ | No special hardware. The Manager’s phone or tablet camera is used for proof photos.
+Software interface
+ | Supported browsers: current and previous major versions of Chrome, Edge, Firefox and Safari (including iOS Safari).
+Communication interface
+ | All traffic over HTTPS. Integrations with File Service and Email Service through the APIs in Part III, section 12. No online payment gateway (LI-07).
+2. Quality Attributes
+The numeric targets below are proposed for the capstone scope and can be adjusted with the supervisor.
+2.1 Usability
+Requirement
+ | Target
+Learnability
+ | A new Manager can initialize a Contract Baseline within 15 minutes after a 30-minute introduction; a Customer can find the roadmap, a CR and payment status without training.
+Task efficiency
+ | Uploading 1–3 proof photos for a task takes at most 3 taps/clicks after opening the task.
+Transparency
+ | Every cost shown to a Customer includes its breakdown (price delta, surcharge/deduction, penalty).
+Feedback
+ | Every action shows a success or error message from the System Messages list; destructive or irreversible actions (freeze baseline, freeze BEO, approve CR, resolve complaint) ask for confirmation.
+Consistency
+ | Statuses use the same color code everywhere: Pending (grey), Done (green), Overdue (red), Stale (orange).
+2.2 Performance
+Requirement
+ | Target
+ | Condition
+Page load time
+ | Any page loads within 2 seconds
+ | Up to 50 users active simultaneously
+Form submission response
+ | System acknowledges within 2 seconds
+ | Up to 50 users active simultaneously
+Cost-impact calculation
+ | Within 2 seconds
+ | CR with up to 20 items
+Proof photo upload
+ | 3 photos of up to 10 MB each within 10 seconds
+ | Normal 4G or venue Wi-Fi
+Photo visibility to Customer
+ | Within 30 seconds after upload
+ | Live Proof Photos screen auto-refresh
+Overdue detection
+ | Task flagged within 1 minute after its deadline
+ | Event day
+BEO PDF generation
+ | Four department PDFs within 30 seconds
+ | One BEO
+Concurrent users
+ | Fully functional for 50 simultaneous users
+ | Single-server deployment
+2.3 Security
+Requirement
+ | Description
+Authentication required
+ | Every page and action except the Login screen requires a signed-in user. There is no public registration.
+Role-based access control
+ | Access is enforced on the server for the three roles Customer, Manager and Admin (see Permission Matrix). A Customer sees only their own project; a Manager sees only assigned projects.
+Password protection
+ | Passwords are never stored in readable form; system-issued first passwords must be changed at first login.
+Password Security
+ | Passwords must be stored using a secure one-way password hashing algorithm. Plain-text passwords must never be stored.
+Session management
+ | Sessions expire after 30 minutes of inactivity; logout invalidates the session.
+Session Security
+ | Authenticated sessions or tokens must have an expiration mechanism. Expired sessions must require re-authentication.
+Data in transit
+ | HTTPS is mandatory for all pages and integrations.
+File access
+ | Receipts, photos, addenda and BEO PDFs are served only after a permission check, through time-limited URLs; files are never reachable through guessable public links.
+File Access Security
+ | Uploaded files such as payment receipts, contract addenda and proof photos must not be publicly accessible. The system must verify user authorization before granting file access.
+Audit trail
+ | CR History and status changes of BEO, payments and complaints are append-only and record actor and time.
+Audit Logging
+ | Critical business actions must be recorded in an audit log, including baseline freezing, CR approval/rejection, BEO freezing, payment recording, settlement confirmation and administrative policy changes.
+Input validation
+ | All inputs are validated on the server; uploaded files are limited by type (JPG, PNG, PDF) and size (10 MB) and checked for content type.
+Account lifecycle
+ | Accounts are deactivated, never deleted.
+2.4 Reliability and Availability
+Requirement
+ | Target
+Availability
+ | 99% monthly, with higher priority on event days (day-of features must stay available during event hours).
+Backup
+ | Daily database and file backup, retained for 30 days; a restore test before final demo.
+Data consistency
+ | Contract Addendum generation, balance update and BEO status change occur in one transaction; a failure leaves no partial state.
+V. Requirement Appendix
+1. Business Rules
+GBR-ID
+ | Rule Statement
+ | Applies To
+ | Rationale
+ | Enforced By
+GBR-01
+ | After the baseline is frozen, the Original Material Baseline (hall, slot, date, base contract value, baseline Spec Items) is read-only. Changes exist only as approved CRs and Addenda.
+ | Wedding Project, Spec Item
+ | Keeps a legal reference and prevents ambiguous scope.
+ | System, on every edit attempt
+GBR-02
+ | The unit price of a Spec Item and of any CR Item must lie within the min–max PriceFrame effective on that date.
+ | Specification, CR
+ | Enforces pricing compliance.
+ | System, on save
+GBR-03
+ | Item Price Delta =(New Unit Price × New Quantity) − (Old Unit Price × Old Quantity)
+CR Price Delta = Σ Item Price Delta
+Penalty Amount = |CR Price Delta| × Applicable Penalty Rate
+Total CR Impact = CR Price Delta + Penalty Amount
+The Applicable Penalty Rate is determined from the T-day penalty rule corresponding to the CR approval date. The calculation is deterministic and rule-based.
+ | price delta
+ | (proposed formula). Calculation is rule-based only.
+ | Change Request
+GBR-04
+ | A CR becomes Approved only after both Customer and Manager approve; a Rejected CR is closed and kept for audit.
+ | Change Request
+ | Mutual consent.
+ | System, on approval
+GBR-05
+ | The BEO is frozen at T-7. An approved CR after the freeze that changes event scope makes the BEO Stale; a Stale BEO must be re-approved as a new version.A Frozen BEO version is immutable and cannot be edited directly.Any change after freezing must be reflected through an approved Change Request and a new BEO version. Approve and Freeze is blocked while CRs are pending.
+ | BEO
+ | Avoids obsolete instructions.
+ | System, on freeze and CR approval
+GBR-06
+ | A day-of task that requires proof cannot be completed without 1–3 photos.
+ | Day-of Task
+ | Quality assurance and transparency.
+ | System, on task completion
+GBR-07
+ | A day-of task past its deadline is flagged Overdue automatically; the flag is removed only by completing the task, and the late completion stays recorded.
+ | Day-of Task
+ | Reliable alerts.
+ | JOB-05
+GBR-08
+ | Payments are recorded manually by the Manager (bank or cash). Outstanding balance = base contract value + approved CR variances − recorded payments.
+ | Payment
+ | No payment gateway in version 1 (LI-07).
+ | System, on payment and CR approval
+GBR-09
+ | A hall slot on a date belongs to at most one active Wedding Project, and a resource cannot be allocated beyond its TotalQuantity in overlapping time, UNLESS an Admin approves a Special Exception (UC-47). Upon exception approval, the system updates the `Resource Allocation` record with audit flags (IsExceptionApproved = True, ExceptionApprovedBy, ExceptionApprovedAt, ExceptionNote) and sets its status to Exception Approved.
+ | Contract Baseline, Resource Allocation
+ | Prevents double booking.
+ | System, on save
+GBR-10
+ | A Customer can rate each module once per project, only after settlement; ratings cannot be edited or deleted.
+ | Rating
+ | Reliable feedback.
+ | System, on submission
+GBR-11
+ | A failed login must not reveal whether the email or the password was wrong; an inactive account cannot log in regardless of password.
+ | Login
+ | Prevents account enumeration.
+ | System, on every login
+GBR-12
+ | Customers access only their own project; Managers only assigned projects; Admins only aggregated data and escalations.
+ | All project data and files
+ | Confidentiality.
+ | System, on every request
+GBR-13
+ | CR History and audit entries are append-only.
+ | CR History, status logs
+ | Dispute resolution.
+ | System
+GBR-14
+ | Changes to PriceFrames, NRD ratio and penalty rules apply from their effective date and never alter Addenda already generated.
+ | Policy Config, Price Frame
+ | Legal predictability.
+ | System, on save and calculation
+GBR-15
+ | A specification can be frozen only when the Core Combo (Hall rental, Catering menu, Stage decor, MC, AV) is present.
+ | Specification
+ | Every reception needs the core services.
+ | System, on freeze
+2. System Messages
+#
+ | Message code
+ | Message Type
+ | Context
+ | Content
+1
+ | MSG01
+ | In line
+ | No data to display / no search result
+ | No data found.
+2
+ | MSG02
+ | In red, under the text box
+ | Required field is empty
+ | The {field} field is required.
+3
+ | MSG03
+ | Toast
+ | Data saved successfully
+ | Saved successfully.
+4
+ | MSG04
+ | In line
+ | Login failed
+ | Incorrect email or password. Please check again.
+5
+ | MSG05
+ | In line
+ | Inactive account
+ | Your account is disabled. Please contact the venue.
+6
+ | MSG06
+ | In red, under the text box
+ | Price outside PriceFrame
+ | Price must be between {min} and {max}.
+7
+ | MSG07
+ | In line
+ | Hall slot already booked
+ | This hall slot is not available on the selected date.
+8
+ | MSG08
+ | Alert panel
+ | Resource or hall conflict
+ | Conflict detected with {project} at {time}.
+9
+ | MSG09
+ | In line
+ | Edit after freeze
+ | The baseline is frozen and cannot be edited. Submit a Change Request instead.
+10
+ | MSG10
+ | In red
+ | Photo count invalid
+ | Please upload 1–3 photos to complete this task.
+11
+ | MSG11
+ | In red, under the text box
+ | Payment exceeds balance
+ | Amount exceeds the outstanding balance of {amount}.
+12
+ | MSG12
+ | In line
+ | Core Combo missing
+ | Missing required services: {list}.
+13
+ | MSG13
+ | In red
+ | NRD receipt missing
+ | NRD receipt is required.
+14
+ | MSG14
+ | In red, under the text box
+ | NRD below required
+ | NRD must be at least {amount}.
+15
+ | MSG15
+ | In red, under the text box
+ | Duplicate email
+ | This email is already used by another account.
+16
+ | MSG16
+ | In red, under the text box
+ | Value too long
+ | Exceeds the maximum length of {max_length} characters.
+17
+ | MSG17
+ | In red
+ | Invalid file
+ | File type or size is not allowed (JPG, PNG, PDF; max 10 MB).
+18
+ | MSG18
+ | Confirm dialog
+ | Freeze baseline / BEO
+ | Freezing cannot be undone. Do you want to continue?
+19
+ | MSG19
+ | Toast
+ | CR submitted
+ | Change Request submitted.
+20
+ | MSG20
+ | Toast
+ | CR decision recorded
+ | Your decision has been recorded.
+21
+ | MSG21
+ | Notification
+ | Task overdue
+ | Task “{task}” is overdue since {time}.
+22
+ | MSG22
+ | Banner
+ | BEO is Stale
+ | The BEO is outdated because of an approved change. Please re-approve it.
+23
+ | MSG23
+ | In red
+ | Overlapping T-day ranges
+ | T-day ranges must not overlap.
+24
+ | MSG24
+ | In red, under the text box
+ | Min greater than max
+ | Minimum price must not exceed maximum price.
+25
+ | MSG25
+ | Toast
+ | Complaint filed
+ | Complaint submitted. The venue will respond soon.
+26
+ | MSG26
+ | Toast
+ | Ratings submitted
+ | Thank you for your feedback.
+27
+ | MSG27
+ | Toast
+ | Credential email failed
+ | Project created, but the credential email failed. Please resend.
+3. Other Requirements
+Topic
+ | Requirement
+Legal documents
+ | Physical contracts and addenda are signed offline; the system stores baseline data and scanned/signed copies only and does not draft legal contracts (LI-05).
+Data retention
+ | Project data, payments, CR History, photos and complaints are kept for at least 5 years after the event date.
+Localization
+ | Vietnamese UI text; amounts in VND with thousand separators; dates dd/mm/yyyy; time zone UTC+7.
+Time basis
+ | T-n is computed in calendar days before the event date; day-of deadlines are expressed relative to the event start time (e.g., T-90m = 90 minutes before).
+Out of scope
+ | Guest list, e-invitation and seating (LI-03); public venue search and quotation (LI-04); online payment (LI-07); native mobile apps (LI-01).
+Traceability
+ | Features FE-01 to FE-13 in Report 1 map to use cases as in section 4.2; each gap GAP-01 to GAP-09 is covered by at least one feature.

@@ -2,7 +2,7 @@ import { Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRo
 import { money } from "../../../../utils/format";
 
 // Rendered inside the page card, under its search toolbar.
-export default function PriceFrameTable({ frames, onEdit, onHistory }) {
+export default function PriceFrameTable({ frames, onEdit, onHistory, readOnly }) {
   return (
     <TableContainer>
       <Table size="small" sx={{ "& td, & th": { py: 1.25 } }}>
@@ -24,7 +24,7 @@ export default function PriceFrameTable({ frames, onEdit, onHistory }) {
               <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>{money(f.maxPrice)}</TableCell>
               <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                 <Button size="small" onClick={() => onHistory(f)}>Lịch sử</Button>
-                <Button size="small" onClick={() => onEdit(f)}>Đặt khung giá</Button>
+                {!readOnly && <Button size="small" onClick={() => onEdit(f)}>Đặt khung giá</Button>}
               </TableCell>
             </TableRow>
           ))}

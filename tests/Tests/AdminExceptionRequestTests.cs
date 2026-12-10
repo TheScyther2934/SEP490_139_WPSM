@@ -50,7 +50,7 @@ public sealed class AdminExceptionRequestTests
             TestFixtures.NewProject(14, ProjectCode, CustomerId, ManagerId, eventDate: TestFixtures.Today.AddDays(10), status: "Locked", frozen: true),
             TestFixtures.NewProject(15, "WPSM-2026-015", CustomerId, ManagerId, eventDate: TestFixtures.Today.AddDays(10), status: "Locked", frozen: true));
         _db.SpecItems.Add(TestFixtures.NewSpecItem(101, 14, 11, "Thực đơn tiệc 8 món", 30, 3_500_000m));
-        _db.Resources.Add(new Resource { ResourceId = 1, Name = "Dàn âm thanh JBL", Type = "Audio", TotalQuantity = 10 });
+        _db.Resources.Add(new Resource { ResourceId = 1, Name = "Dàn âm thanh JBL", Type = "Audio", TotalQuantity = 10, Status = "Active" });
         _db.ResourceAllocations.AddRange(
             new ResourceAllocation { AllocationId = 201, ResourceId = 1, HallId = 1, ProjectId = 15, StartTime = At(10), EndTime = At(13), AllocatedQuantity = 8, Status = "Reserved" },
             new ResourceAllocation { AllocationId = 202, ResourceId = 1, HallId = 1, ProjectId = 14, StartTime = At(10), EndTime = At(13), AllocatedQuantity = 5, Status = "PendingException" },

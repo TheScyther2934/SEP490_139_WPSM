@@ -39,6 +39,7 @@ public static class WpsmApiEndpoints
         api.MapAdminEndpoints();
         api.MapHallEndpoints();
         api.MapPackageEndpoints();
+        api.MapCoordinationTaskRuleEndpoints();
         api.MapAuthEndpoints();
         api.MapCustomerEndpoints();
         api.MapEventFlowEndpoints();
@@ -54,6 +55,7 @@ public static class WpsmApiEndpoints
         api.MapNotificationEndpoints();
         api.MapOverdueAlertEndpoints();
         api.MapManagerDashboardEndpoints();
+        api.MapSupplierEndpoints();
         // OperationsEndpoints (day-of, feedback, resources, catalog) is mapped once above:
         // mapping it twice makes every one of its routes ambiguous at runtime.
         return api;

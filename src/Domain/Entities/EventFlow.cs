@@ -60,6 +60,7 @@ public partial class SupplierEvidence
     public int EvidenceId { get; set; }
     public int ProjectId { get; set; }
     public int? SpecItemId { get; set; }
+    public int? AddonItemId { get; set; }
     public string SupplierName { get; set; } = null!;
     public string EvidenceType { get; set; } = null!;
     public Guid FileId { get; set; }
@@ -69,6 +70,7 @@ public partial class SupplierEvidence
 
     public virtual WeddingProject Project { get; set; } = null!;
     public virtual SpecItem? SpecItem { get; set; }
+    public virtual AddonContractItem? AddonItem { get; set; }
     public virtual StoredFile File { get; set; } = null!;
     public virtual User UploadedByNavigation { get; set; } = null!;
 }

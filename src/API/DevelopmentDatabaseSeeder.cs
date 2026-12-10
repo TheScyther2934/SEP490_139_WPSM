@@ -91,6 +91,7 @@ public sealed class DevelopmentDatabaseSeeder(
         }
         await db.SaveChangesAsync(cancellationToken);
         await SeedPackagesAsync(admin.UserId, cancellationToken);
+        await SeedSuppliersAsync(admin.UserId, cancellationToken);
 
         var defaults = EventPolicy.Default;
         foreach (var (key, value) in new (string, decimal)[]
@@ -483,6 +484,33 @@ public sealed class DevelopmentDatabaseSeeder(
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Danh mục nhà cung cấp mẫu (SUPPLIER-PAYMENT), mỗi loại ứng với một nhóm dịch vụ cần nhà cung cấp ngoài (RequiresSupplier).
+    /// Chỉ thêm nhà cung cấp chưa có (theo Name); không đổi dữ liệu Admin đã sửa (L-19).</summary>
+    private async Task SeedSuppliersAsync(int adminId, CancellationToken cancellationToken)
+    {
+        var existing = await db.Suppliers.AsNoTracking().Select(x => x.Name).ToListAsync(cancellationToken);
+        foreach (var s in SupplierSeeds)
+        {
+            if (existing.Contains(s.Name)) continue;
+            db.Suppliers.Add(Supplier.Create(s.Name, s.Phone, s.ServiceType, adminId, DateTime.UtcNow));
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static readonly SupplierSeed[] SupplierSeeds =
+    [
+        new("Hoa Tươi Thanh Xuân", "0901234501", "Hoa tươi và trang trí"),
+        new("Nhà Hàng Sơn Hải", "0901234502", "Thực đơn và đồ uống tiệc cưới"),
+        new("Mâm Quả Kim Ngọc", "0901234503", "Mâm quả bê lễ"),
+        new("Âm Thanh Ánh Sáng Hoàng Long", "0901234504", "Âm thanh, ánh sáng, màn LED"),
+        new("Cho Thuê Nội Thất Phú Quý", "0901234505", "Bàn ghế và nội thất sự kiện"),
+        new("Đoàn Nghệ Thuật Sao Việt", "0901234506", "Tiết mục văn nghệ"),
+        new("Studio Ảnh Cưới Lavender", "0901234507", "Chụp ảnh và quay phim cưới"),
+        new("Trang Điểm Cô Dâu Ngọc Anh", "0901234508", "Trang điểm cô dâu"),
+        new("Xe Hoa Cưới Hạnh Phúc", "0901234509", "Cho thuê xe hoa cưới"),
+    ];
+
+    private sealed record SupplierSeed(string Name, string Phone, string ServiceType);
     private sealed record HallSeed(string Name, int Minimum, int Maximum, decimal BasePrice);
     private sealed record CatalogSeed(string Name, string Category, string Unit, decimal Price, bool RequiresSupplier);
     private sealed record ProjectSeed(string Code, string Couple, string Email, string Phone, string Hall, string Slot, DateOnly EventDate, decimal Value, string? Status = null);

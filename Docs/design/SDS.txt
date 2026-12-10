@@ -1,0 +1,2431 @@
+﻿Capstone Project Report
+Report 4 – Software Design Specification
+Project: WPSM – Wedding Planning and Service Management  |  Group: SEP490-G139  |  Hanoi, Oct 2026
+Change Log
+Date
+ | A* / M, D
+ | In charge
+ | Change Description
+25/10/2026
+ | A
+ | All members
+ | Initial SDS derived from Report 3 (SRS): architecture, package design, database design, detailed code design for three feature groups, one sequence diagram per use case (UC-01..UC-47, each with Actor, Boundary, Controller and Entity classes), non-functional design and other design specifications. Updated to match the current code base: project Wpsm.Web (Razor Pages, .NET 9) replaces the React SPA; Wpsm.Api moves to .NET 9.
+*A - Added  M - Modified  D - Deleted
+I. High Level Design
+1. Software Architecture
+WPSM is built as a server-rendered web application (ASP.NET Core Razor Pages, project Wpsm.Web) that calls a monolithic ASP.NET Core 9 Web API (project Wpsm.Api) over HTTPS and JSON; the browser never calls the API directly. The backend is organized with Clean Architecture: dependencies point inward (Api → Application → Domain; Infrastructure → Application), so business rules (Domain, Application) never depend on frameworks, the database or external services. The whole backend is deployed as one process, including the background job server, which keeps operation simple for a single venue (up to about 50 concurrent users, see Report 3 §IV.2.2). Persistent data lives in SQL Server; uploaded files live in a private file store reached through a File Service abstraction; emails go through an Email Service abstraction.
+[Insert Figure 1 – Architecture Diagram (draw.io page “1. Architecture”)]
+Technology decisions
+Concern
+ | Decision
+ | Reason
+Web UI
+ | ASP.NET Core 9 Razor Pages (Wpsm.Web), typed HttpClient to the API, Bootstrap 5, jQuery Unobtrusive Validation, small JavaScript modules (fetch) for polling
+ | Role-based screens with many forms and tables (Report 3 §III); server-side rendering keeps tokens out of the browser and matches the team's existing Wpsm.Web code; live photos and alerts poll a page handler every 30 s.
+Backend
+ | .NET 9 (C# 13): Wpsm.Api (Web API) and Wpsm.Web (Razor Pages), Clean Architecture monolith
+ | Team choice; one deployable unit; strong typing for money and state rules.
+Application pattern
+ | MediatR (commands/queries), FluentValidation pipeline behavior, Result pattern
+ | One handler per use case maps directly to UC-xx; validation and transactions are cross-cutting behaviors.
+Persistence
+ | EF Core 9 + SQL Server
+ | Relational model of Report 3 §3.2, unique/filtered indexes for GBR-09, optimistic concurrency with row versions.
+Background jobs
+ | Hangfire (SQL Server storage) hosted in the API process
+ | JOB-01 to JOB-07 as recurring/fire-and-forget jobs with retries and a dashboard.
+PDF generation
+ | QuestPDF
+ | BEO department sheets, addenda and settlement receipts without external services.
+Authentication
+ | JWT access token + rotating refresh token between Wpsm.Web and Wpsm.Api (kept server-side inside Wpsm.Web's encrypted HttpOnly auth cookie), BCrypt password hashing
+ | Report 3 §IV.2.3 (30 minutes inactivity, no readable passwords).
+Logging
+ | Serilog (structured, rolling file) + audit table
+ | Audit trail requirement of Report 3 §IV.2.3.
+API documentation / testing
+ | Swagger (Swashbuckle), xUnit + FluentAssertions + Testcontainers (SQL Server), WebApplicationFactory page tests for Wpsm.Web
+ | Contract documentation and layered tests.
+Architecture component descriptions
+No
+ | Component
+ | Description
+ | Presentation Tier (Wpsm.Web – Razor Pages, ASP.NET Core 9)
+ | 
+01
+ | Pages
+ | One Razor Page (.cshtml + PageModel) per screen of Report 3 §5.1 (G-, C-, M-, A- screens); dialogs are modal partial views of their parent page.
+02
+ | Layouts and Route Guards
+ | _CustomerLayout, _ManagerLayout, _AdminLayout with the role menus; Razor Pages authorization conventions per folder (/Customer, /Manager, /Admin) redirect unauthenticated users to Login and return Access Denied for another role.
+03
+ | Feature modules
+ | Per-feature folders (projects, specification, roadmap, change-requests, beo, resources, day-of, payments, feedback, admin) containing PageModels, view models and partial views.
+04
+ | API client
+ | Typed HttpClient services (one per feature, registered with AddHttpClient); a DelegatingHandler attaches the Bearer token, calls the refresh endpoint once on 401 and replays the request, and maps the error code (MSGxx) of a ProblemDetails response to Vietnamese messages shown on the page.
+05
+ | Auth session
+ | Cookie authentication: the encrypted HttpOnly cookie holds the user's claims and the API access/refresh tokens; no token is ever exposed to browser JavaScript.
+06
+ | Shared UI
+ | Status badges (Pending grey, Done green, Overdue red, Stale orange), money/date formatters (VND, dd/mm/yyyy, UTC+7), file uploader with type/size checks, photo gallery.
+07
+ | Form validation
+ | Validation attributes on page input models plus jQuery Unobtrusive Validation mirroring server rules (field lengths, price ranges, file limits) for immediate feedback; the API remains authoritative.
+ | Application Tier (Wpsm.Api – ASP.NET Core 9 monolith)
+ | 
+08
+ | Api layer (Presentation)
+ | Controllers (thin), request/response contracts, middleware (exception handling to ProblemDetails, correlation id, request logging), authentication/authorization setup, rate limiting, Swagger.
+09
+ | Authorization handlers
+ | Role policies (Customer, Manager, Admin) and a resource-based ProjectAccessRequirement implementing GBR-12 (Customer owns the project, Manager is assigned).
+10
+ | Application layer
+ | Use-case handlers (MediatR), validators, pipeline behaviors (validation, logging, transaction), DTOs, mapping, and interfaces for everything external (IAppDbContext, IFileStorage, IEmailOutbox, IPdfGenerator, ICurrentUser, IClock).
+11
+ | Domain layer
+ | Entities and aggregates (WeddingProject, ChangeRequest, Beo, DayOfTask, …), enums, value objects (Money, TDay), domain services (CostImpactCalculator, ResourceConflictDetector, BalanceCalculator, BeoCompiler) and domain events. No framework references.
+12
+ | Infrastructure layer
+ | EF Core AppDbContext and migrations, interceptors (audit, timestamps), JwtTokenService, BcryptPasswordHasher, LocalDiskFileStorage / S3FileStorage, SmtpEmailSender, QuestPdfGenerator, cache service.
+13
+ | Background processing
+ | Hangfire server with recurring jobs (JOB-01 to JOB-06) and the email dispatch job (JOB-07); jobs call Application commands so rules are not duplicated.
+ | Data Tier
+ | 
+14
+ | SQL Server database
+ | All business data (29 tables, §3), Hangfire schema, audit log.
+15
+ | File store
+ | Private storage for receipts, proof photos, addenda and BEO PDFs; reachable only through WPSM (API-01, API-02).
+ | External systems
+ | 
+16
+ | File Service
+ | Object/file storage (S3-compatible or Azure Blob in production, local disk in development) – API-01 and API-02 of Report 3 §5.2.
+17
+ | Email Service
+ | SMTP/transactional email provider – API-03 and API-04.
+Communication messages
+From → To
+ | Protocol / message
+Browser → Reverse proxy
+ | HTTPS; Razor Pages and static files (css, js, images) served by Wpsm.Web; the API is not reachable from the browser
+Wpsm.Web → Api layer
+ | REST/JSON /api/v1/... through typed HttpClient; header Authorization: Bearer access token read from the auth cookie; the refresh token is sent only to the auth endpoints
+Api layer → Application layer
+ | MediatR Send(command or query)
+Application layer → Infrastructure
+ | Interfaces (IAppDbContext, IFileStorage, …) resolved by dependency injection
+Infrastructure → SQL Server
+ | TDS over TLS (EF Core)
+Infrastructure → File Service
+ | API-01 upload, API-02 get file / time-limited URL
+Infrastructure → Email Service
+ | API-03 send; API-04 delivery status webhook
+Hangfire server → Application layer
+ | Recurring jobs send commands (e.g., DetectOverdueTasksCommand)
+2. Package Diagram
+The solution is split into four backend projects (Wpsm.Domain, Wpsm.Application, Wpsm.Infrastructure, Wpsm.Api), the presentation project Wpsm.Web (Razor Pages) and test projects. Wpsm.Web talks to Wpsm.Api only over HTTP and has no project reference to the backend layers.
+[Insert Figure 2 – Backend Package Diagram (draw.io page “2. Package - Backend”)]
+[Insert Figure 3 – Web Package Diagram (draw.io page “3. Package - Web”)]
+Dependency rules: Wpsm.Domain references nothing; Wpsm.Application references Domain; Wpsm.Infrastructure references Application (and Domain); Wpsm.Api references Application and Infrastructure (composition root only). Controllers never use DbContext directly.
+Backend package descriptions
+No
+ | Package
+ | Description and naming conventions
+01
+ | Wpsm.Domain.Entities
+ | Entities and aggregate roots: WeddingProject, SpecItem, RoadmapTask, ChangeRequest, CrItem, CrHistory, ContractAddendum, Beo, BeoDepartmentSheet, DayOfTask, ExecutionPhoto, Payment, SettlementReceipt, Rating, Complaint, Resource, ResourceAllocation, ExceptionRequest, Hall, Slot, ServiceCatalogItem, PriceFrame, PolicyConfig, User, Notification. Singular PascalCase nouns; state changes only through methods (Approve(), Freeze()), private setters.
+02
+ | Wpsm.Domain.Enums
+ | UserRole, ProjectStatus, CrStatus, BeoStatus, DayOfTaskStatus, PaymentType, PaymentStatus, ComplaintStatus, PolicyType, … (values equal the lifecycle values of Report 3 §3.2).
+03
+ | Wpsm.Domain.Services
+ | Pure business algorithms with no I/O: CostImpactCalculator (GBR-03), ResourceConflictDetector (GBR-09), BalanceCalculator (GBR-08), BeoCompiler, TDayCalculator. Suffix Calculator, Detector, Compiler.
+04
+ | Wpsm.Domain.Events
+ | ChangeRequestApprovedEvent, BeoFrozenEvent, DayOfTaskOverdueEvent, PaymentRecordedEvent, … Past-tense names ending with Event.
+05
+ | Wpsm.Domain.Exceptions
+ | DomainRuleException with a Code (e.g., MSG09) used when an invariant is violated.
+06
+ | Wpsm.Application.Abstractions
+ | Interfaces: IAppDbContext, IFileStorage, IEmailOutbox, IPdfGenerator, ICurrentUser, IClock, ICacheService, IPasswordHasher, ITokenService, IProjectAccessService. Prefix I.
+07
+ | Wpsm.Application.Features.<Feature>
+ | One folder per feature: Auth, Projects, Specifications, Roadmap, ChangeRequests, Beo, Resources, DayOf, Payments, Feedback, Notifications, Admin. Inside: Commands/<Name>/ with <Name>Command, <Name>Handler, <Name>Validator; Queries/<Name>/ with <Name>Query, <Name>Handler; Dtos/. Commands are verbs (InitializeBaselineCommand), queries start with Get or List.
+08
+ | Wpsm.Application.Behaviors
+ | MediatR pipeline: ValidationBehavior, LoggingBehavior, TransactionBehavior, AuditBehavior.
+09
+ | Wpsm.Application.Common
+ | Result<T>, Error, PagedList<T>, mapping profiles, constants such as message codes.
+10
+ | Wpsm.Infrastructure.Persistence
+ | AppDbContext, Configurations/<Entity>Configuration (Fluent API), Migrations, Interceptors (AuditableEntityInterceptor, DomainEventDispatchInterceptor), seeding.
+11
+ | Wpsm.Infrastructure.Identity
+ | JwtTokenService, BcryptPasswordHasher, RefreshTokenService.
+12
+ | Wpsm.Infrastructure.Files
+ | LocalDiskFileStorage, S3FileStorage, FileSignatureValidator, ImageProcessor.
+13
+ | Wpsm.Infrastructure.Email
+ | SmtpEmailSender, EmailOutboxDispatcher, delivery-status webhook handling.
+14
+ | Wpsm.Infrastructure.Pdf
+ | QuestPdfGenerator with templates BeoDepartmentSheet, ContractAddendum, SettlementReceipt.
+15
+ | Wpsm.Infrastructure.Jobs
+ | Hangfire job classes: RoadmapReminderJob (JOB-01), T30PaymentRequestJob (JOB-02), BeoDraftJob (JOB-03), LoadDayOfTimelineJob (JOB-04), OverdueDetectionJob (JOB-05), FinalSettlementJob (JOB-06), EmailDispatchJob (JOB-07). Suffix Job.
+16
+ | Wpsm.Api.Controllers
+ | <Resource>Controller classes, route api/v1/<resource>, one action per use case; attributes only for routing, authorization policy and HTTP verbs.
+17
+ | Wpsm.Api.Middleware
+ | ExceptionHandlingMiddleware (maps DomainRuleException and validation errors to ProblemDetails with code), CorrelationIdMiddleware.
+18
+ | Wpsm.Api.Authorization
+ | ProjectAccessRequirement and handler, policy names (Policies.Customer, Policies.Manager, Policies.Admin).
+19
+ | Wpsm.Api.Extensions
+ | Dependency-injection registration per layer, CORS, rate limiting, Swagger, Hangfire dashboard (Admin only).
+Web package descriptions (Wpsm.Web)
+No
+ | Package (Wpsm.Web/)
+ | Description
+01
+ | Program.cs, Extensions/
+ | Composition root: Razor Pages and authorization conventions per role folder, cookie authentication, typed HttpClients, localization, global error page.
+02
+ | Pages/{Role}/
+ | Role folders Auth, Customer, Manager and Admin; the folder defines the route prefix and the required role.
+03
+ | Pages/Shared/
+ | _AuthLayout, _CustomerLayout, _ManagerLayout (with project sub-tabs), _AdminLayout and shared partial views.
+04
+ | Pages/{Role}/{Feature}/
+ | Razor Pages (.cshtml + PageModel) per screen, partial views, input and view models with validation attributes. Features: auth, projects, specification, roadmap, change-requests, beo, resources, day-of, payments, feedback, notifications, admin.
+05
+ | ApiClients/
+ | Typed HttpClient services per feature, ApiAuthHandler (Bearer token, single refresh on 401), ProblemDetails to MSGxx error mapping.
+06
+ | Components/
+ | ViewComponents and partial views: StatusBadge, MoneyText, DateText, FileUploader, PhotoGallery, ConfirmDialog, DataTable.
+07
+ | wwwroot/js/
+ | polling.js (30 s refresh of live photos, admin feed and overdue alerts), debounce for the CR cost preview, formatters, tday.js.
+08
+ | Resources/vi/
+ | Vietnamese UI strings and the MSGxx message catalog.
+3. Database Design
+Conventions. SQL Server; table names are plural PascalCase; primary key Id (BIGINT IDENTITY, except StoredFiles.Id = UNIQUEIDENTIFIER); money is DECIMAL(18,0) in VND; timestamps are DATETIME2 in UTC (displayed UTC+7); enumerations are stored as VARCHAR with CHECK constraints; CreatedAt (default SYSUTCDATETIME()) and UpdatedAt exist on mutable tables. Tables marked † are additions of this design to Report 3 §3.2: RefreshTokens, ExceptionRequests (needed by UC-47 and screen A-18), SettlementReceipts (M-15), StoredFiles (file access control), EmailOutbox (JOB-07 queue), AuditLogs (audit trail). Payments carries a milestone status so that Due/Upcoming milestones can be displayed (C-10).
+[Insert Figure 4 – Database Diagram (draw.io page “4. Database Diagram”)]
+Table list
+Group
+ | Tables
+Access
+ | Users, RefreshTokens†, Notifications
+Venue and configuration
+ | Halls, Slots, ServiceCatalogItems, PriceFrames, PolicyConfigs, Resources
+Project core
+ | WeddingProjects, SpecItems, RoadmapTasks, ResourceAllocations, ExceptionRequests†
+Change and BEO
+ | ChangeRequests, CrItems, CrHistories, ContractAddenda, Beos, BeoDepartmentSheets
+Execution
+ | DayOfTasks, ExecutionPhotos
+Finance and feedback
+ | Payments, SettlementReceipts†, Ratings, Complaints
+Platform
+ | StoredFiles†, EmailOutbox†, AuditLogs†
+3.1 Users
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+FullName
+ | NVARCHAR(100)
+ | NOT NULL
+ | 
+Email
+ | NVARCHAR(100)
+ | NOT NULL, UNIQUE
+ | Login identifier (unique email rule)
+Phone
+ | VARCHAR(15)
+ | NOT NULL
+ | 9–11 digits
+PasswordHash
+ | VARCHAR(100)
+ | NOT NULL
+ | BCrypt cost 12; never plaintext
+Role
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (Customer, Manager, Admin)
+ | RBAC role
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Active, CHECK IN (Active, Inactive)
+ | Accounts are deactivated, never deleted
+MustChangePassword
+ | BIT
+ | NOT NULL, DEFAULT 1
+ | System-issued first password
+CreatedAt, UpdatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.2 RefreshTokens†
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+UserId
+ | BIGINT
+ | NOT NULL, FK → Users
+ | Index on UserId
+TokenHash
+ | VARCHAR(64)
+ | NOT NULL, UNIQUE
+ | SHA-256 of the token; the token itself is never stored
+ExpiresAt
+ | DATETIME2
+ | NOT NULL
+ | Sliding idle timeout, 30 minutes
+AbsoluteExpiresAt
+ | DATETIME2
+ | NOT NULL
+ | 8 hours after login
+RevokedAt
+ | DATETIME2
+ | NULL
+ | Set on rotation, logout or reuse detection
+ReplacedByTokenId
+ | BIGINT
+ | NULL, FK → RefreshTokens
+ | Rotation chain
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+CreatedByIp
+ | VARCHAR(45)
+ | NOT NULL
+ | 
+3.3 Notifications
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+UserId
+ | BIGINT
+ | NOT NULL, FK → Users
+ | Recipient; index (UserId, IsRead, CreatedAt DESC)
+Type
+ | VARCHAR(20)
+ | NOT NULL
+ | RoadmapReminder, Payment, CrUpdate, Beo, OverdueAlert, Complaint
+Message
+ | NVARCHAR(300)
+ | NOT NULL
+ | 
+TargetUrl
+ | NVARCHAR(200)
+ | NULL
+ | Page route opened on click
+IsRead
+ | BIT
+ | NOT NULL, DEFAULT 0
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.4 Halls
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+Name
+ | NVARCHAR(100)
+ | NOT NULL, UNIQUE
+ | 
+MinCapacity, MaxCapacity
+ | INT
+ | NOT NULL, CHECK (MinCapacity > 0 AND MinCapacity <= MaxCapacity)
+ | Guests
+BasePrice
+ | DECIMAL(18,0)
+ | NOT NULL, CHECK (>= 0)
+ | 
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Active
+ | Active, Inactive
+CreatedAt, UpdatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.5 Slots
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+HallId
+ | BIGINT
+ | NOT NULL, FK → Halls
+ | 
+Name
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (Lunch, Evening)
+ | UNIQUE (HallId, Name)
+StartTime, EndTime
+ | TIME
+ | NOT NULL, CHECK (EndTime > StartTime)
+ | 
+Occupancy of a slot on a date is derived from WeddingProjects (SlotId, EventDate); there is no separate booking table.
+3.6 ServiceCatalogItems
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+Name
+ | NVARCHAR(100)
+ | NOT NULL
+ | UNIQUE (Category, Name)
+Category
+ | VARCHAR(20)
+ | NOT NULL, CHECK IN (Hall, Catering, Decor, MC, AV, PhotoVideo, Attire, Makeup, Transport)
+ | Core Combo = Hall, Catering, Decor, MC, AV (GBR-15)
+Unit
+ | NVARCHAR(20)
+ | NOT NULL
+ | table, set, hour …
+DefaultPrice
+ | DECIMAL(18,0)
+ | NOT NULL, CHECK (> 0)
+ | 
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Active
+ | Items in use are deactivated, not deleted
+CreatedAt, UpdatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.7 PriceFrames
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ServiceCatalogItemId
+ | BIGINT
+ | NOT NULL, FK → ServiceCatalogItems
+ | 
+MinPrice, MaxPrice
+ | DECIMAL(18,0)
+ | NOT NULL, CHECK (MinPrice >= 0 AND MinPrice <= MaxPrice)
+ | MSG24
+EffectiveFrom
+ | DATE
+ | NOT NULL
+ | UNIQUE (ServiceCatalogItemId, EffectiveFrom); versioned (GBR-14)
+UpdatedBy
+ | BIGINT
+ | NOT NULL, FK → Users
+ | Admin
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+The effective frame on date D is the row with the greatest EffectiveFrom <= D.
+3.8 PolicyConfigs
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+PolicyType
+ | VARCHAR(15)
+ | NOT NULL, CHECK IN (NrdRatio, T30Ratio, CrPenalty)
+ | 
+TDayMin, TDayMax
+ | INT
+ | NULL, CHECK (TDayMin >= 0 AND TDayMin <= TDayMax)
+ | Used only by CrPenalty; overlapping ranges rejected in the handler (MSG23)
+RatePercent
+ | DECIMAL(5,2)
+ | NOT NULL, CHECK (0 to 100)
+ | 
+EffectiveFrom
+ | DATE
+ | NOT NULL
+ | UNIQUE (PolicyType, TDayMin, TDayMax, EffectiveFrom)
+UpdatedBy
+ | BIGINT
+ | NOT NULL, FK → Users
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.9 Resources
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+Name
+ | NVARCHAR(100)
+ | NOT NULL
+ | UNIQUE (Type, Name)
+Type
+ | VARCHAR(15)
+ | NOT NULL, CHECK IN (Audio, FollowLight, DecorFrame, Technician, Kitchen)
+ | 
+TotalQuantity
+ | INT
+ | NOT NULL, CHECK (> 0)
+ | Capacity used by conflict detection
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Active
+ | 
+CreatedAt, UpdatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.10 WeddingProjects
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectCode
+ | VARCHAR(20)
+ | NOT NULL, UNIQUE
+ | e.g. WED-2026-014
+CustomerId
+ | BIGINT
+ | NOT NULL, FK → Users
+ | Customer role
+ManagerId
+ | BIGINT
+ | NOT NULL, FK → Users
+ | Manager role; basis of GBR-12
+HallId
+ | BIGINT
+ | NOT NULL, FK → Halls
+ | 
+SlotId
+ | BIGINT
+ | NOT NULL, FK → Slots
+ | 
+EventDate
+ | DATE
+ | NOT NULL
+ | UNIQUE (SlotId, EventDate): no double booking (GBR-09)
+BaseContractValue
+ | DECIMAL(18,0)
+ | NOT NULL, CHECK (> 0)
+ | Immutable after freeze (GBR-01)
+NrdAmount
+ | DECIMAL(18,0)
+ | NOT NULL
+ | 
+CurrentTotal
+ | DECIMAL(18,0)
+ | NOT NULL
+ | Base value + approved CR impact (GBR-08)
+Status
+ | VARCHAR(15)
+ | NOT NULL, CHECK IN (ActiveBaseline, BaselineFrozen, EventCompleted, Settled, Closed)
+ | Lifecycle of Report 3 §3.2
+BaselineFrozenAt
+ | DATETIME2
+ | NULL
+ | 
+RowVersion
+ | ROWVERSION
+ | NOT NULL
+ | Optimistic concurrency
+CreatedAt, UpdatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+Indexes: (ManagerId, Status), (CustomerId), (EventDate, Status).
+3.11 SpecItems
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+CatalogItemId
+ | BIGINT
+ | NOT NULL, FK → ServiceCatalogItems
+ | 
+Description
+ | NVARCHAR(500)
+ | NOT NULL
+ | Dishes, floral ratio, wattage, MC tier
+Quantity
+ | INT
+ | NOT NULL, CHECK (> 0)
+ | 
+UnitPrice
+ | DECIMAL(18,0)
+ | NOT NULL
+ | Checked against the PriceFrame in the handler (GBR-02)
+LineTotal
+ | DECIMAL(18,0)
+ | Computed, PERSISTED (Quantity * UnitPrice)
+ | 
+Version
+ | INT
+ | NOT NULL, DEFAULT 1
+ | 1 = baseline
+Status
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (Baseline, Revised)
+ | 
+SourceCrId
+ | BIGINT
+ | NULL, FK → ChangeRequests
+ | CR that created a revised version
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+UNIQUE (ProjectId, CatalogItemId, Version). Baseline rows (Version 1) are never updated after the freeze; the application layer and a database trigger reject updates (GBR-01).
+3.12 RoadmapTasks
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+Milestone
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (T90, T30, T7, EventDay)
+ | 
+Title
+ | NVARCHAR(200)
+ | NOT NULL
+ | 
+AssigneeRole
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (Customer, Manager)
+ | 
+DueDate
+ | DATE
+ | NOT NULL
+ | EventDate minus the milestone days
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Pending, CHECK IN (Pending, Done)
+ | Overdue is derived: Pending and DueDate before today
+CompletedAt
+ | DATETIME2
+ | NULL
+ | 
+CompletedBy
+ | BIGINT
+ | NULL, FK → Users
+ | 
+LastRemindedAt
+ | DATETIME2
+ | NULL
+ | Used by JOB-01 to avoid duplicates
+Index (ProjectId, Milestone), (Status, DueDate).
+3.13 ResourceAllocations
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ResourceId
+ | BIGINT
+ | NOT NULL, FK → Resources
+ | 
+HallId
+ | BIGINT
+ | NOT NULL, FK → Halls
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+StartTime, EndTime
+ | DATETIME2
+ | NOT NULL, CHECK (EndTime > StartTime)
+ | 
+AllocatedQuantity
+ | INT
+ | NOT NULL, CHECK (> 0)
+ | 
+Status
+ | VARCHAR(20)
+ | NOT NULL, CHECK IN (Reserved, PendingException, ExceptionApproved, Released)
+ | 
+IsExceptionApproved
+ | BIT
+ | NOT NULL, DEFAULT 0
+ | Set by Admin decision (GBR-09)
+ExceptionApprovedBy
+ | BIGINT
+ | NULL, FK → Users
+ | 
+ExceptionApprovedAt
+ | DATETIME2
+ | NULL
+ | 
+ExceptionNote
+ | NVARCHAR(300)
+ | NULL
+ | 
+CreatedBy
+ | BIGINT
+ | NOT NULL, FK → Users
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+Index (ResourceId, StartTime, EndTime) INCLUDE (AllocatedQuantity, Status) for the overlap query.
+3.14 ExceptionRequests†
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+RequestCode
+ | VARCHAR(20)
+ | NOT NULL, UNIQUE
+ | EXC-003
+SourceType
+ | VARCHAR(20)
+ | NOT NULL, CHECK IN (CrPenaltyWaiver, ResourceConflict)
+ | 
+ChangeRequestId
+ | BIGINT
+ | NULL, FK → ChangeRequests
+ | Required when SourceType = CrPenaltyWaiver
+ResourceAllocationId
+ | BIGINT
+ | NULL, FK → ResourceAllocations
+ | Required when SourceType = ResourceConflict
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+RequestedBy
+ | BIGINT
+ | NOT NULL, FK → Users
+ | Manager
+RequestNote
+ | NVARCHAR(300)
+ | NOT NULL
+ | 
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Pending, CHECK IN (Pending, Approved, Rejected)
+ | 
+DecisionBy
+ | BIGINT
+ | NULL, FK → Users
+ | Admin
+DecisionNote
+ | NVARCHAR(300)
+ | NULL
+ | Mandatory when decided (UC-47)
+DecidedAt
+ | DATETIME2
+ | NULL
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+CHECK: exactly one of ChangeRequestId and ResourceAllocationId is not NULL, matching SourceType.
+3.15 ChangeRequests
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+CrCode
+ | VARCHAR(20)
+ | NOT NULL, UNIQUE
+ | CR-003
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | Index (ProjectId, Status)
+CreatedBy
+ | BIGINT
+ | NOT NULL, FK → Users
+ | Customer or Manager
+CreatorRole
+ | VARCHAR(10)
+ | NOT NULL
+ | Stored on the CR (M-08 “Created by”)
+CrType
+ | VARCHAR(15)
+ | NOT NULL, CHECK IN (MenuChange, DecorChange, TableCount, ScriptEdit, Other)
+ | 
+Reason
+ | NVARCHAR(500)
+ | NOT NULL
+ | 
+PriceDelta
+ | DECIMAL(18,0)
+ | NOT NULL, DEFAULT 0
+ | Σ item deltas (GBR-03)
+PenaltyRate
+ | DECIMAL(5,2)
+ | NULL
+ | Rate of the T-day rule applied
+PenaltyFee
+ | DECIMAL(18,0)
+ | NOT NULL, DEFAULT 0
+ | 
+PenaltyWaived
+ | BIT
+ | NOT NULL, DEFAULT 0
+ | Set when an Admin penalty-waiver exception is approved
+TotalImpact
+ | DECIMAL(18,0)
+ | NOT NULL, DEFAULT 0
+ | PriceDelta + PenaltyFee
+Status
+ | VARCHAR(12)
+ | NOT NULL, DEFAULT Draft, CHECK IN (Draft, Negotiating, Approved, Rejected)
+ | 
+CustomerApprovedAt, ManagerApprovedAt
+ | DATETIME2
+ | NULL
+ | Approved only when both are set (GBR-04)
+ClosedAt
+ | DATETIME2
+ | NULL
+ | 
+RowVersion
+ | ROWVERSION
+ | NOT NULL
+ | Prevents lost updates while two parties negotiate
+CreatedAt, UpdatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.16 CrItems
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+CrId
+ | BIGINT
+ | NOT NULL, FK → ChangeRequests
+ | 
+SpecItemId
+ | BIGINT
+ | NOT NULL, FK → SpecItems
+ | UNIQUE (CrId, SpecItemId)
+OldDescription
+ | NVARCHAR(500)
+ | NOT NULL
+ | Snapshot of the current Spec Item
+OldUnitPrice
+ | DECIMAL(18,0)
+ | NOT NULL
+ | 
+OldQuantity
+ | INT
+ | NOT NULL
+ | 
+NewDescription
+ | NVARCHAR(500)
+ | NOT NULL
+ | Requested or counter-proposed value
+NewUnitPrice
+ | DECIMAL(18,0)
+ | NOT NULL
+ | Within PriceFrame (GBR-02)
+NewQuantity
+ | INT
+ | NOT NULL, CHECK (> 0)
+ | 
+DeltaAmount
+ | DECIMAL(18,0)
+ | Computed, PERSISTED
+ | (NewUnitPrice * NewQuantity) - (OldUnitPrice * OldQuantity)
+3.17 CrHistories
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+CrId
+ | BIGINT
+ | NOT NULL, FK → ChangeRequests
+ | Index (CrId, CreatedAt)
+ActorId
+ | BIGINT
+ | NOT NULL, FK → Users
+ | 
+Action
+ | VARCHAR(30)
+ | NOT NULL
+ | Created, Submitted, CounterProposed, Commented, CustomerApproved, ManagerApproved, Approved, Rejected, ExceptionRequested, ExceptionDecided
+Note
+ | NVARCHAR(500)
+ | NULL
+ | 
+SnapshotJson
+ | NVARCHAR(MAX)
+ | NULL
+ | Items and cost at that moment (CHECK ISJSON)
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+Append-only (GBR-13): the application account has no UPDATE/DELETE permission on this table; an INSTEAD OF UPDATE, DELETE trigger raises an error.
+3.18 ContractAddenda
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+AddendumCode
+ | VARCHAR(20)
+ | NOT NULL, UNIQUE
+ | ADD-002
+CrId
+ | BIGINT
+ | NOT NULL, UNIQUE, FK → ChangeRequests
+ | At most one per approved CR
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+TotalVariance
+ | DECIMAL(18,0)
+ | NOT NULL
+ | Positive = surcharge, negative = deduction
+PdfFileId
+ | UNIQUEIDENTIFIER
+ | NULL, FK → StoredFiles
+ | NULL until the PDF job finishes
+SignedFileId
+ | UNIQUEIDENTIFIER
+ | NULL, FK → StoredFiles
+ | Scan attached by the Manager
+SignedAt
+ | DATE
+ | NULL
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.19 Beos
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+Version
+ | INT
+ | NOT NULL
+ | UNIQUE (ProjectId, Version)
+Status
+ | VARCHAR(12)
+ | NOT NULL, CHECK IN (Draft, Frozen, Stale, Superseded)
+ | Superseded keeps older versions for audit (UC-29)
+ContentJson
+ | NVARCHAR(MAX)
+ | NOT NULL, CHECK ISJSON
+ | Timeline, menu specification, department sections compiled by BeoCompiler
+FrozenAt
+ | DATETIME2
+ | NULL
+ | 
+ApprovedBy
+ | BIGINT
+ | NULL, FK → Users
+ | Manager
+StaleReason
+ | NVARCHAR(300)
+ | NULL
+ | e.g. addendum code that changed the scope
+RowVersion
+ | ROWVERSION
+ | NOT NULL
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+A filtered unique index allows at most one row per project with Status IN (Draft, Frozen, Stale).
+3.20 BeoDepartmentSheets
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+BeoId
+ | BIGINT
+ | NOT NULL, FK → Beos
+ | 
+Department
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (Kitchen, Service, Decor, TechMc)
+ | UNIQUE (BeoId, Department)
+PdfFileId
+ | UNIQUEIDENTIFIER
+ | NOT NULL, FK → StoredFiles
+ | 
+GeneratedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.21 DayOfTasks
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+Name
+ | NVARCHAR(200)
+ | NOT NULL
+ | 
+SortOrder
+ | INT
+ | NOT NULL
+ | Order on the Day-of Board
+Deadline
+ | DATETIME2
+ | NOT NULL
+ | Event start time minus offset (e.g. T-60m)
+PhotoRequired
+ | BIT
+ | NOT NULL
+ | GBR-06
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Pending, CHECK IN (Pending, Done, Overdue)
+ | 
+OverdueFlaggedAt
+ | DATETIME2
+ | NULL
+ | Set by JOB-05
+CompletedAt
+ | DATETIME2
+ | NULL
+ | 
+CompletedBy
+ | BIGINT
+ | NULL, FK → Users
+ | 
+IsLate
+ | BIT
+ | NOT NULL, DEFAULT 0
+ | Completed after Deadline (GBR-07)
+RowVersion
+ | ROWVERSION
+ | NOT NULL
+ | Prevents JOB-05 and the Manager overwriting each other
+Index (Status, Deadline) for the overdue query; (ProjectId, SortOrder).
+3.22 ExecutionPhotos
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+DayOfTaskId
+ | BIGINT
+ | NOT NULL, FK → DayOfTasks
+ | Index (DayOfTaskId)
+FileId
+ | UNIQUEIDENTIFIER
+ | NOT NULL, FK → StoredFiles
+ | 
+ThumbnailFileId
+ | UNIQUEIDENTIFIER
+ | NULL, FK → StoredFiles
+ | For galleries (C-11, A-13)
+UploadedBy
+ | BIGINT
+ | NOT NULL, FK → Users
+ | 
+UploadedAt
+ | DATETIME2
+ | NOT NULL
+ | Index (UploadedAt DESC) for polling
+The 1–3 photos rule is enforced in the CompleteDayOfTaskCommand handler (count of rows for the task).
+3.23 Payments
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+PaymentType
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (NRD, T30, FINAL)
+ | UNIQUE (ProjectId, PaymentType)
+Status
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (Upcoming, Due, Paid)
+ | Due/Upcoming rows are created by JOB-02 and baseline initialization
+RequiredAmount
+ | DECIMAL(18,0)
+ | NOT NULL
+ | T30: Current Total x T30 ratio - NRD (JOB-02)
+DueDate
+ | DATE
+ | NULL
+ | 
+PaidAmount
+ | DECIMAL(18,0)
+ | NULL, CHECK (> 0)
+ | Must not exceed the outstanding balance (MSG11)
+Method
+ | VARCHAR(10)
+ | NULL, CHECK IN (Bank, Cash)
+ | 
+PaidDate
+ | DATE
+ | NULL
+ | Not in the future
+ReceiptFileId
+ | UNIQUEIDENTIFIER
+ | NULL, FK → StoredFiles
+ | Required for Bank
+RecordedBy
+ | BIGINT
+ | NULL, FK → Users
+ | Manager
+RecordedAt
+ | DATETIME2
+ | NULL
+ | 
+RowVersion
+ | ROWVERSION
+ | NOT NULL
+ | 
+3.24 SettlementReceipts†
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, UNIQUE, FK → WeddingProjects
+ | One receipt per project
+ReceiptCode
+ | VARCHAR(20)
+ | NOT NULL, UNIQUE
+ | 
+FinalAmount
+ | DECIMAL(18,0)
+ | NOT NULL
+ | 
+PdfFileId
+ | UNIQUEIDENTIFIER
+ | NOT NULL, FK → StoredFiles
+ | 
+IssuedBy
+ | BIGINT
+ | NOT NULL, FK → Users
+ | 
+IssuedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.25 Ratings
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+Module
+ | VARCHAR(10)
+ | NOT NULL, CHECK IN (Hall, Menu, Decor, MC)
+ | UNIQUE (ProjectId, Module) (GBR-10)
+Stars
+ | TINYINT
+ | NOT NULL, CHECK (Stars BETWEEN 1 AND 5)
+ | 
+Comment
+ | NVARCHAR(500)
+ | NULL
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | No update path: ratings are final
+3.26 Complaints
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ComplaintCode
+ | VARCHAR(20)
+ | NOT NULL, UNIQUE
+ | CPL-002
+ProjectId
+ | BIGINT
+ | NOT NULL, FK → WeddingProjects
+ | 
+BeoId
+ | BIGINT
+ | NOT NULL, FK → Beos
+ | Disputed BEO version
+Description
+ | NVARCHAR(1000)
+ | NOT NULL
+ | 
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Open, CHECK IN (Open, Escalated, Resolved)
+ | 
+ManagerResponse
+ | NVARCHAR(1000)
+ | NULL
+ | 
+EscalationNote
+ | NVARCHAR(500)
+ | NULL
+ | 
+EscalatedAt
+ | DATETIME2
+ | NULL
+ | 
+AdminDecision
+ | NVARCHAR(1000)
+ | NULL
+ | 
+ResolvedBy
+ | BIGINT
+ | NULL, FK → Users
+ | Manager or Admin
+ResolvedAt
+ | DATETIME2
+ | NULL
+ | 
+CreatedAt, UpdatedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.27 StoredFiles†
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | UNIQUEIDENTIFIER
+ | PK, DEFAULT NEWSEQUENTIALID()
+ | Public identifier used in /api/v1/files/{id}
+ProjectId
+ | BIGINT
+ | NULL, FK → WeddingProjects
+ | Basis of the access check (GBR-12)
+Purpose
+ | VARCHAR(20)
+ | NOT NULL
+ | NrdReceipt, PaymentReceipt, ProofPhoto, Thumbnail, AddendumPdf, SignedAddendum, BeoSheet, SettlementReceipt
+StorageKey
+ | NVARCHAR(300)
+ | NOT NULL, UNIQUE
+ | Key/path in the file store, never exposed
+OriginalName
+ | NVARCHAR(200)
+ | NOT NULL
+ | 
+ContentType
+ | VARCHAR(100)
+ | NOT NULL
+ | Checked against the file signature
+SizeBytes
+ | BIGINT
+ | NOT NULL, CHECK (<= 10485760)
+ | 10 MB limit (MSG17)
+UploadedBy
+ | BIGINT
+ | NULL, FK → Users
+ | NULL for system-generated PDFs
+UploadedAt
+ | DATETIME2
+ | NOT NULL
+ | 
+3.28 EmailOutbox†
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ToEmail
+ | NVARCHAR(100)
+ | NOT NULL
+ | 
+Subject
+ | NVARCHAR(200)
+ | NOT NULL
+ | 
+BodyHtml
+ | NVARCHAR(MAX)
+ | NOT NULL
+ | 
+Kind
+ | VARCHAR(20)
+ | NOT NULL
+ | Credentials, Reminder, PaymentRequest, OverdueAlert
+Status
+ | VARCHAR(10)
+ | NOT NULL, DEFAULT Queued, CHECK IN (Queued, Sent, Failed)
+ | 
+RetryCount
+ | INT
+ | NOT NULL, DEFAULT 0
+ | Up to 3 retries, 5-minute interval (JOB-07)
+NextAttemptAt
+ | DATETIME2
+ | NOT NULL
+ | 
+ProviderMessageId
+ | VARCHAR(100)
+ | NULL
+ | Matches the API-04 delivery callback
+LastError
+ | NVARCHAR(300)
+ | NULL
+ | 
+RelatedProjectId
+ | BIGINT
+ | NULL, FK → WeddingProjects
+ | Lets M-03/M-04 show credential e-mail status and resend
+CreatedAt, SentAt
+ | DATETIME2
+ | NOT NULL / NULL
+ | 
+Index (Status, NextAttemptAt).
+3.29 AuditLogs†
+Column
+ | Type
+ | Constraints
+ | Notes
+Id
+ | BIGINT
+ | PK, IDENTITY
+ | 
+ActorId
+ | BIGINT
+ | NULL, FK → Users
+ | NULL for system jobs
+Action
+ | VARCHAR(40)
+ | NOT NULL
+ | BaselineFrozen, CrApproved, CrRejected, BeoFrozen, BeoReapproved, PaymentRecorded, SettlementIssued, PolicyChanged, PriceFrameChanged, ExceptionDecided …
+EntityType
+ | VARCHAR(30)
+ | NOT NULL
+ | 
+EntityId
+ | BIGINT
+ | NOT NULL
+ | 
+ProjectId
+ | BIGINT
+ | NULL
+ | 
+DetailsJson
+ | NVARCHAR(MAX)
+ | NULL
+ | Before/after values
+IpAddress
+ | VARCHAR(45)
+ | NULL
+ | 
+CreatedAt
+ | DATETIME2
+ | NOT NULL
+ | Index (EntityType, EntityId), (CreatedAt)
+Append-only like CrHistories.
+II. Detailed Code Design
+II.1–II.3 give class diagrams and API summaries for three feature groups, and II.4 gives one sequence diagram per use case (UC-01..UC-47). The three groups are detailed because they involve the most integrations with the database, the File Service, the Email Service and background jobs: (1) Contract Baseline initialization and freeze (FE-01, FE-02), (2) Change Request negotiation, cost impact and addendum (FE-05, FE-06, FE-04), and (3) Day-of operations with proof photos and overdue alerts (FE-08, FE-09). Every command handler runs inside the pipeline LoggingBehavior → ValidationBehavior → AuditBehavior → TransactionBehavior → Handler; a Result<T> with an error code (MSGxx) is returned for expected failures and mapped to HTTP 4xx by the controller.
+1. Contract Baseline Initialization and Freeze (UC-17, UC-18, UC-19, UC-20)
+1.1 Class Diagram
+[Insert Figure 5 – Class Diagram: Baseline Initialization and Freeze (draw.io page “5. Class - Baseline”)]
+Class / Interface
+ | Package
+ | Responsibility and key members
+ProjectsController
+ | Api.Controllers
+ | Precheck(PrecheckRequest), Initialize([FromForm] InitializeBaselineRequest), ResendCredentials(id); policy Manager.
+SpecificationController
+ | Api.Controllers
+ | GetItems(projectId), SaveItems(projectId, items), Freeze(projectId); policy Manager plus project access.
+PrecheckBaselineQuery / PrecheckBaselineHandler
+ | Application.Features.Projects
+ | Checks hall/slot availability on a date and calculates the required NRD for M-03.
+InitializeBaselineCommand / Handler / Validator
+ | Application.Features.Projects
+ | Orchestrates UC-17: validation, receipt upload, customer account, project, payment milestones, credential email.
+SaveSpecItemsCommand / Handler
+ | Application.Features.Specifications
+ | Adds/updates Spec Items before the freeze; checks PriceFrame (GBR-02).
+FreezeBaselineCommand / Handler
+ | Application.Features.Specifications
+ | Orchestrates UC-20: Core Combo check, freeze, roadmap generation, notification.
+IPolicyProvider
+ | Application.Abstractions
+ | GetNrdRatio(date), GetT30Ratio(date), GetPenaltyRules(date); implemented by cached PolicyProvider.
+IPriceFrameProvider
+ | Application.Abstractions
+ | GetFrame(itemId, date); cached implementation.
+IFileStorage
+ | Application.Abstractions
+ | UploadAsync(stream, key, contentType), DeleteAsync(key), GetSignedUrl(key, ttl).
+IEmailOutbox
+ | Application.Abstractions
+ | Enqueue(to, subject, body, kind, projectId); the row is sent by JOB-07.
+IPasswordHasher / IPasswordGenerator
+ | Application.Abstractions
+ | BCrypt hash; random temporary password (12 characters).
+WeddingProject
+ | Domain.Entities
+ | Factory Create(customer, manager, hall, slot, eventDate, baseValue, nrd) (status ActiveBaseline); FreezeBaseline(specItems, now) guards GBR-01 and GBR-15; ApplyApprovedImpact(amount).
+SpecItem
+ | Domain.Entities
+ | MarkAsBaseline(); Revise(...); immutable after the freeze.
+Payment
+ | Domain.Entities
+ | Created as NRD (Paid), T30 and FINAL (Upcoming) at initialization.
+RoadmapTask
+ | Domain.Entities
+ | Complete(userId, now); status Pending/Done.
+RoadmapGenerator
+ | Domain.Services
+ | Builds the T-90, T-30, T-7 and Event Day tasks for Customer and Manager from the event date.
+CoreComboValidator
+ | Domain.Services
+ | Returns the missing categories among Hall, Catering, Decor, MC, AV (MSG12).
+BalanceCalculator
+ | Domain.Services
+ | RequiredNrd(baseValue, ratio), Outstanding(project, payments).
+StoredFile
+ | Domain.Entities
+ | Metadata of the NRD receipt; storage key hidden from clients.
+1.2 API summary of this design set
+Method and URL
+ | Use case
+ | Request / response
+ | Roles
+POST /api/v1/projects/precheck
+ | UC-17
+ | hall, slot, date, base value → availability, required NRD
+ | Manager
+POST /api/v1/projects
+ | UC-17/18/19
+ | multipart form → 201 project id
+ | Manager
+POST /api/v1/projects/{id}/resend-credentials
+ | UC-19
+ | none → 202
+ | Manager
+GET /api/v1/projects/{id}/specification
+ | UC-04, UC-20
+ | → Spec Items, total, Core Combo status
+ | Manager, Customer (own)
+PUT /api/v1/projects/{id}/specification
+ | UC-20
+ | list of Spec Items → 200; 422 MSG06 or 409 MSG09
+ | Manager
+POST /api/v1/projects/{id}/specification/freeze
+ | UC-20
+ | none → 200; 422 MSG12
+ | Manager
+2. Change Request, Cost Impact and Addendum (UC-07, UC-09, UC-22 to UC-24, UC-29, UC-47)
+2.1 Class Diagram
+[Insert Figure 9 – Class Diagram: Change Request (draw.io page “9. Class - CR”)]
+Class / Interface
+ | Package
+ | Responsibility and key members
+ChangeRequestsController
+ | Api.Controllers
+ | List, Get, Preview, Create, UpdateItems, Submit, Approve, Reject, Comment, RequestException, GetAddendum; role policies plus project access.
+CreateChangeRequestCommand / Handler
+ | Application.Features.ChangeRequests
+ | UC-07/UC-22 creation by Customer or Manager; validates items and prices; saves Draft or Negotiating CR.
+PreviewCostImpactQuery / Handler
+ | Application.Features.ChangeRequests
+ | Returns the cost preview without saving (C-06).
+CounterProposeCommand / Handler
+ | Application.Features.ChangeRequests
+ | Replaces proposed values, recalculates cost, clears earlier approvals, logs history.
+ApproveChangeRequestCommand / Handler
+ | Application.Features.ChangeRequests
+ | Records the caller’s approval; when both parties approved, finalizes the CR.
+RejectChangeRequestCommand / Handler
+ | Application.Features.ChangeRequests
+ | Closes the CR as Rejected with a reason.
+RequestExceptionCommand / Handler
+ | Application.Features.ChangeRequests
+ | Creates an ExceptionRequest (penalty waiver); blocks final approval until decided.
+ChangeRequestApprovedEventHandlers
+ | Application.Features.ChangeRequests
+ | UpdateProjectTotalHandler, ApplyBeoImpactHandler, ReviseSpecItemsHandler, CreateAddendumHandler, NotifyPartiesHandler; all run in the same transaction.
+ICostImpactCalculator / CostImpactCalculator
+ | Domain.Services
+ | Calculate(items, eventDate, onDate, penaltyRules, waived) returns CostImpact (priceDelta, penaltyRate, penaltyFee, totalImpact); deterministic (GBR-03).
+ChangeRequest
+ | Domain.Entities
+ | Aggregate root: AddItem, Submit(), CounterPropose(items), ApproveBy(role, now), Reject(reason), ApplyImpact(impact); raises ChangeRequestApprovedEvent when both approvals exist.
+CrItem, CrHistory
+ | Domain.Entities
+ | Old/new values; append-only audit trail.
+ContractAddendum
+ | Domain.Entities
+ | Created on approval (PDF initially pending); AttachSigned(file, date).
+Beo
+ | Domain.Entities
+ | ReviseDraft(content), MarkStale(reason), Freeze(approver, now), Supersede().
+ExceptionRequest
+ | Domain.Entities
+ | Approve(admin, note), Reject(admin, note).
+GenerateAddendumPdfJob
+ | Infrastructure.Jobs
+ | Fire-and-forget Hangfire job: renders the addendum PDF (IPdfGenerator), uploads it (IFileStorage), updates PdfFileId; retried up to 3 times.
+IPdfGenerator
+ | Application.Abstractions
+ | RenderAddendum, RenderBeoSheet, RenderSettlementReceipt returning a byte array.
+Cost calculation (GBR-03) as implemented by CostImpactCalculator
+For each CR item: itemDelta = newUnitPrice × newQuantity − oldUnitPrice × oldQuantity.
+priceDelta = Σ itemDelta.
+tDay = eventDate − onDate in calendar days, where onDate is today for a preview and the approval date for the final calculation.
+penaltyRate = rate of the CrPenalty rule whose [TDayMin, TDayMax] contains tDay and whose EffectiveFrom is the latest not after onDate; 0 if none.
+penaltyFee = round(|priceDelta| × penaltyRate / 100) (VND, midpoint away from zero), or 0 when the penalty is waived by an approved exception.
+totalImpact = priceDelta + penaltyFee. The result is stored on the CR and copied into the history snapshot.
+2.2 API summary of this design set
+Method and URL
+ | Use case
+ | Notes
+ | Roles
+GET /api/v1/projects/{id}/change-requests
+ | UC-07, UC-22
+ | filter by status, paged
+ | Customer (own), Manager
+POST /api/v1/projects/{id}/change-requests/preview
+ | UC-23
+ | cost preview, nothing stored
+ | Customer, Manager
+POST /api/v1/projects/{id}/change-requests
+ | UC-07, UC-22
+ | 201
+ | Customer, Manager
+GET /api/v1/change-requests/{id}
+ | UC-09
+ | items, cost breakdown, history, rowVersion
+ | Customer, Manager
+PUT /api/v1/change-requests/{id}/items
+ | UC-22
+ | counter-proposal, If-Match
+ | Customer, Manager
+POST /api/v1/change-requests/{id}/submit
+ | UC-07
+ | Draft to Negotiating
+ | creator
+POST /api/v1/change-requests/{id}/approve
+ | UC-09, UC-22
+ | 200 with status
+ | Customer, Manager
+POST /api/v1/change-requests/{id}/reject
+ | UC-09, UC-22
+ | body: reason
+ | Customer, Manager
+POST /api/v1/change-requests/{id}/comments
+ | UC-09
+ | request adjustment
+ | Customer, Manager
+POST /api/v1/change-requests/{id}/exception-requests
+ | UC-47
+ | penalty waiver request
+ | Manager
+GET /api/v1/change-requests/{id}/addendum
+ | UC-11, UC-24
+ | addendum and file URL
+ | Customer (own), Manager
+POST /api/v1/addenda/{id}/signed-copy
+ | UC-24
+ | multipart upload
+ | Manager
+3. Day-of Operations, Proof Photos and Overdue Alert (UC-13, UC-30 to UC-32, UC-44, UC-45)
+3.1 Class Diagram
+[Insert Figure 13 – Class Diagram: Day-of Operations (draw.io page “13. Class - Day-of”)]
+Class / Interface
+ | Package
+ | Responsibility and key members
+DayOfController
+ | Api.Controllers
+ | GetBoard(projectId), Complete(taskId, [FromForm] files); Manager only.
+ProofPhotosController
+ | Api.Controllers
+ | List(projectId, since) for Customer (own project) and Manager; Feed(filters) for Admin.
+OverdueAlertsController
+ | Api.Controllers
+ | ListForManager(), ListForAdmin().
+CompleteDayOfTaskCommand / Handler
+ | Application.Features.DayOf
+ | UC-30/UC-31: validates 1–3 photos when required, stores photos, completes the task.
+ListProofPhotosQuery / Handler
+ | Application.Features.DayOf
+ | Photos uploaded after since, newest first, with signed thumbnail URLs.
+DetectOverdueTasksCommand / Handler
+ | Application.Features.DayOf
+ | UC-32: flags tasks past their deadline and creates alerts.
+LoadDayOfTimelineCommand / Handler
+ | Application.Features.DayOf
+ | JOB-04: creates the day-of tasks from the Frozen BEO timeline.
+DayOfTask
+ | Domain.Entities
+ | Complete(userId, now, photoCount): enforces GBR-06, sets IsLate when now > Deadline; MarkOverdue(now) only from Pending (GBR-07).
+ExecutionPhoto
+ | Domain.Entities
+ | Link between a task and its stored file/thumbnail.
+DayOfTaskOverdueEvent
+ | Domain.Events
+ | Raised by MarkOverdue; handler creates notifications for the Manager and every active Admin (MSG21).
+FileSignatureValidator
+ | Infrastructure.Files
+ | Checks the real file signature (JPEG/PNG) and size ≤ 10 MB (MSG17).
+ImageProcessor
+ | Infrastructure.Files
+ | Re-encodes the image (removes metadata such as GPS), creates a 400 px thumbnail.
+OverdueDetectionJob
+ | Infrastructure.Jobs
+ | Hangfire recurring job (every minute) that sends DetectOverdueTasksCommand; skips quickly when no project has an event today.
+IFileStorage, INotificationService
+ | Application.Abstractions
+ | Upload/delete/sign files; create in-app notifications and outbox emails.
+3.2 API summary of this design set
+Method and URL
+ | Use case
+ | Notes
+ | Roles
+GET /api/v1/projects/{id}/day-of-tasks
+ | UC-30
+ | board with status, deadline, photo flag
+ | Manager
+POST /api/v1/day-of-tasks/{id}/complete
+ | UC-30, UC-31
+ | multipart 1–3 images
+ | Manager
+GET /api/v1/projects/{id}/proof-photos?since=
+ | UC-13
+ | polling
+ | Customer (own), Manager
+GET /api/v1/admin/photo-feed
+ | UC-44
+ | filters: project, hall, task status
+ | Admin
+GET /api/v1/overdue-alerts
+ | UC-32, UC-45
+ | Manager: own projects; Admin: all
+ | Manager, Admin
+GET /api/v1/files/{id}
+ | API-02
+ | verifies access (or valid signature) and streams the file
+ | all roles
+4. Sequence Diagrams per Use Case
+Every use case of Report 3 §4.2 (UC-01 to UC-47) has its own sequence diagram, drawn on its own page of the draw.io file (page name “SD UC-xx <name>”). Each diagram uses the four classes of the analysis model, plus supporting services where needed:
+Class stereotype
+ | Meaning in WPSM
+ | Examples
+Actor
+ | The user or system that triggers the interaction
+ | Customer, Manager, Admin, System Scheduler
+Boundary
+ | The Razor Page (or its modal dialog) that receives the request (screen ids of Report 3 §5.1); its PageModel calls the controller through the typed API client
+ | LoginPage (G-01), CrDetailPage (C-07)
+Controller
+ | The ASP.NET Core controller together with its MediatR handler, which coordinates the business logic
+ | AuthController, ChangeRequestsController
+Entity
+ | Domain entity mapped to a database table (Report 4 §I.3)
+ | User, WeddingProject, ChangeRequest
+Service (supporting)
+ | Domain service or infrastructure component called by the controller
+ | CostImpactCalculator, FileStorage, PdfGenerator
+In every diagram the Actor sends the request to the Boundary (screen), the Boundary calls the Controller over REST, and the Controller reads and writes the Entities (database tables) and calls the supporting services; results return in the opposite order. Class diagrams of the three detailed design sets are in sections II.1 to II.3; the full REST inventory is in §IV.2.
+4.1 UC-01 Login
+[Insert Figure – Sequence Diagram UC-01 (draw.io page “SD UC-01 Login”)]
+4.2 UC-02 Change Password
+[Insert Figure – Sequence Diagram UC-02 (draw.io page “SD UC-02 Change Password”)]
+4.3 UC-03 View Notifications
+[Insert Figure – Sequence Diagram UC-03 (draw.io page “SD UC-03 View Notifications”)]
+4.4 UC-04 View Contract Baseline and Detailed Specification
+[Insert Figure – Sequence Diagram UC-04 (draw.io page “SD UC-04 View Contract Baseline and Detailed Specification”)]
+4.5 UC-05 View Master Roadmap and Countdown
+[Insert Figure – Sequence Diagram UC-05 (draw.io page “SD UC-05 View Master Roadmap and Countdown”)]
+4.6 UC-06 Complete Customer Tasks
+[Insert Figure – Sequence Diagram UC-06 (draw.io page “SD UC-06 Complete Customer Tasks”)]
+4.7 UC-07 Create Change Request Ticket
+[Insert Figure – Sequence Diagram UC-07 (draw.io page “SD UC-07 Create Change Request Ticket”)]
+4.8 UC-08 Select Item and Requested Change
+[Insert Figure – Sequence Diagram UC-08 (draw.io page “SD UC-08 Select Item and Requested Change”)]
+4.9 UC-09 Review Cost Impact and Approve / Reject CR
+[Insert Figure – Sequence Diagram UC-09 (draw.io page “SD UC-09 Review Cost Impact and Approve / Reject CR”)]
+4.10 UC-10 View Cost Impact and Surcharge
+[Insert Figure – Sequence Diagram UC-10 (draw.io page “SD UC-10 View Cost Impact and Surcharge”)]
+4.11 UC-11 View Contract Addendum
+[Insert Figure – Sequence Diagram UC-11 (draw.io page “SD UC-11 View Contract Addendum”)]
+4.12 UC-12 Track Payment Milestones and Balance
+[Insert Figure – Sequence Diagram UC-12 (draw.io page “SD UC-12 Track Payment Milestones and Balance”)]
+4.13 UC-13 View Live Proof-of-Execution Photos
+[Insert Figure – Sequence Diagram UC-13 (draw.io page “SD UC-13 View Live Proof-of-Execution Photos”)]
+4.14 UC-14 Submit Service Ratings
+[Insert Figure – Sequence Diagram UC-14 (draw.io page “SD UC-14 Submit Service Ratings”)]
+4.15 UC-15 File Complaint Ticket
+[Insert Figure – Sequence Diagram UC-15 (draw.io page “SD UC-15 File Complaint Ticket”)]
+4.16 UC-16 Track Complaint Status
+[Insert Figure – Sequence Diagram UC-16 (draw.io page “SD UC-16 Track Complaint Status”)]
+4.17 UC-17 Initialize Contract Baseline
+[Insert Figure – Sequence Diagram UC-17 (draw.io page “SD UC-17 Initialize Contract Baseline”)]
+4.18 UC-18 Attach NRD Receipt
+[Insert Figure – Sequence Diagram UC-18 (draw.io page “SD UC-18 Attach NRD Receipt”)]
+4.19 UC-19 Send Customer Credentials
+[Insert Figure – Sequence Diagram UC-19 (draw.io page “SD UC-19 Send Customer Credentials”)]
+4.20 UC-20 Enter Specification and Freeze Baseline
+[Insert Figure – Sequence Diagram UC-20 (draw.io page “SD UC-20 Enter Specification and Freeze Baseline”)]
+4.21 UC-21 Manage Master Roadmap Tasks
+[Insert Figure – Sequence Diagram UC-21 (draw.io page “SD UC-21 Manage Master Roadmap Tasks”)]
+4.22 UC-22 Create / Negotiate CR Ticket
+[Insert Figure – Sequence Diagram UC-22 (draw.io page “SD UC-22 Create / Negotiate CR Ticket”)]
+4.23 UC-23 Calculate Cost Impact
+[Insert Figure – Sequence Diagram UC-23 (draw.io page “SD UC-23 Calculate Cost Impact”)]
+4.24 UC-24 Generate Contract Addendum
+[Insert Figure – Sequence Diagram UC-24 (draw.io page “SD UC-24 Generate Contract Addendum”)]
+4.25 UC-25 Manage Resource Calendar
+[Insert Figure – Sequence Diagram UC-25 (draw.io page “SD UC-25 Manage Resource Calendar”)]
+4.26 UC-26 Detect and Alert Conflicts
+[Insert Figure – Sequence Diagram UC-26 (draw.io page “SD UC-26 Detect and Alert Conflicts”)]
+4.27 UC-27 Approve and Freeze BEO at T-7
+[Insert Figure – Sequence Diagram UC-27 (draw.io page “SD UC-27 Approve and Freeze BEO at T-7”)]
+4.28 UC-28 Generate Department PDFs
+[Insert Figure – Sequence Diagram UC-28 (draw.io page “SD UC-28 Generate Department PDFs”)]
+4.29 UC-29 Re-approve Stale BEO
+[Insert Figure – Sequence Diagram UC-29 (draw.io page “SD UC-29 Re-approve Stale BEO”)]
+4.30 UC-30 Run Event-Day Operations
+[Insert Figure – Sequence Diagram UC-30 (draw.io page “SD UC-30 Run Event-Day Operations”)]
+4.31 UC-31 Upload 1-3 Proof Photos
+[Insert Figure – Sequence Diagram UC-31 (draw.io page “SD UC-31 Upload 1-3 Proof Photos”)]
+4.32 UC-32 Receive Overdue Alert
+[Insert Figure – Sequence Diagram UC-32 (draw.io page “SD UC-32 Receive Overdue Alert”)]
+4.33 UC-33 Record Payments and Final Settlement
+[Insert Figure – Sequence Diagram UC-33 (draw.io page “SD UC-33 Record Payments and Final Settlement”)]
+4.34 UC-34 Issue Settlement Receipt
+[Insert Figure – Sequence Diagram UC-34 (draw.io page “SD UC-34 Issue Settlement Receipt”)]
+4.35 UC-35 Handle Customer Complaints
+[Insert Figure – Sequence Diagram UC-35 (draw.io page “SD UC-35 Handle Customer Complaints”)]
+4.36 UC-36 Escalate Complaint to Admin
+[Insert Figure – Sequence Diagram UC-36 (draw.io page “SD UC-36 Escalate Complaint to Admin”)]
+4.37 UC-37 Manage Master Service Catalog
+[Insert Figure – Sequence Diagram UC-37 (draw.io page “SD UC-37 Manage Master Service Catalog”)]
+4.38 UC-38 Configure PriceFrames
+[Insert Figure – Sequence Diagram UC-38 (draw.io page “SD UC-38 Configure PriceFrames”)]
+4.39 UC-39 Configure Payment Milestone Ratios (NRD and T-30)
+[Insert Figure – Sequence Diagram UC-39 (draw.io page “SD UC-39 Configure Payment Milestone Ratios (NRD and T-30)”)]
+4.40 UC-40 Configure CR Surcharge / T-day Penalty Policy
+[Insert Figure – Sequence Diagram UC-40 (draw.io page “SD UC-40 Configure CR Surcharge / T-day Penalty Policy”)]
+4.41 UC-41 View Executive Dashboard
+[Insert Figure – Sequence Diagram UC-41 (draw.io page “SD UC-41 View Executive Dashboard”)]
+4.42 UC-42 View Hall Utilization and Net Revenue
+[Insert Figure – Sequence Diagram UC-42 (draw.io page “SD UC-42 View Hall Utilization and Net Revenue”)]
+4.43 UC-43 View CR Statistics
+[Insert Figure – Sequence Diagram UC-43 (draw.io page “SD UC-43 View CR Statistics”)]
+4.44 UC-44 View Live Proof-Photo Feed
+[Insert Figure – Sequence Diagram UC-44 (draw.io page “SD UC-44 View Live Proof-Photo Feed”)]
+4.45 UC-45 Receive Overdue Operational Alerts
+[Insert Figure – Sequence Diagram UC-45 (draw.io page “SD UC-45 Receive Overdue Operational Alerts”)]
+4.46 UC-46 Resolve Escalated Complaints
+[Insert Figure – Sequence Diagram UC-46 (draw.io page “SD UC-46 Resolve Escalated Complaints”)]
+4.47 UC-47 Approve Special Exceptions
+[Insert Figure – Sequence Diagram UC-47 (draw.io page “SD UC-47 Approve Special Exceptions”)]
+III. Design for Non-Functional Requirements
+1. Security Design
+1.1 Authentication Flow
+WPSM uses stateless JWT access tokens plus a rotating refresh token. Wpsm.Web signs the user in with ASP.NET Core cookie authentication: the encrypted HttpOnly, Secure, SameSite=Strict cookie holds the user's claims and the API access and refresh tokens, so no token is ever readable by browser JavaScript (limiting the impact of XSS). The refresh token is an opaque random value; Wpsm.Web attaches the access token to every API call and refreshes it once on a 401. Every protected request is validated by the ASP.NET Core JWT bearer middleware. This satisfies the 30-minute inactivity rule of Report 3 §IV.2.3 and the generic-error rule GBR-11.
+[Insert Sequence diagrams of UC-01 Login and UC-02 Change Password (section II.4; draw.io pages “SD UC-01 Login” and “SD UC-02 Change Password”)]
+a. Token design
+Aspect
+ | Design decision
+Access token
+ | JWT, HS256 with a 256-bit secret from the secret store (single issuer and single consumer inside the monolith, so a symmetric key is sufficient; switching to RS256 only changes JwtTokenService)
+Claims
+ | sub (user id), role, email, jti, exp; no personal data beyond these
+Access token lifetime
+ | 15 minutes, clock skew 30 seconds
+Refresh token
+ | Opaque 256-bit random, stored as SHA-256 hash; idle lifetime 30 minutes (sliding), absolute 8 hours; one token per login session
+Cookie
+ | Wpsm.Web auth cookie: encrypted with ASP.NET Core Data Protection, HttpOnly, Secure, SameSite=Strict, sliding expiration 30 minutes, absolute 8 hours
+Password policy
+ | 8–64 characters, at least one letter and one digit, different from the current password (UC-02); BCrypt cost 12; system-issued password must be changed at first login (MustChangePassword)
+Brute-force protection
+ | ASP.NET Core rate limiter: 5 login attempts per minute per IP and email; responses stay generic
+Deactivated users
+ | Checked on login and on refresh; deactivation revokes all refresh tokens (access token expires within 15 minutes)
+b. CORS configuration
+The browser calls only Wpsm.Web, and Wpsm.Web calls Wpsm.Api server to server, so no cross-origin browser request to the API exists in any environment and CORS stays disabled on the API. If the API is ever called from another origin (for example Swagger UI), only that origin is added to an allow-list.
+c. Other HTTP protections. HTTPS redirection and HSTS; response headers X-Content-Type-Options: nosniff, X-Frame-Options: DENY, Referrer-Policy: no-referrer and a restrictive Content-Security-Policy (own origin plus signed file URLs for images); the SameSite=Strict cookie and ASP.NET Core antiforgery tokens on every Razor Pages POST protect against CSRF, and the API additionally requires a bearer token; request body limit of 12 MB on upload endpoints.
+1.2 Authorization and RBAC Implementation
+Aspect
+ | Decision
+Roles
+ | Customer, Manager, Admin (Report 3 §4.4). Roles are independent, with no hierarchy, because an Admin must not act as a Manager.
+Default rule
+ | A global fallback authorization policy requires an authenticated user; only POST /auth/login, POST /auth/refresh, the delivery-status webhook (signature check) and health endpoints are anonymous.
+Role policies
+ | Policies.Customer, Policies.Manager, Policies.Admin, applied with [Authorize(Policy = ...)] on each action; admin endpoints live under /api/v1/admin and require Admin.
+Project-level access (GBR-12)
+ | IProjectAccessService.EnsureAccessAsync(projectId) is called by every handler that receives a project, CR, task, payment or file id: a Customer passes only if CustomerId = currentUser, a Manager only if ManagerId = currentUser, an Admin only for aggregate and escalation endpoints. When access fails the API returns 404, so other projects cannot be enumerated.
+Status guards
+ | Domain methods reject illegal transitions (e.g., editing a frozen baseline, MSG09; rating before settlement) regardless of the caller’s role.
+Web UI
+ | Razor Pages authorization conventions and menu filtering in Wpsm.Web are convenience only; Wpsm.Api is authoritative.
+Permission matrix
+ | The matrix of Report 3 §4.4 is implemented by the policy plus project-access combination; an integration test per matrix row verifies the expected 200/403/404.
+1.3 Data Protection
+Data category
+ | At rest
+ | In transit
+ | Notes
+Passwords
+ | BCrypt cost 12
+ | TLS
+ | Never logged or returned; temporary password only in the credentials email
+Refresh tokens
+ | SHA-256 hash
+ | TLS (cookie, Secure)
+ | Token value never stored
+Credentials email body
+ | Protected with ASP.NET Core Data Protection; the body is replaced by a placeholder after the email is sent
+ | TLS to the SMTP provider
+ | The temporary password must be changed at first login
+Files (receipts, photos, addenda, BEO PDFs)
+ | Private store, no public URL; random storage keys
+ | TLS; access through signed URLs valid 5 minutes
+ | Download checks project access or a valid HMAC signature (API-02); the file signature (magic bytes) is validated on upload; image metadata (GPS/EXIF) removed
+Personal data (name, email, phone)
+ | Database, access limited to the application account
+ | TLS
+ | Masked in logs; not returned to users outside their project
+Secrets (JWT key, DB connection, SMTP, storage keys)
+ | Environment variables or secret store; never in source control
+ | n/a
+ | Rotation procedure documented in operations notes
+Audit data
+ | AuditLogs and CrHistories are append-only (no UPDATE/DELETE permission)
+ | n/a
+ | Critical actions: baseline freeze, CR approval/rejection, BEO freeze/re-approval, payment recording, settlement, policy and PriceFrame changes
+Database backups
+ | Encrypted
+ | TLS
+ | Daily, retained 30 days
+Input validation. FluentValidation validators mirror the field rules of Report 3 §III (lengths, ranges, date rules); EF Core parameterized queries prevent SQL injection; Razor encodes output by default; uploads are limited to JPG, PNG and PDF, 10 MB per file, validated by signature and re-encoded for images.
+2. Performance and Scalability Design
+Targets come from Report 3 §IV.2.2: pages and form submissions within 2 seconds for 50 concurrent users, CR cost calculation within 2 seconds, three proof photos within 10 seconds, BEO PDFs within 30 seconds, photos visible to the Customer within 30 seconds, overdue detection within 1 minute.
+2.1 Caching Strategy
+A single server is deployed, so an in-memory cache behind ICacheService is used; replacing it with Redis later requires only a new implementation.
+What is cached
+ | Key
+ | TTL
+ | Invalidation trigger
+ | Requirement
+Active service catalog
+ | catalog:active
+ | 10 min
+ | Admin adds, edits or deactivates an item
+ | Page load (M-05, C-06)
+PriceFrame effective on a date
+ | pf:{itemId}:{date}
+ | 10 min
+ | Admin saves a PriceFrame for the item
+ | Cost calculation within 2 s
+Policy rules (NRD, T30, CR penalty)
+ | policy:{type}:{date}
+ | 10 min
+ | Admin saves a policy
+ | Cost calculation, JOB-02
+Halls and slots
+ | halls:active
+ | 10 min
+ | Hall or slot changed
+ | M-03 availability
+Admin dashboard KPIs
+ | dash:admin
+ | 60 s
+ | Time only
+ | A-01 within 2 s
+Reports (utilization, revenue, CR statistics)
+ | report:{type}:{from}:{to}
+ | 5 min
+ | Time only
+ | A-09 to A-12
+Static assets (Wpsm.Web wwwroot)
+ | HTTP Cache-Control: immutable with hashed filenames, gzip/brotli at the proxy
+ | 1 year
+ | New build
+ | Page load
+Nothing transactional (balances, CR status, BEO status, tasks, photos) is cached; those queries are fast with the indexes below and must always be current.
+2.2 Database Query Optimization
+Technique
+ | Application
+Indexes
+ | WeddingProjects (ManagerId, Status), (CustomerId), unique (SlotId, EventDate); ResourceAllocations (ResourceId, StartTime, EndTime) INCLUDE (AllocatedQuantity, Status) for the overlap check; DayOfTasks (Status, Deadline) for JOB-05; ExecutionPhotos (UploadedAt DESC); Notifications (UserId, IsRead, CreatedAt DESC); ChangeRequests (ProjectId, Status); EmailOutbox (Status, NextAttemptAt); AuditLogs (EntityType, EntityId)
+Read model
+ | Queries use AsNoTracking() and projection to DTOs (Select), never entity graphs; lists are paged (default 20, maximum 100) with OFFSET/FETCH and a stable order
+N+1 avoidance
+ | Related data loaded by projection or AsSplitQuery(); no lazy loading
+Resource overlap query
+ | Conflict when existing.Start < new.End AND existing.End > new.Start for the same resource (status Reserved or ExceptionApproved, PendingException ignored) and SUM(AllocatedQuantity) + new > TotalQuantity; executed with an application lock per resource id (sp_getapplock) to stay correct under concurrent saves
+Aggregations
+ | Dashboard and reports use grouped queries on indexed columns; hall utilization = booked slots / available slots per hall and period
+JSON columns
+ | Beos.ContentJson and history snapshots are read only on detail screens, not in lists
+Images
+ | Galleries load 400 px thumbnails; originals only in the full-size viewer; signed URLs allow browser caching
+Polling cost
+ | Photo polling uses since and ETag; the endpoint is a single indexed query; polling only runs while the Live Photos page is visible
+Web UI
+ | Server-side rendering with scripts loaded only on the pages that need them; response compression and static-file caching; debounced CR cost preview (400 ms)
+Slow-query watch
+ | EF Core logs commands slower than 500 ms through Serilog
+2.3 Concurrency and Consistency
+Case
+ | Mechanism
+Double booking of a hall slot
+ | Unique index (SlotId, EventDate); the handler pre-checks and maps the violation to 409 MSG07
+Two parties editing a CR
+ | RowVersion and If-Match; a conflict returns 409 and the Razor Page shows a reload prompt
+Manager completing a task while JOB-05 flags it
+ | RowVersion on DayOfTasks; the job skips conflicted rows, the Manager’s completion wins
+Payments recorded twice
+ | Unique (ProjectId, PaymentType) and a version check on the milestone
+Approval, balance and BEO change
+ | One database transaction per command (TransactionBehavior); PDF generation and email sending happen after commit through Hangfire/outbox
+Jobs run twice
+ | Every job is idempotent: it selects only rows in the state it changes (e.g., Status = Pending, LastRemindedAt IS NULL)
+3. Reliability, Logging and Maintainability Design
+Aspect
+ | Design
+Availability (99% monthly)
+ | Single server behind a reverse proxy with automatic restart; /health/live and /health/ready (database, file store) used by the monitor; day-of features are not deployed during an event window
+Backup
+ | Daily SQL Server backup and file-store backup retained for 30 days; a restore test before the final demo
+Error handling
+ | ExceptionHandlingMiddleware returns RFC 7807 ProblemDetails with code (MSGxx), traceId; unexpected errors return a generic 500 without internals
+Logging
+ | Serilog structured logs with correlation id, user id and project id; personal data masked; rolling files retained 30 days
+Email reliability
+ | Outbox pattern: the email row is stored in the same transaction as the business change; JOB-07 sends with 3 retries at 5-minute intervals; API-04 updates the final status
+File reliability
+ | Upload first, database second, delete on failure (compensation); an orphan-file sweep runs weekly
+Database changes
+ | EF Core migrations applied by a migration bundle during deployment; seed data for halls, slots, catalog, policies and the first Admin account
+Testing
+ | Unit tests for domain services (cost calculation, conflict detection, balance); integration tests for handlers and the permission matrix with SQL Server containers; page tests (WebApplicationFactory) for key Razor Pages forms
+IV. Other Design Specifications
+1. State Machines Implemented in the Domain Layer
+Illegal transitions throw DomainRuleException with the listed message code.
+Entity
+ | Transition
+ | Trigger / method
+ | Guard
+WeddingProject
+ | ActiveBaseline → BaselineFrozen
+ | FreezeBaseline() (UC-20)
+ | Core Combo present (MSG12), prices in PriceFrame
+WeddingProject
+ | BaselineFrozen → EventCompleted
+ | JOB-06, the day after the event date
+ | Event date passed
+WeddingProject
+ | EventCompleted → Settled
+ | IssueSettlementReceipt() (UC-34)
+ | Final payment recorded and outstanding balance = 0
+WeddingProject
+ | Settled → Closed
+ | Manager “Close project” on the Project Hub (proposed; to be confirmed with the team)
+ | Receipt issued and no Open or Escalated complaint
+ChangeRequest
+ | Draft → Negotiating
+ | Submit()
+ | At least one item, prices valid
+ChangeRequest
+ | Negotiating → Approved
+ | ApproveBy() by both Customer and Manager
+ | No Pending exception request; BaselineFrozen project (GBR-04)
+ChangeRequest
+ | Negotiating → Rejected
+ | Reject() by either party
+ | Reason optional (max 300)
+Beo
+ | Draft → Frozen
+ | Freeze() (UC-27)
+ | T-7 reached, no pending CR (GBR-05), PDFs generated
+Beo
+ | Frozen → Stale
+ | MarkStale() on CR approval that changes scope
+ | Approved CR after the freeze
+Beo
+ | Frozen or Stale → Superseded
+ | A new version is frozen (UC-29)
+ | Manager re-approval
+DayOfTask
+ | Pending → Done
+ | Complete()
+ | Photos 1–3 when required (GBR-06); IsLate if after the deadline
+DayOfTask
+ | Pending → Overdue → Done
+ | MarkOverdue() by JOB-05, then Complete()
+ | Overdue cannot be cleared manually (GBR-07)
+Payment
+ | Upcoming → Due → Paid
+ | JOB-02 sets T30 Due; JOB-06 sets FINAL Due; Record() by Manager
+ | Amount ≤ outstanding balance (MSG11)
+ResourceAllocation
+ | (new) → Reserved
+ | No conflict
+ | GBR-09
+ResourceAllocation
+ | (new) → PendingException → ExceptionApproved
+ | Conflict plus an Admin-approved exception request
+ | Pending rows are ignored by the conflict query
+ResourceAllocation
+ | Reserved or ExceptionApproved → Released
+ | Manager releases or event ends
+ | 
+ExceptionRequest
+ | Pending → Approved or Rejected
+ | Admin decision (UC-47)
+ | Decision note mandatory
+Complaint
+ | Open → Resolved
+ | Manager Resolve()
+ | Response text required
+Complaint
+ | Open → Escalated → Resolved
+ | Manager Escalate(), Admin Resolve()
+ | Escalation note required
+2. REST API Inventory (complete)
+Base path /api/v1; JSON; errors as ProblemDetails with code. The endpoints of the three detailed design sets are listed in sections II.1.2, II.2.2 and II.3.2; the remaining endpoints are below.
+Module
+ | Method and URL
+ | Use case
+ | Roles
+Auth
+ | POST /auth/login, POST /auth/refresh, POST /auth/logout
+ | UC-01
+ | anonymous / any
+Auth
+ | GET /me, POST /me/change-password
+ | UC-01, UC-02
+ | any
+Notifications
+ | GET /notifications?unread=, POST /notifications/{id}/read, POST /notifications/read-all
+ | UC-03
+ | Customer, Manager
+Projects
+ | GET /projects?search&status&hallId&month&page, GET /projects/{id}
+ | UC-17 entry, M-02, M-04
+ | Manager; Customer (own)
+Roadmap
+ | GET /projects/{id}/roadmap, POST /roadmap-tasks/{id}/complete
+ | UC-05, UC-06, UC-21
+ | Customer (own tasks), Manager (own tasks)
+BEO
+ | GET /projects/{id}/beo, POST /beos/{id}/freeze, POST /beos/{id}/reapprove, GET /beos/{id}/sheets
+ | UC-27 to UC-29
+ | Manager
+Resources
+ | GET /resource-calendar?from&to&hallId&type, POST /resource-allocations, PUT /resource-allocations/{id}, DELETE /resource-allocations/{id} (release), POST /resource-allocations/{id}/exception-requests
+ | UC-25, UC-26
+ | Manager
+Payments
+ | GET /projects/{id}/payments, POST /payments/{id}/record (multipart), GET /projects/{id}/settlement, POST /projects/{id}/settlement/receipt
+ | UC-12, UC-33, UC-34
+ | Customer (view own), Manager
+Ratings
+ | GET /projects/{id}/ratings, POST /projects/{id}/ratings
+ | UC-14
+ | Customer (own, after settlement); Manager/Admin view
+Complaints
+ | GET /projects/{id}/complaints, POST /projects/{id}/complaints, GET /complaints/{id}, POST /complaints/{id}/resolve, POST /complaints/{id}/escalate
+ | UC-15, UC-16, UC-35, UC-36
+ | Customer, Manager
+Admin catalog
+ | GET/POST /admin/catalog-items, PUT /admin/catalog-items/{id}, POST /admin/catalog-items/{id}/status
+ | UC-37
+ | Admin (GET also Manager)
+Admin PriceFrames
+ | GET /admin/price-frames, POST /admin/price-frames, GET /admin/price-frames/{itemId}/history
+ | UC-38
+ | Admin (GET also Manager)
+Admin policies
+ | GET /admin/policies, PUT /admin/policies/nrd-ratio, PUT /admin/policies/t30-ratio, PUT /admin/policies/cr-penalty
+ | UC-39, UC-40
+ | Admin (GET also Manager)
+Admin dashboard and reports
+ | GET /admin/dashboard, GET /admin/reports/hall-utilization, /net-revenue, /cr-statistics (query from, to)
+ | UC-41 to UC-43
+ | Admin
+Admin complaints and exceptions
+ | GET /admin/complaints?status=Escalated, POST /complaints/{id}/resolve, GET /admin/exception-requests, POST /admin/exception-requests/{id}/decision
+ | UC-46, UC-47
+ | Admin
+Webhook
+ | POST /notifications/email-status (HMAC signature)
+ | API-04
+ | Email Service
+3. Background Job Implementation (Hangfire)
+All recurring jobs use the time zone Asia/Ho_Chi_Minh and call an Application command; each job is idempotent.
+Job
+ | Class
+ | Cron
+ | Command and selection
+JOB-01
+ | RoadmapReminderJob
+ | 0 7 * * *
+ | SendRoadmapRemindersCommand: tasks Pending, due within 3 days, LastRemindedAt IS NULL or older than 24 h
+JOB-02
+ | T30PaymentRequestJob
+ | 0 7 * * *
+ | IssueT30PaymentCommand: projects with EventDate = today + 30, T30 payment still Upcoming; amount = Current Total × T30 ratio − NRD; set Due
+JOB-03
+ | BeoDraftJob
+ | 0 7 * * *
+ | CompileBeoDraftCommand: EventDate = today + 7, no Frozen BEO; creates or refreshes the Draft
+JOB-04
+ | LoadDayOfTimelineJob
+ | 0 0 * * *
+ | LoadDayOfTimelineCommand: EventDate = today, status BaselineFrozen; tasks from the BEO timeline
+JOB-05
+ | OverdueDetectionJob
+ | * * * * *
+ | DetectOverdueTasksCommand: runs only when a project has an event today
+JOB-06
+ | FinalSettlementJob
+ | 0 1 * * *
+ | PrepareFinalSettlementCommand: events held yesterday; sets EventCompleted, computes the amount due, sets the FINAL milestone Due, notifies the Manager; it does not mark the project Settled
+JOB-07
+ | EmailDispatchJob
+ | * * * * *
+ | DispatchEmailsCommand: Status = Queued AND NextAttemptAt <= now, 3 retries, 5-minute interval
+(event)
+ | GenerateAddendumPdfJob
+ | fire-and-forget
+ | Renders the addendum PDF after a CR is approved (§II.2.4)
+4. Algorithms and Templates
+4.1 Master Roadmap generation (RoadmapGenerator)
+For event date E, tasks are created with these due dates and owners; the template is a constant in the Domain layer and can be changed without schema changes (proposed defaults).
+Milestone
+ | Due date
+ | Default tasks (owner)
+T-90
+ | E − 90 days (or the freeze date if later)
+ | Review and sign the contract baseline (Customer); choose theme and colors (Customer); confirm vendor alignment (Manager)
+T-30
+ | E − 30 days
+ | Confirm final guest count (Customer); finalize menu tasting (Manager); approve table layout (Customer); T-30 payment (Customer)
+T-7
+ | E − 7 days
+ | Approve and freeze BEO (Manager); confirm wedding-day schedule (Customer); verify resource allocation (Manager)
+Event Day
+ | E
+ | Hall setup and sound check (Manager)
+4.2 BEO compilation (BeoCompiler)
+BeoCompiler.Compile(project) takes the latest Spec Items (baseline plus revised versions from approved CRs), the approved addenda and the Day-of template, and produces ContentJson: timeline (time, activity, department), menu (category, item, description, quantity), departments (kitchen, service, decor, techMc: the lines each department needs, e.g., kitchen: set menu quantities and serving times) and addenda (codes included). The BeoDepartmentSheet PDF templates render the four department sections. The compile is deterministic, so recompiling after a CR produces the new version content (UC-29).
+4.3 Day-of timeline template
+Deadlines are offsets from the event start time (the slot start time): T-120m hall cleaning and table layout; T-90m stage decor completion (photo required); T-60m sound check (photo required); T-30m welcome desk and drinks; T-0 ceremony and MC cue. Tasks come from the Frozen BEO timeline; when it has none, this template is used.
+4.4 Balance and settlement (BalanceCalculator)
+CurrentTotal = BaseContractValue + Σ approved CR TotalImpact; Outstanding = CurrentTotal − Σ PaidAmount; T30 required = round(CurrentTotal × T30 ratio) − NRD; FINAL required = Outstanding after T30; all amounts in whole VND, rounding midpoint away from zero.
+4.5 Dashboard definitions
+Hall utilization (%) = booked slots / available slots in the period per hall; net revenue = payments recorded in the period; CR statistics = count and TotalImpact grouped by status and type, average negotiation time = approval or rejection time minus submit time.
+5. Web (Presentation) Design
+Concern
+ | Design
+Routing
+ | Razor Pages routing by role folder (/customer/*, /manager/*, /admin/*) with authorization conventions; a page of another role redirects to the user’s home
+Server state
+ | Data is loaded in the PageModel (OnGetAsync) through the typed API clients, with no client-side cache; live photos, admin feed and overdue alerts poll a page handler (?handler=Poll) with fetch every 30 s and replace a partial view
+Client state
+ | Auth cookie (claims and tokens) and TempData for confirmation messages; Bootstrap modals for dialogs; no global client store
+Forms
+ | Razor tag helpers with input models, validation attributes and jQuery Unobtrusive Validation; money inputs formatted as VND; dates dd/mm/yyyy; the upload component validates type, size and the 1–3 file rule before sending
+Error handling
+ | The ProblemDetails mapping in the API client maps code to the MSG catalog in Resources/vi; field errors are added to ModelState and shown next to the inputs; 409 concurrency errors show a reload prompt
+Accessibility and responsiveness
+ | Bootstrap 5 grid; the Day-of Board and photo upload are mobile-first; status colors always include a text label
+Route-to-screen mapping
+Route
+ | Screen
+ | Role
+/login
+ | G-01
+ | anonymous
+/profile, /notifications
+ | G-02, G-03 (dialog), G-04
+ | all (notifications: Customer, Manager)
+/customer
+ | C-01
+ | Customer
+/customer/baseline, /customer/addenda
+ | C-02, C-09
+ | Customer
+/customer/roadmap
+ | C-03, C-04
+ | Customer
+/customer/change-requests, /new, /:crId
+ | C-05, C-06, C-07, C-08
+ | Customer
+/customer/payments
+ | C-10
+ | Customer
+/customer/live-photos
+ | C-11
+ | Customer
+/customer/post-event, /rate, /complaints, /complaints/new, /complaints/:id
+ | C-12 to C-16
+ | Customer
+/manager
+ | M-01
+ | Manager
+/manager/projects, /manager/projects/new
+ | M-02, M-03
+ | Manager
+/manager/projects/:id (hub) and tabs specification, roadmap, change-requests, change-requests/:crId, change-requests/:crId/cost, beo, beo/sheets, payments, payments/receipt, day-of, complaints, complaints/:id
+ | M-04 to M-20
+ | Manager
+/manager/resource-calendar, /manager/resource-calendar/conflicts/:id
+ | M-21, M-22
+ | Manager
+/manager/overdue-alerts
+ | M-23
+ | Manager
+/admin
+ | A-01
+ | Admin
+/admin/catalog, /admin/price-frames, /admin/policies
+ | A-02 to A-08
+ | Admin
+/admin/reports, /admin/reports/hall-utilization, /net-revenue, /cr-statistics
+ | A-09 to A-12
+ | Admin
+/admin/photo-feed, /admin/photo-feed/:photoId
+ | A-13, A-14
+ | Admin
+/admin/overdue-alerts, /admin/complaints, /admin/exceptions
+ | A-15, A-16, A-17, A-18
+ | Admin
+6. Deployment and Configuration
+Item
+ | Design
+Topology
+ | One server: reverse proxy (Nginx or IIS) with TLS → Kestrel hosting Wpsm.Web (ASP.NET Core 9, Razor Pages) → Kestrel hosting Wpsm.Api (ASP.NET Core 9, Hangfire inside, internal address only) → SQL Server; static files served by Wpsm.Web; file store on a private volume or S3-compatible bucket
+Environments
+ | Development (local, dotnet run of Wpsm.Web and Wpsm.Api, local disk file store, Mailpit), Staging, Production; configuration by environment variables and appsettings.{env}.json without secrets
+Build and release
+ | dotnet publish of Wpsm.Web and Wpsm.Api in a CI pipeline (build, unit tests, integration tests); Docker images for Web, API and the proxy; EF migration bundle executed before the new version starts
+Configuration keys
+ | ConnectionStrings:Default, Jwt:Secret, Jwt:AccessMinutes, Auth:RefreshIdleMinutes, Files:Provider, Files:SigningKey, Smtp:*, Hangfire:Enabled, Cors:AllowedOrigins
+Initial data
+ | Halls and slots, resources, catalog and PriceFrames, policies (NRD ratio, T30 ratio, CR penalty rules), one Admin and one Manager account (Admin and Manager accounts are provisioned by seed data or a database script, because Report 3 defines no user-management use case)
+7. Error Code Mapping
+Situation
+ | HTTP status
+ | code
+Validation failure of a field
+ | 400
+ | MSG02, MSG16, MSG17
+Wrong credentials / inactive account
+ | 401 / 403
+ | MSG04 / MSG05
+Not allowed for the role
+ | 403
+ | FORBIDDEN
+Resource of another project or unknown id
+ | 404
+ | NOT_FOUND
+Slot or resource conflict, duplicate email, concurrency conflict
+ | 409
+ | MSG07, MSG08, MSG15, CONCURRENCY
+Business rule violation (PriceFrame, Core Combo, NRD, balance, photo count, frozen baseline)
+ | 422
+ | MSG06, MSG09, MSG10, MSG11, MSG12, MSG13, MSG14, MSG23, MSG24
+Rate limit exceeded
+ | 429
+ | RATE_LIMITED
+Unexpected error
+ | 500
+ | INTERNAL
+8. Traceability: Feature to Design
+Feature
+ | Controllers / jobs
+ | Main tables
+FE-01 Contract Baseline and NRD
+ | ProjectsController, InitializeBaselineCommand
+ | Users, WeddingProjects, Payments, StoredFiles, EmailOutbox
+FE-02 Specification
+ | SpecificationController
+ | SpecItems, ServiceCatalogItems, PriceFrames
+FE-03 Master Roadmap
+ | RoadmapController, JOB-01
+ | RoadmapTasks, Notifications
+FE-04 BEO
+ | BeoController, JOB-03
+ | Beos, BeoDepartmentSheets, StoredFiles
+FE-05 CR
+ | ChangeRequestsController
+ | ChangeRequests, CrItems, CrHistories
+FE-06 Cost impact and addendum
+ | CostImpactCalculator, GenerateAddendumPdfJob
+ | ChangeRequests, ContractAddenda, PolicyConfigs, PriceFrames, ExceptionRequests
+FE-07 Resource Calendar
+ | ResourcesController
+ | Resources, ResourceAllocations, ExceptionRequests
+FE-08 Day-of and proof
+ | DayOfController, ProofPhotosController, JOB-04
+ | DayOfTasks, ExecutionPhotos, StoredFiles
+FE-09 Overdue alert
+ | JOB-05, OverdueAlertsController
+ | DayOfTasks, Notifications
+FE-10 Payment and settlement
+ | PaymentsController, JOB-02, JOB-06
+ | Payments, SettlementReceipts, WeddingProjects
+FE-11 Rating and complaint
+ | RatingsController, ComplaintsController
+ | Ratings, Complaints
+FE-12 Executive dashboard
+ | AdminDashboardController
+ | aggregate queries over all tables
+FE-13 Catalog and policies
+ | Admin*Controller
+ | ServiceCatalogItems, PriceFrames, PolicyConfigs, AuditLogs

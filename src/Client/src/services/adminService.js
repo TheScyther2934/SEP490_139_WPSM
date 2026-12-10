@@ -110,4 +110,9 @@ export const adminService = {
   getServiceCategories: () => axiosClient.get(ENDPOINTS.admin.serviceCategories).then((r) => r.data),
   createServiceCategory: (body) => axiosClient.post(ENDPOINTS.admin.serviceCategories, body).then((r) => r.data),
   updateServiceCategory: (code, body) => axiosClient.put(ENDPOINTS.admin.serviceCategory(code), body).then((r) => r.data),
+  // COORD-RULES: rules that auto-generate coordination tasks per service category.
+  getCoordinationTaskRules: () => axiosClient.get(ENDPOINTS.admin.coordinationTaskRules).then((r) => r.data),
+  createCoordinationTaskRule: (body) => axiosClient.post(ENDPOINTS.admin.coordinationTaskRules, body).then((r) => r.data),
+  updateCoordinationTaskRule: (id, body) => axiosClient.put(ENDPOINTS.admin.coordinationTaskRule(id), body).then((r) => r.data),
+  deleteCoordinationTaskRule: (id) => axiosClient.delete(ENDPOINTS.admin.coordinationTaskRule(id)).then((r) => r.data),
 };

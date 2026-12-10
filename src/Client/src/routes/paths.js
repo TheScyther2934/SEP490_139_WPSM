@@ -27,6 +27,10 @@ const office = (root) => ({
   paymentIssue: (id) => `${root}/payment-issues/${seg(id)}`,
   paymentAccount: `${root}/payment-account`, // receiving bank account: the Admin edits, the Accountant reads
   paymentLogs: `${root}/payment-logs`, // every step from request to SePay webhook
+  catalog: `${root}/catalog`, // A-02, A-03: the Admin edits, the Accountant only reads (ACC-CATALOG-ACCESS)
+  packages: `${root}/packages`, // A-21 (outside the SRS: service combos); the Admin edits, the Accountant only reads
+  priceFrames: `${root}/price-frames`, // A-04, A-05: the Admin edits, the Accountant only reads
+  halls: `${root}/halls`, // A-20 (outside the SRS: halls, prices and slots); the Admin edits, the Accountant only reads
 });
 
 export const PATHS = {
@@ -39,16 +43,15 @@ export const PATHS = {
   admin: {
     ...office("/admin"),
     dashboard: "/admin/dashboard", // A-01
-    catalog: "/admin/catalog", // A-02, A-03
     serviceCategories: "/admin/service-categories", // A-22 (outside the SRS: categories of the catalog)
-    packages: "/admin/packages", // A-21 (outside the SRS: service combos)
-    priceFrames: "/admin/price-frames", // A-04, A-05
+    coordinationTaskRules: "/admin/coordination-task-rules", // COORD-RULES (outside the SRS: rules that auto-generate coordination tasks per category)
     policies: "/admin/policies", // A-06..A-08
     overdueAlerts: "/admin/overdue-alerts", // A-15
     complaints: "/admin/complaints", // A-16, A-17
     exceptionRequests: "/admin/exception-requests", // A-18
     accounts: "/admin/accounts", // A-19 (outside the SRS: account management)
-    halls: "/admin/halls", // A-20 (outside the SRS: halls, prices and slots)
+    resources: "/admin/resources", // RESOURCE-STATUS (outside the SRS: the shared equipment pool itself, not its allocation)
+    suppliers: "/admin/suppliers", // SUPPLIER-PAYMENT (outside the SRS: danh mục nhà cung cấp dùng chung giữa các sự kiện)
     auditLogs: "/admin/audit-logs", // Audit log (outside the SRS: who changed what)
     sepayConnection: "/admin/sepay-connection", // SePay token and webhook secret (outside the SRS)
   },

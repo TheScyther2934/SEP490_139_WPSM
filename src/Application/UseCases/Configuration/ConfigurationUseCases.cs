@@ -11,6 +11,7 @@ public interface IConfigurationStore
     Task<bool> CatalogNameTakenAsync(string category, string name, int? exceptItemId, CancellationToken cancellationToken = default);
     Task<ServiceCatalogItem?> GetCatalogItemAsync(int itemId, CancellationToken cancellationToken = default);
     void Add(ServiceCatalogItem item);
+    Task<Supplier?> GetSupplierAsync(int supplierId, CancellationToken cancellationToken = default);
     /// <summary>The price frame with its service.</summary>
     Task<PriceFrame?> GetPriceFrameAsync(int priceFrameId, CancellationToken cancellationToken = default);
     Task<PriceFrame?> GetPriceFrameAsync(int itemId, DateOnly effectiveFrom, CancellationToken cancellationToken = default);
@@ -29,7 +30,7 @@ internal static class CatalogViews
 {
     public static CatalogItemView View(ServiceCatalogItem x, PriceFrame? inForce) =>
         new(x.ItemId.ToString(), x.Name, ServiceCategories.Display(x.Category), x.Unit, x.DefaultPrice, x.Status == ServiceCatalogItem.Active, x.RequiresSupplier,
-            inForce?.MinPrice, inForce?.MaxPrice);
+            inForce?.MinPrice, inForce?.MaxPrice, x.SupplierId, x.Supplier?.Name);
 }
 
 /// <summary>Use case (UC-37, A-03): the Admin adds a service; its first price frame (±20% of the default price) starts today, saved together.</summary>
@@ -40,7 +41,11 @@ public sealed class AddCatalogItem(IConfigurationStore store, IUnitOfWork unitOf
         var category = ServiceCategories.NormalizeActive(command.Category);
         var (name, unit) = ConfigurationPolicy.ValidateCatalogItem(command.Name, command.Unit, command.BasePrice);
         ConfigurationPolicy.EnsureNameFree(await store.CatalogNameTakenAsync(category, name, null, cancellationToken));
-        var item = ServiceCatalogItem.Create(name, category, unit, command.BasePrice, command.Active, command.RequiresSupplier ?? false);
+        var supplier = command.SupplierId is { } supplierId
+            ? await store.GetSupplierAsync(supplierId, cancellationToken) ?? throw new BusinessRuleException("Không tìm thấy nhà cung cấp.")
+            : null;
+        var item = ServiceCatalogItem.Create(name, category, unit, command.BasePrice, command.Active, command.RequiresSupplier ?? false, supplier?.SupplierId);
+        item.Supplier = supplier;
         var (min, max) = ConfigurationPolicy.InitialFrame(command.BasePrice);
         var frame = PriceFrame.Create(0, VietnamTime.GetVietnamToday(), min, max, adminId, DateTime.UtcNow);
         item.PriceFrames.Add(frame);   // the key of the frame is set from the new service in the same save
@@ -64,7 +69,11 @@ public sealed class UpdateCatalogItem(IConfigurationStore store, IUnitOfWork uni
         var category = ServiceCategories.NormalizeActive(command.Category);
         var (name, unit) = ConfigurationPolicy.ValidateCatalogItem(command.Name, command.Unit, command.BasePrice);
         ConfigurationPolicy.EnsureNameFree(await store.CatalogNameTakenAsync(category, name, itemId, cancellationToken));
-        item.Edit(name, category, unit, command.BasePrice, command.Active, command.RequiresSupplier);
+        var supplier = command.SupplierId is { } supplierId
+            ? await store.GetSupplierAsync(supplierId, cancellationToken) ?? throw new BusinessRuleException("Không tìm thấy nhà cung cấp.")
+            : null;
+        item.Edit(name, category, unit, command.BasePrice, command.Active, command.RequiresSupplier, supplier?.SupplierId);
+        item.Supplier = supplier;
         var inForce = await KeepPriceInFramesAsync(itemId, command.BasePrice, adminId, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return CatalogViews.View(item, inForce);

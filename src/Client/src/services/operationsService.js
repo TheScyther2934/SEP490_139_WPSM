@@ -39,6 +39,8 @@ export const resourceService = {
   release: (id) => axiosClient.delete(OPS.allocation(id)),
   conflict: (id) => axiosClient.get(OPS.allocationConflict(id)).then(data),
   requestException: (body) => axiosClient.post(OPS.allocationException, body).then(data),
+  // RESOURCE-STATUS: the Manager reports (or clears) equipment broken during an event; it never retires one (Admin only).
+  reportIssue: (resourceId, broken, note) => axiosClient.post(OPS.reportResourceIssue(resourceId), { broken, note }).then(data),
 };
 
 // A-02, A-04 (UC-37, UC-38)
@@ -46,4 +48,12 @@ export const configurationAdminService = {
   updateCatalogItem: (id, item) => axiosClient.put(OPS.catalogItem(id), item).then(data),
   setCatalogStatus: (id, active) => axiosClient.post(OPS.catalogStatus(id), { active }).then(data),
   priceFrameHistory: (itemId) => axiosClient.get(OPS.priceFrameHistory(itemId)).then(data),
+};
+
+// RESOURCE-STATUS (outside the SRS): the Admin screen that manages the shared equipment pool itself (not its allocation).
+export const resourceCatalogService = {
+  list: () => axiosClient.get(OPS.adminResources).then(data),
+  create: (body) => axiosClient.post(OPS.adminResources, body).then(data),
+  update: (id, body) => axiosClient.put(OPS.adminResource(id), body).then(data),
+  setStatus: (id, status, note) => axiosClient.post(OPS.adminResourceStatus(id), { status, note }).then(data),
 };

@@ -77,6 +77,8 @@ public partial class WeddingProject
 
     public virtual ICollection<SupplierEvidence> SupplierEvidences { get; set; } = new List<SupplierEvidence>();
 
+    public virtual ICollection<SupplierPayment> SupplierPayments { get; set; } = new List<SupplierPayment>();
+
     public virtual SettlementInvoice? SettlementInvoice { get; set; }
 
     public virtual EventTerms? Terms { get; set; }

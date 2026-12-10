@@ -6,16 +6,17 @@ public partial class ServiceCatalogItem
     public const string Inactive = "Inactive";
 
     /// <summary>A new catalog service; name, unit and price already checked (ConfigurationPolicy.ValidateCatalogItem).</summary>
-    public static ServiceCatalogItem Create(string name, string category, string unit, decimal price, bool active, bool requiresSupplier = false) => new()
+    public static ServiceCatalogItem Create(string name, string category, string unit, decimal price, bool active, bool requiresSupplier = false, int? supplierId = null) => new()
     {
-        Name = name, Category = category, Unit = unit, DefaultPrice = price, Status = active ? Active : Inactive, RequiresSupplier = requiresSupplier
+        Name = name, Category = category, Unit = unit, DefaultPrice = price, Status = active ? Active : Inactive, RequiresSupplier = requiresSupplier, SupplierId = supplierId
     };
 
     /// <summary>
     /// Signed service lines keep their own description and price, so editing the catalog never changes a signed contract.
     /// RequiresSupplier (null keeps it) applies to every event at once: the supplier tab and the settlement warning read it live.
+    /// SupplierId always takes the given value (null clears the link): the dialog always sends the full current choice.
     /// </summary>
-    public void Edit(string name, string category, string unit, decimal price, bool active, bool? requiresSupplier = null)
+    public void Edit(string name, string category, string unit, decimal price, bool active, bool? requiresSupplier = null, int? supplierId = null)
     {
         Name = name;
         Category = category;
@@ -23,6 +24,7 @@ public partial class ServiceCatalogItem
         DefaultPrice = price;
         SetActive(active);
         if (requiresSupplier is { } value) RequiresSupplier = value;
+        SupplierId = supplierId;
     }
 
     public void SetActive(bool active) => Status = active ? Active : Inactive;

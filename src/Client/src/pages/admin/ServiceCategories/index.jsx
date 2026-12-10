@@ -38,6 +38,7 @@ export default function ServiceCategories() {
       <Card>
         <Stack direction="row" spacing={1} sx={{ p: 2, borderBottom: 1, borderColor: "divider", alignItems: "center" }}>
           <Button component={RouterLink} to={PATHS.admin.catalog}>← Bảng dịch vụ</Button>
+          <Button component={RouterLink} to={PATHS.admin.coordinationTaskRules}>Quy tắc sinh nhiệm vụ điều phối</Button>
           <Box sx={{ flex: 1 }} />
           <Button id="addCategory" variant="contained" startIcon={<AddIcon />} onClick={() => setEditing(null)} sx={{ px: 3, py: 1 }}>Thêm danh mục</Button>
         </Stack>

@@ -13,12 +13,15 @@ import { configurationService } from "../../../services/configurationService";
 import { configurationAdminService } from "../../../services/operationsService";
 import { notify } from "../../../store/notifySlice";
 import { errorMessage } from "../../../utils/format";
+import { useIsAccountant } from "../../../hooks/useOfficePaths";
 
 const PAGE_SIZE = 10;
 
 // A-02 (UC-37) with the A-03 add/edit dialog and the active toggle. Filters and page live in the query string.
+// The Accountant only reads this screen (ACC-CATALOG-ACCESS): the Admin is the only one who adds or edits.
 export default function Catalog() {
   const dispatch = useDispatch();
+  const readOnly = useIsAccountant();
   const [params, setParams] = useSearchParams();
   const { data, loading, error, reload, setData } = useAsync(() => configurationService.getCatalog());
   const [editing, setEditing] = useState(undefined);
@@ -67,11 +70,11 @@ export default function Catalog() {
         <DataState loading={loading} error={error} onRetry={reload}>
           {data && (
             <CatalogTable items={items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)} total={items.length} page={page} pages={pages}
-              pageSize={PAGE_SIZE} onPage={(p) => setParam("page", p > 1 ? String(p) : "")} busy={busy} onEdit={setEditing} onToggle={toggle} />
+              pageSize={PAGE_SIZE} onPage={(p) => setParam("page", p > 1 ? String(p) : "")} busy={busy} onEdit={setEditing} onToggle={toggle} readOnly={readOnly} />
           )}
         </DataState>
       </Card>
-      <CatalogItemDialog open={editing !== undefined} initial={editing} onClose={() => setEditing(undefined)} onSave={save} />
+      {!readOnly && <CatalogItemDialog open={editing !== undefined} initial={editing} onClose={() => setEditing(undefined)} onSave={save} />}
     </>
   );
 }

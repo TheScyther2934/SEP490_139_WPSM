@@ -8,6 +8,10 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 
 | Mã | Task | Trạng thái | Tiến độ | Ước lượng (PD) | Kết thúc | Báo cáo |
 |---|---|---|---:|---:|---|---|
+| ACC-CATALOG-ACCESS | Cho Kế toán xem Catalog/Packages/PriceFrames | ⚠️ Xong code, chờ test thật | 60% | 1 | | [ACC-CATALOG-ACCESS.md](ACC-CATALOG-ACCESS.md) |
+| HALLS-ACCOUNTANT-ACCESS | Bỏ cột "Sự kiện sắp tới"; Kế toán xem được Sảnh tiệc (chỉ đọc) | ⚠️ Xong code, chờ test thật | 80% | 0.5 | 2026-12-10 | [HALLS-ACCOUNTANT-ACCESS.md](HALLS-ACCOUNTANT-ACCESS.md) |
+| RESOURCE-STATUS | Trạng thái thiết bị/tài nguyên + quản lý CRUD | ⚠️ Xong code, chờ migration | 60% | 2 | | [RESOURCE-STATUS.md](RESOURCE-STATUS.md) |
+| RESOURCE-GRID | Dựng lại lưới Lịch tài nguyên (M-21/M-22) theo SDS | ⚠️ Xong code, chưa test tay | 60% | | 2026-12-10 | [RESOURCE-GRID.md](RESOURCE-GRID.md) |
 | M-05 | Specification Editor & Freeze Baseline | ✅ Xong | 100% | 4 | 2026-10-30 | [M-05.md](M-05.md) |
 | C-02 | Baseline & Detailed Specification - Customer | ✅ Xong | 100% | 1 | 2026-10-31 | [C-02.md](C-02.md) |
 | C-09 | Contract Addendum (làm thêm theo yêu cầu) | ⚠️ Xong màn hình | 80% | 2 | 2026-10-31 | [C-09.md](C-09.md) |
@@ -48,6 +52,8 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | DEPOSIT-OPTIONS | Ba cách đặt cọc: tiền mặt tại quầy, chuyển khoản tại quầy, về nhà chuyển khoản (tạo tài khoản khách trước, hạn giữ sảnh theo chính sách Admin) | ✅ Xong, đã lên database chính 04/12 14:39 (unit 319/319, e2e `deposit-options.js` + 6 bộ cũ) | 100% | 4 | 2026-12-04 | [DEPOSIT-OPTIONS.md](DEPOSIT-OPTIONS.md) |
 | ROLES-PAYMENT | Tách 4 vai trò (Admin, Kế toán, Quản lý, Khách hàng) và hoàn thiện luồng thanh toán: tất toán kế toán duyệt, vấn đề thanh toán, điều chỉnh khách xác nhận, Quản lý nhận/chuyển giao, đối soát SePay | 🔄 Test thủ công Luồng 1–9 xong trên database chính; còn cập nhật SRS/SDS, SePay thật, xoá dữ liệu test | 99% | 17 | 3 giờ 32 phút (code) | [ROLES-PAYMENT.md](ROLES-PAYMENT.md) |
 | MANUAL-CHROME-TEST | Test thủ công 9 luồng trên Chrome (database chính), báo cáo Excel ở `tools/e2e/chrome-devtools-report/`; luồng 1–3 xong (9+9+4 bước), phát hiện và sửa I-039, I-042 | 🔄 Đang làm | 40% | 2 | đang đo | [MANUAL-CHROME-TEST.md](MANUAL-CHROME-TEST.md) |
+| COORD-RULES | Admin cấu hình quy tắc sinh nhiệm vụ điều phối theo danh mục dịch vụ (thay fix cứng), yêu cầu qua Discord #sep-code 09/12 | ✅ Xong, đã migrate database chính 09/12 14:29 | 100% | 2 | 37 phút | [COORD-RULES.md](COORD-RULES.md) |
+| SUPPLIER-PAYMENT | Danh mục nhà cung cấp, chi phí trả nhà cung cấp theo dòng dịch vụ, lợi nhuận dự kiến (bỏ đánh giá nhà cung cấp khỏi scope); mở rộng: gắn nhà cung cấp mặc định vào danh mục dịch vụ (CATALOG-SUPPLIER-LINK) | ⚠️ Xong code, đã migrate database chính, chưa test thật | 90% | 2 | 1 giờ | [SUPPLIER-PAYMENT.md](SUPPLIER-PAYMENT.md) |
 
 **Tổng ước lượng phần được giao:** 9.5 PD. C-09 làm thêm, không tính vào tổng.
 

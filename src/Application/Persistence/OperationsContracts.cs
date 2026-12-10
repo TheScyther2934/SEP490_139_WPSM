@@ -54,11 +54,18 @@ public interface IDayOfRepository
 }
 
 // ── Resource calendar (UC-25, UC-26, SDS III.2.2) ──────────────────────────
-public sealed record ResourceView(int ResourceId, string Name, string Type, int TotalQuantity);
+public sealed record ResourceView(int ResourceId, string Name, string Type, int TotalQuantity, string Status, string? StatusNote);
 public sealed record AllocationView(int AllocationId, int ResourceId, string ResourceName, string ResourceType, string ProjectCode, string Hall,
-    DateTime StartTime, DateTime EndTime, int Quantity, string Status, string? ExceptionStatus, bool Mine);
-public sealed record HallBookingView(string ProjectCode, string Hall, string Slot, DateOnly EventDate, string Status, bool Mine);
-public sealed record OpResourceCalendarView(IReadOnlyList<ResourceView> Resources, IReadOnlyList<HallBookingView> Bookings, IReadOnlyList<AllocationView> Allocations);
+    DateTime StartTime, DateTime EndTime, int Quantity, string Status, string? ExceptionStatus, bool Mine, string CoupleName);
+public sealed record HallBookingView(string ProjectCode, string CoupleName, int HallId, string Hall, int SlotId, string Slot, DateOnly EventDate, string Status, bool Mine);
+/// <summary>One resource on one day of the visible period: how much is committed/pending that day, and whether it is over
+/// capacity (GBR-09). Drives the red/amber cells of the resource grid (M-21).</summary>
+public sealed record ResourceDayUsageView(DateOnly Date, int ReservedQuantity, int ApprovedQuantity, int PendingQuantity, bool HasConflict,
+    IReadOnlyList<AllocationView> Allocations);
+/// <summary>A shared resource with its daily usage across the visible period (M-21 resource grid, "lane").</summary>
+public sealed record ResourceLaneView(int ResourceId, string Name, string Type, int TotalQuantity, IReadOnlyList<ResourceDayUsageView> Usages);
+public sealed record OpResourceCalendarView(IReadOnlyList<ResourceView> Resources, IReadOnlyList<HallBookingView> Bookings, IReadOnlyList<AllocationView> Allocations,
+    IReadOnlyList<ResourceLaneView> Lanes);
 public sealed record ConflictView(string ProjectCode, DateTime StartTime, DateTime EndTime, int Quantity);
 public sealed record AllocationCommand(int ResourceId, string ProjectCode, DateTime StartTime, DateTime EndTime, int Quantity);
 public sealed record AllocationResult(AllocationView? Allocation, string? Message, ResourceView? Resource, IReadOnlyList<ConflictView> Conflicts);

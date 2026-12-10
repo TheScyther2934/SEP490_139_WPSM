@@ -60,7 +60,7 @@ export default function ResourceGrid({ lanes, days, view, onlyConflicts, onOpenU
                 <TableRow key={lane.resourceId} hover>
                   <TableCell>
                     <Typography variant="body2" fontWeight={600}>{lane.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">{lane.typeLabel}</Typography>
+                    <Typography variant="caption" color="text.secondary">{lane.type}</Typography>
                   </TableCell>
                   <TableCell align="center"><Typography variant="body2" fontWeight={600}>{lane.totalQuantity}</Typography></TableCell>
                   {days.map((day) => {

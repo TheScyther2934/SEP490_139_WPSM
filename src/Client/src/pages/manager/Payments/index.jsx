@@ -254,7 +254,7 @@ export default function ManagerPayments() {
                               </Button>
                             ) : (
                               <Typography variant="caption" color="text.secondary">
-                                {m.status === "Paid" ? "Chưa có file" : "Chưa phát hành"}
+                                {m.status === "Paid" ? "Chưa có file" : m.status === "Due" ? "Chưa thu tiền" : "Chưa phát hành"}
                               </Typography>
                             )}
                           </TableCell>

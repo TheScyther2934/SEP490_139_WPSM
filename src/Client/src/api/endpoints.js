@@ -106,6 +106,8 @@ export const ENDPOINTS = {
     package: (id) => `/admin/packages/${id}`,
     serviceCategories: "/admin/service-categories",
     serviceCategory: (code) => `/admin/service-categories/${encodeURIComponent(code)}`,
+    coordinationTaskRules: "/admin/coordination-task-rules",
+    coordinationTaskRule: (id) => `/admin/coordination-task-rules/${id}`,
   },
   overdueAlerts: "/overdue-alerts",
   manager: {

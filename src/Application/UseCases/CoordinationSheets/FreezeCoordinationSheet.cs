@@ -35,6 +35,7 @@ public sealed class FreezeCoordinationSheet(ICoordinationSheetStore store, IBeoR
         if (state is null) return null;
 
         var decision = CoordinationSheetPolicy.Freeze(state.Event.Status, state.LatestVersion, state.LatestStatus);
+        if (decision.AlreadyFrozen) return await sheets.GetBeoAsync(projectCode, managerId, cancellationToken);
         var text = string.IsNullOrWhiteSpace(notes) ? decision.DefaultNotes : notes.Trim();
 
         await store.StageFrozenAsync(state, decision, managerId, text, DateTime.UtcNow, cancellationToken);
