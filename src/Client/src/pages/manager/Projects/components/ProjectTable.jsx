@@ -13,12 +13,13 @@ export default function ProjectTable({ projects, page, rowsPerPage, onPageChange
           <TableHead>
             <TableRow>
               <TableCell>Mã sự kiện</TableCell><TableCell>Khách hàng</TableCell><TableCell>Sảnh</TableCell><TableCell align="center">Ca</TableCell>
-              <TableCell>Ngày tổ chức</TableCell><TableCell align="center">Đếm ngược</TableCell><TableCell align="center">Trạng thái</TableCell><TableCell />
+              <TableCell>Ngày tổ chức</TableCell><TableCell align="center">Đếm ngược</TableCell><TableCell align="center">Tài nguyên</TableCell>
+              <TableCell align="center">Trạng thái</TableCell><TableCell />
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.length === 0 ? (
-              <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4 }}>Không có sự kiện nào khớp với bộ lọc hiện tại.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9} align="center" sx={{ py: 4 }}>Không có sự kiện nào khớp với bộ lọc hiện tại.</TableCell></TableRow>
             ) : rows.map((p) => (
               <TableRow key={p.id} hover>
                 <TableCell><Typography fontWeight={600} color="primary">{p.id}</Typography></TableCell>
@@ -28,6 +29,9 @@ export default function ProjectTable({ projects, page, rowsPerPage, onPageChange
                 <TableCell>{dateVi(p.eventDate)}</TableCell>
                 <TableCell align="center">
                   <Chip size="small" label={countdownLabel(p.eventDate)} color={daysUntil(p.eventDate) === 0 ? "warning" : "default"} variant="outlined" />
+                </TableCell>
+                <TableCell align="center">
+                  <Chip size="small" variant={p.pendingResourceCount ? "filled" : "outlined"} color={p.pendingResourceCount ? "warning" : "default"} label={p.resourceCount || 0} />
                 </TableCell>
                 <TableCell align="center"><StatusChip kind="project" status={p.status} /></TableCell>
                 <TableCell align="right"><Button size="small" variant="outlined" component={RouterLink} to={PATHS.manager.project(p.id)}>Mở</Button></TableCell>

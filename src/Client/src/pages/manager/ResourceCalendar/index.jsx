@@ -100,12 +100,22 @@ export default function ResourceCalendar() {
   const save = async (body) => {
     const result = await run(() => (editing.allocationId ? resourceService.update(editing.allocationId, body) : resourceService.allocate(body)));
     if (!result) return;
+    if (result.existing) {
+      if (result.existing.exceptionStatus === "Pending" || result.existing.status === "PendingException") { setConflict(result); return; }
+      open({ ...result.existing });
+      return;
+    }
     if (!result.allocation) { setConflict(result); return; }
     setEditing(null);
     calendar.reload();
   };
   const requestException = async (body) => {
     const result = await run(() => resourceService.requestException(body), "Đã gửi yêu cầu ngoại lệ tới Admin.");
+    if (result?.existing) {
+      if (result.existing.exceptionStatus === "Pending" || result.existing.status === "PendingException") { setConflict(result); return; }
+      open({ ...result.existing });
+      return;
+    }
     if (result?.allocation) navigate(PATHS.manager.conflict(result.allocation.allocationId));
   };
   const release = async () => {
@@ -116,8 +126,6 @@ export default function ResourceCalendar() {
       reporting.broken ? `Đã báo hỏng ${reporting.name}.` : `Đã báo ${reporting.name} sửa xong.`);
     if (ok) { setReporting(null); calendar.reload(); }
   };
-  const activeProjects = projects.filter((p) => ["Adjusting", "Locked"].includes(p.status));
-
   return (
     <>
       <PageHeader code="M-21" title="Lịch tài nguyên"
@@ -135,7 +143,7 @@ export default function ResourceCalendar() {
               <Stack spacing={2}>
                 <HallGrid halls={visibleHalls} bookings={bookings} days={days} view={view}
                   onSelectProject={(booking) => open({ projectCode: booking.projectCode })} />
-                <ResourceGrid lanes={lanes} days={days} view={view} onlyConflicts={onlyConflicts}
+                <ResourceGrid lanes={lanes} days={days} view={view} onlyConflicts={onlyConflicts} hallFiltered={!!hallId}
                   onOpenUsage={(lane, date) => setUsage({ lane, date })} />
               </Stack>
             )}
@@ -145,15 +153,11 @@ export default function ResourceCalendar() {
         )}
       </DataState>
       <UsageDialog open={!!usage} lane={usage?.lane} date={usage?.date} onClose={() => setUsage(null)}
-        onAllocate={() => open({
-          resourceId: usage.lane.resourceId,
-          // AllocationDialog's toLocalInput expects a real UTC timestamp like the API sends, not a naive local string
-          // (it would otherwise shift the displayed time by the browser's timezone offset a second time).
-          startTime: new Date(`${usage.date}T08:00:00`).toISOString(), endTime: new Date(`${usage.date}T17:00:00`).toISOString(),
-        })}
+        onAllocate={() => open({ resourceId: usage.lane.resourceId })}
         onEdit={(a) => open({ ...a })} onRelease={setReleasing} />
-      <AllocationDialog open={!!editing} resources={calendar.data?.resources ?? []} projects={activeProjects} initial={editing} conflict={conflict}
-        busy={busy} onClose={() => setEditing(null)} onSave={save} onRequestException={requestException} />
+      <AllocationDialog open={!!editing} resources={calendar.data?.resources ?? []} projects={projects} initial={editing} conflict={conflict}
+        busy={busy} onClose={() => setEditing(null)} onSave={save} onRequestException={requestException}
+        onEditExisting={(allocation) => open({ ...allocation })} />
       <TextDialog open={!!releasing} title="Giải phóng tài nguyên" busy={busy} confirmText="Giải phóng" color="error"
         description={releasing && `${releasing.resourceName} của ${releasing.projectCode} sẽ được trả lại.`} onClose={() => setReleasing(null)} onConfirm={release} />
       <TextDialog open={!!reporting} title={reporting?.broken ? "Báo hỏng tài nguyên" : "Báo tài nguyên đã sửa xong"} busy={busy}

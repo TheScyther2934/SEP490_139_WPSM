@@ -1,22 +1,29 @@
 import { Box, Card, CardContent, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import { weekdayVi } from "../../../../utils/format";
+import { slotText, weekdayVi } from "../../../../utils/format";
 
 const dayLabel = (day) => `${weekdayVi(day)} ${day.slice(8, 10)}/${day.slice(5, 7)}`;
+const committedOf = (usage) => usage.reservedQuantity + usage.approvedQuantity;
 
-const cellTone = (usage, total) => {
+// Green = within capacity, including a slot exactly full (4/4) — only a pending request needs attention. Amber = someone
+// waits for the Admin. Red = two concurrent allocations exceed the pool (GBR-09).
+const cellTone = (usage) => {
   if (!usage) return { bgcolor: "transparent", color: "text.secondary" };
-  const committed = usage.reservedQuantity + usage.approvedQuantity;
   if (usage.hasConflict) return { bgcolor: "rgba(186, 26, 26, 0.10)", color: "error.dark" };
   if (usage.pendingQuantity > 0) return { bgcolor: "rgba(245, 158, 11, 0.14)", color: "warning.dark" };
-  if (committed === 0) return { bgcolor: "transparent", color: "text.secondary" };
-  if (committed >= total) return { bgcolor: "rgba(245, 158, 11, 0.14)", color: "warning.dark" };
+  if (usage.peakQuantity === 0) return { bgcolor: "transparent", color: "text.secondary" };
   return { bgcolor: "rgba(21, 128, 61, 0.08)", color: "success.dark" };
 };
 
-// Lưới 2: shared resources × days. Each cell shows committed quantity / total capacity for that day;
-// red cells are over capacity, amber cells are waiting for the Admin decision.
-export default function ResourceGrid({ lanes, days, view, onlyConflicts, onOpenUsage }) {
+const cellTooltip = (usage, lane) => {
+  if (!usage || (usage.slots ?? []).length === 0) return "Chưa phân bổ";
+  const slots = (usage.slots ?? []).map((slot) => `${slotText(slot.slotName)} ${slot.peakQuantity}/${lane.totalQuantity}`).join(" · ");
+  return `${slots} · Cao nhất ${usage.peakQuantity}/${lane.totalQuantity}${usage.pendingQuantity ? ` · Chờ ${usage.pendingQuantity}` : ""}`;
+};
+
+// Lưới 2: shared resources × days, each cell split by slot. The capacity is a per-instant rule (GBR-09), so a day is over
+// capacity only when the peak held at the same time exceeds the total; the day total is never used as the capacity number.
+export default function ResourceGrid({ lanes, days, view, onlyConflicts, hallFiltered, onOpenUsage }) {
   const visible = onlyConflicts ? lanes.filter((lane) => lane.usages.some((usage) => usage.hasConflict)) : lanes;
 
   return (
@@ -26,8 +33,13 @@ export default function ResourceGrid({ lanes, days, view, onlyConflicts, onOpenU
           <Box>
             <Typography variant="h6">Lưới 2: Phân bổ tài nguyên dùng chung &amp; nhân sự kỹ thuật</Typography>
             <Typography variant="body2" color="text.secondary">
-              Số đã giữ / tổng công suất mỗi ngày · bấm vào ô để xem phân bổ hoặc xử lý xung đột
+              Số đã giữ theo ca / tổng công suất mỗi ngày · bấm vào ô để xem phân bổ hoặc xử lý xung đột
             </Typography>
+            {hallFiltered && (
+              <Typography variant="caption" color="text.secondary">
+                Lưới 1 đang lọc theo sảnh; Lưới 2 vẫn tính toàn bộ sảnh vì tài nguyên dùng chung.
+              </Typography>
+            )}
           </Box>
           <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
@@ -46,7 +58,7 @@ export default function ResourceGrid({ lanes, days, view, onlyConflicts, onOpenU
               <TableRow>
                 <TableCell sx={{ minWidth: 220 }}>Tài nguyên dùng chung</TableCell>
                 <TableCell align="center" sx={{ minWidth: 60 }}>Tổng</TableCell>
-                {days.map((day) => <TableCell key={day} align="center" sx={{ minWidth: view === "day" ? 240 : 92 }}>{dayLabel(day)}</TableCell>)}
+                {days.map((day) => <TableCell key={day} align="center" sx={{ minWidth: view === "day" ? 240 : 96 }}>{dayLabel(day)}</TableCell>)}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -65,24 +77,30 @@ export default function ResourceGrid({ lanes, days, view, onlyConflicts, onOpenU
                   <TableCell align="center"><Typography variant="body2" fontWeight={600}>{lane.totalQuantity}</Typography></TableCell>
                   {days.map((day) => {
                     const usage = lane.usages.find((entry) => entry.date === day);
-                    const committed = usage ? usage.reservedQuantity + usage.approvedQuantity : 0;
-                    const tone = cellTone(usage, lane.totalQuantity);
+                    const tone = cellTone(usage);
                     return (
                       <TableCell key={day} align="center" sx={{ p: 0.5 }}>
-                        <Tooltip title={usage ? `${usage.allocations.length} phân bổ · Đã giữ ${committed} · Chờ ${usage.pendingQuantity} · Còn lại ${Math.max(0, lane.totalQuantity - committed)}` : "Chưa phân bổ"}>
+                        <Tooltip title={cellTooltip(usage, lane)}>
                           <Box role="button" tabIndex={0} onClick={() => onOpenUsage(lane, day)}
                             onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onOpenUsage(lane, day); }}
                             sx={{
-                              cursor: "pointer", borderRadius: 1.5, px: 0.5, py: 0.75, border: 1, borderColor: usage?.hasConflict ? "error.light" : "transparent",
+                              cursor: "pointer", borderRadius: 1.5, px: 0.5, py: 0.5, border: 1, borderColor: usage?.hasConflict ? "error.light" : "transparent",
                               ...tone, "&:hover": { outline: "1px solid", outlineColor: "primary.main" },
                             }}>
-                            <Stack direction="row" spacing={0.25} sx={{ justifyContent: "center", alignItems: "center" }}>
-                              {usage?.hasConflict && <WarningAmberIcon sx={{ fontSize: 14 }} />}
-                              <Typography variant="caption" fontWeight={600}>{committed}/{lane.totalQuantity}</Typography>
+                            <Stack spacing={0.25} sx={{ alignItems: "center" }}>
+                              {usage?.hasConflict && <WarningAmberIcon sx={{ fontSize: 13 }} />}
+                              {usage && (usage.slots ?? []).length > 0 ? (usage.slots ?? []).map((slot) => (
+                                <Typography key={slot.slotName} variant="caption" component="div" fontWeight={600}
+                                  color={slot.hasConflict ? "error.main" : "inherit"} sx={{ fontSize: 10, lineHeight: 1.25, whiteSpace: "nowrap" }}>
+                                  {slotText(slot.slotName)} {slot.peakQuantity}/{lane.totalQuantity}
+                                </Typography>
+                              )) : (
+                                <Typography variant="caption" fontWeight={600}>{usage ? committedOf(usage) : 0}/{lane.totalQuantity}</Typography>
+                              )}
+                              {usage?.pendingQuantity > 0 && (
+                                <Typography variant="caption" component="div" sx={{ fontSize: 10, lineHeight: 1.2 }}>+{usage.pendingQuantity} chờ</Typography>
+                              )}
                             </Stack>
-                            {usage?.pendingQuantity > 0 && (
-                              <Typography variant="caption" component="p" sx={{ fontSize: 10 }}>+{usage.pendingQuantity} chờ</Typography>
-                            )}
                           </Box>
                         </Tooltip>
                       </TableCell>
