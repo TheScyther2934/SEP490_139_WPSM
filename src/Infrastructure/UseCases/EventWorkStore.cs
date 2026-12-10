@@ -25,7 +25,8 @@ public sealed class EventWorkStore(WpsmDbContext db, IFileService files) : IEven
                 && (x.ManagerId == managerId || x.ProjectManagers.Any(pm => pm.ManagerId == managerId && pm.RemovedAt == null)), cancellationToken);
 
     public Task<WeddingProject?> GetEventWithServicesAsync(string projectCode, CancellationToken cancellationToken = default) =>
-        db.WeddingProjects.Include(x => x.SpecItems).FirstOrDefaultAsync(x => x.ProjectCode == projectCode, cancellationToken);
+        db.WeddingProjects.Include(x => x.SpecItems).Include(x => x.AddonContracts).ThenInclude(a => a.Items).AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.ProjectCode == projectCode, cancellationToken);
 
     public async Task<IReadOnlyDictionary<int, (string Name, bool Active)>> GetServicesAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default) =>
         (await db.ServiceCatalogItems.AsNoTracking().Where(x => ids.Contains(x.ItemId)).Select(x => new { x.ItemId, x.Name, x.Status }).ToListAsync(cancellationToken))
@@ -55,6 +56,7 @@ public sealed class EventWorkStore(WpsmDbContext db, IFileService files) : IEven
         await db.WeddingProjects.AsNoTracking().AsSplitQuery()
             .Include(p => p.Terms)
             .Include(p => p.SpecItems).ThenInclude(s => s.CatalogItem)
+            .Include(p => p.AddonContracts).ThenInclude(a => a.Items).ThenInclude(i => i.CatalogItem)
             .Include(p => p.SupplierEvidences)
             .Where(p => p.Status == EventStatus.Locked && p.EventDate >= todayVn)
             .ToListAsync(cancellationToken);

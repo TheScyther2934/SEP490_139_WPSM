@@ -85,7 +85,7 @@ export default function PaymentMilestonesTable({ milestones = [], onDownloadRece
                         </Button>
                       ) : (
                         <Typography variant="caption" color="text.secondary">
-                          {m.status === "Paid" ? "Chưa tải lên" : "Chưa phát hành"}
+                          {m.status === "Paid" ? "Chưa tải lên" : m.status === "Due" ? "Chưa thu tiền" : "Chưa phát hành"}
                         </Typography>
                       )}
                     </TableCell>

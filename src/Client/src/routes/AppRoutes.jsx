@@ -22,8 +22,11 @@ import AdminDashboard from "../pages/admin/Dashboard";
 import Catalog from "../pages/admin/Catalog";
 import Accounts from "../pages/admin/Accounts";
 import Halls from "../pages/admin/Halls";
+import Resources from "../pages/admin/Resources";
+import AdminSuppliers from "../pages/admin/Suppliers";
 import Packages from "../pages/admin/Packages";
 import ServiceCategories from "../pages/admin/ServiceCategories";
+import CoordinationTaskRules from "../pages/admin/CoordinationTaskRules";
 import PriceFrames from "../pages/admin/PriceFrames";
 import Policies from "../pages/admin/Policies";
 import Reports from "../pages/admin/Reports";
@@ -106,6 +109,7 @@ export default function AppRoutes() {
         <Route path="dashboard" element={<AdminDashboard />} />
         <Route path="catalog" element={<Catalog />} />
         <Route path="service-categories" element={<ServiceCategories />} />
+        <Route path="coordination-task-rules" element={<CoordinationTaskRules />} />
         <Route path="packages" element={<Packages />} />
         <Route path="price-frames" element={<PriceFrames />} />
         <Route path="policies" element={<Policies />} />
@@ -130,6 +134,8 @@ export default function AppRoutes() {
         <Route path="exception-requests" element={<ExceptionRequests />} />
         <Route path="accounts" element={<Accounts />} />
         <Route path="halls" element={<Halls />} />
+        <Route path="resources" element={<Resources />} />
+        <Route path="suppliers" element={<AdminSuppliers />} />
         <Route path="audit-logs" element={<AuditLogs />} />
         <Route path="payment-account" element={<PaymentAccount />} />
         <Route path="payment-logs" element={<PaymentLogs />} />
@@ -159,6 +165,10 @@ export default function AppRoutes() {
         </Route>
         <Route path="payment-account" element={<PaymentAccount />} />
         <Route path="payment-logs" element={<PaymentLogs />} />
+        <Route path="catalog" element={<Catalog />} />
+        <Route path="packages" element={<Packages />} />
+        <Route path="price-frames" element={<PriceFrames />} />
+        <Route path="halls" element={<Halls />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 

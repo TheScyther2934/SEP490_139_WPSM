@@ -17,7 +17,7 @@ public sealed class ResourceRepository(WpsmDbContext db) : IResourceRepository
         if (to < from) (from, to) = (to, from);
         if (to.DayNumber - from.DayNumber > 62) to = from.AddDays(62);
         var resources = await db.Resources.AsNoTracking().Where(x => type == null || type == "" || x.Type == type).OrderBy(x => x.Type).ThenBy(x => x.Name)
-            .Select(x => new ResourceView(x.ResourceId, x.Name, x.Type, x.TotalQuantity)).ToListAsync(cancellationToken);
+            .Select(x => new ResourceView(x.ResourceId, x.Name, x.Type, x.TotalQuantity, x.Status, x.StatusNote)).ToListAsync(cancellationToken);
         var bookings = await db.WeddingProjects.AsNoTracking().Where(x => x.EventDate >= from && x.EventDate <= to && x.Status != "Closed" && (hallId == null || x.HallId == hallId))
             .OrderBy(x => x.EventDate).ThenBy(x => x.Slot.StartTime)
             .Select(x => new HallBookingView(x.ProjectCode, x.Hall.Name, x.Slot.SlotName, x.EventDate, x.Status, (x.ManagerId == managerId || x.ProjectManagers.Any(pm => pm.ManagerId == managerId && pm.RemovedAt == null))))
@@ -54,7 +54,7 @@ public sealed class ResourceRepository(WpsmDbContext db) : IResourceRepository
             : [];
     }
 
-    private static ResourceView ToView(Resource x) => new(x.ResourceId, x.Name, x.Type, x.TotalQuantity);
+    private static ResourceView ToView(Resource x) => new(x.ResourceId, x.Name, x.Type, x.TotalQuantity, x.Status, x.StatusNote);
 
     public Task<AllocationView?> GetAllocationAsync(int managerId, int allocationId, CancellationToken cancellationToken = default) =>
         Project(db.ResourceAllocations.AsNoTracking().Where(x => x.AllocationId == allocationId && (x.Project.ManagerId == managerId || x.Project.ProjectManagers.Any(pm => pm.ManagerId == managerId && pm.RemovedAt == null))), managerId)

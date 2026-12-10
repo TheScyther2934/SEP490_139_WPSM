@@ -684,6 +684,61 @@ namespace Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Domain.Entities.CoordinationTaskRule", b =>
+                {
+                    b.Property<int>("RuleId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("RuleId"));
+
+                    b.Property<TimeOnly?>("AtTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("DayOffset")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("MinutesBeforeSlot")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("PerItem")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ProofRequired")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TaskName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("RuleId");
+
+                    b.HasIndex("Category");
+
+                    b.ToTable("CoordinationTaskRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CoordinationTaskRules_Department", "\"Department\" IN ('Kitchen','Service','Decor','Tech-MC')");
+
+                            t.HasCheckConstraint("CK_CoordinationTaskRules_SortOrder", "\"SortOrder\" BETWEEN 0 AND 99");
+
+                            t.HasCheckConstraint("CK_CoordinationTaskRules_Timing", "(\"DayOffset\" IS NOT NULL AND \"AtTime\" IS NOT NULL AND \"MinutesBeforeSlot\" IS NULL) OR (\"DayOffset\" IS NULL AND \"AtTime\" IS NULL AND \"MinutesBeforeSlot\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.DayOfTask", b =>
                 {
                     b.Property<int>("DayOfTaskId")
@@ -2026,6 +2081,13 @@ namespace Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("StatusNote")
+                        .HasColumnType("text");
+
                     b.Property<int>("TotalQuantity")
                         .HasColumnType("integer");
 
@@ -2223,12 +2285,17 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Active");
 
+                    b.Property<int?>("SupplierId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Unit")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("ItemId");
+
+                    b.HasIndex("SupplierId");
 
                     b.HasIndex(new[] { "Category", "Name" }, "UQ_Catalog_Category_Name")
                         .IsUnique();
@@ -2613,6 +2680,55 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("StoredFiles");
                 });
 
+            modelBuilder.Entity("Domain.Entities.Supplier", b =>
+                {
+                    b.Property<int>("SupplierId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SupplierId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<string>("ServiceType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Active");
+
+                    b.HasKey("SupplierId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.ToTable("Suppliers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Suppliers_Status", "\"Status\" IN ('Active', 'Inactive')");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.SupplierEvidence", b =>
                 {
                     b.Property<int>("EvidenceId")
@@ -2620,6 +2736,9 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("EvidenceId"));
+
+                    b.Property<int?>("AddonItemId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("EvidenceType")
                         .IsRequired()
@@ -2655,6 +2774,8 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.HasKey("EvidenceId");
 
+                    b.HasIndex("AddonItemId");
+
                     b.HasIndex("FileId");
 
                     b.HasIndex("ProjectId");
@@ -2664,6 +2785,98 @@ namespace Infrastructure.Persistence.Migrations
                     b.HasIndex("UploadedBy");
 
                     b.ToTable("SupplierEvidences", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Entities.SupplierPayment", b =>
+                {
+                    b.Property<int>("SupplierPaymentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SupplierPaymentId"));
+
+                    b.Property<int?>("AddonItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18, 2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("timestamp(0) without time zone")
+                        .HasDefaultValueSql("(now() at time zone 'utc')");
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateOnly?>("PaidDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReceiptContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ReceiptFileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("ReceiptFilePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("RecordedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SpecItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Due");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("SupplierPaymentId");
+
+                    b.HasIndex("AddonItemId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("RecordedBy");
+
+                    b.HasIndex("SpecItemId");
+
+                    b.HasIndex("SupplierId");
+
+                    b.HasIndex(new[] { "ProjectId" }, "IX_SupplierPayments_Project");
+
+                    b.ToTable("SupplierPayments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplierPayments_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_SupplierPayments_Line", "(\"SpecItemId\" IS NOT NULL) <> (\"AddonItemId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SupplierPayments_Paid", "\"Status\" <> 'Paid' OR (\"PaymentMethod\" IS NOT NULL AND \"PaidDate\" IS NOT NULL AND \"RecordedBy\" IS NOT NULL AND (\"PaymentMethod\" = 'Cash' OR \"ReceiptFilePath\" IS NOT NULL))");
+
+                            t.HasCheckConstraint("CK_SupplierPayments_Status", "\"Status\" IN ('Due', 'Paid')");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.SystemSetting", b =>
@@ -3053,6 +3266,15 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("Slot");
+                });
+
+            modelBuilder.Entity("Domain.Entities.CoordinationTaskRule", b =>
+                {
+                    b.HasOne("Domain.Entities.ServiceCategory", null)
+                        .WithMany()
+                        .HasForeignKey("Category")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Domain.Entities.DayOfTask", b =>
@@ -3468,6 +3690,12 @@ namespace Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("Category")
                         .IsRequired();
+
+                    b.HasOne("Domain.Entities.Supplier", "Supplier")
+                        .WithMany("CatalogItems")
+                        .HasForeignKey("SupplierId");
+
+                    b.Navigation("Supplier");
                 });
 
             modelBuilder.Entity("Domain.Entities.ServicePackage", b =>
@@ -3573,8 +3801,22 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("Domain.Entities.Supplier", b =>
+                {
+                    b.HasOne("Domain.Entities.User", "CreatedByNavigation")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .IsRequired();
+
+                    b.Navigation("CreatedByNavigation");
+                });
+
             modelBuilder.Entity("Domain.Entities.SupplierEvidence", b =>
                 {
+                    b.HasOne("Domain.Entities.AddonContractItem", "AddonItem")
+                        .WithMany()
+                        .HasForeignKey("AddonItemId");
+
                     b.HasOne("Domain.Entities.StoredFile", "File")
                         .WithMany()
                         .HasForeignKey("FileId")
@@ -3594,6 +3836,8 @@ namespace Infrastructure.Persistence.Migrations
                         .HasForeignKey("UploadedBy")
                         .IsRequired();
 
+                    b.Navigation("AddonItem");
+
                     b.Navigation("File");
 
                     b.Navigation("Project");
@@ -3601,6 +3845,48 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("SpecItem");
 
                     b.Navigation("UploadedByNavigation");
+                });
+
+            modelBuilder.Entity("Domain.Entities.SupplierPayment", b =>
+                {
+                    b.HasOne("Domain.Entities.AddonContractItem", "AddonItem")
+                        .WithMany()
+                        .HasForeignKey("AddonItemId");
+
+                    b.HasOne("Domain.Entities.User", "CreatedByNavigation")
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.WeddingProject", "Project")
+                        .WithMany("SupplierPayments")
+                        .HasForeignKey("ProjectId")
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", "RecordedByNavigation")
+                        .WithMany()
+                        .HasForeignKey("RecordedBy");
+
+                    b.HasOne("Domain.Entities.SpecItem", "SpecItem")
+                        .WithMany()
+                        .HasForeignKey("SpecItemId");
+
+                    b.HasOne("Domain.Entities.Supplier", "Supplier")
+                        .WithMany("Payments")
+                        .HasForeignKey("SupplierId")
+                        .IsRequired();
+
+                    b.Navigation("AddonItem");
+
+                    b.Navigation("CreatedByNavigation");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("RecordedByNavigation");
+
+                    b.Navigation("SpecItem");
+
+                    b.Navigation("Supplier");
                 });
 
             modelBuilder.Entity("Domain.Entities.UserSession", b =>
@@ -3725,6 +4011,13 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("WeddingProjects");
                 });
 
+            modelBuilder.Entity("Domain.Entities.Supplier", b =>
+                {
+                    b.Navigation("CatalogItems");
+
+                    b.Navigation("Payments");
+                });
+
             modelBuilder.Entity("Domain.Entities.User", b =>
                 {
                     b.Navigation("Beos");
@@ -3776,6 +4069,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.Navigation("StageNotes");
 
                     b.Navigation("SupplierEvidences");
+
+                    b.Navigation("SupplierPayments");
 
                     b.Navigation("Terms");
                 });

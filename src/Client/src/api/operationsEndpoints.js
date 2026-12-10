@@ -18,8 +18,13 @@ export const OPS = {
   allocation: (id) => `/resource-allocations/${id}`,
   allocationConflict: (id) => `/resource-allocations/${id}/conflict`,
   allocationException: "/resource-allocations/exception-requests",
+  reportResourceIssue: (resourceId) => `/resources/${resourceId}/report-issue`,
 
   catalogItem: (id) => `/catalog/${id}`,
   catalogStatus: (id) => `/catalog/${id}/status`,
   priceFrameHistory: (itemId) => `/price-frames/history/${itemId}`,
+
+  adminResources: "/admin/resources",
+  adminResource: (id) => `/admin/resources/${id}`,
+  adminResourceStatus: (id) => `/admin/resources/${id}/status`,
 };

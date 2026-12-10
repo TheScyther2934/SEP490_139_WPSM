@@ -13,9 +13,12 @@ public sealed class ConfigurationStore(WpsmDbContext db) : IConfigurationStore
         db.ServiceCatalogItems.AnyAsync(x => x.ItemId != exceptItemId && x.Category == category && x.Name == name, cancellationToken);
 
     public Task<ServiceCatalogItem?> GetCatalogItemAsync(int itemId, CancellationToken cancellationToken = default) =>
-        db.ServiceCatalogItems.FirstOrDefaultAsync(x => x.ItemId == itemId, cancellationToken);
+        db.ServiceCatalogItems.Include(x => x.Supplier).FirstOrDefaultAsync(x => x.ItemId == itemId, cancellationToken);
 
     public void Add(ServiceCatalogItem item) => db.ServiceCatalogItems.Add(item);
+
+    public Task<Supplier?> GetSupplierAsync(int supplierId, CancellationToken cancellationToken = default) =>
+        db.Suppliers.FirstOrDefaultAsync(x => x.SupplierId == supplierId, cancellationToken);
 
     public Task<PriceFrame?> GetPriceFrameAsync(int priceFrameId, CancellationToken cancellationToken = default) =>
         db.PriceFrames.Include(x => x.Item).FirstOrDefaultAsync(x => x.PriceFrameId == priceFrameId, cancellationToken);

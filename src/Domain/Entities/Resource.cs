@@ -13,5 +13,9 @@ public partial class Resource
 
     public int TotalQuantity { get; set; }
 
+    public string Status { get; set; } = null!;
+
+    public string? StatusNote { get; set; }
+
     public virtual ICollection<ResourceAllocation> ResourceAllocations { get; set; } = new List<ResourceAllocation>();
 }

@@ -56,7 +56,7 @@ internal static class AllocationSteps
         return ResourceAllocationPolicy.Shortage(resource.TotalQuantity, overlapping.Sum(x => x.Quantity), quantity) > 0 ? overlapping : [];
     }
 
-    public static ResourceView View(Resource resource) => new(resource.ResourceId, resource.Name, resource.Type, resource.TotalQuantity);
+    public static ResourceView View(Resource resource) => new(resource.ResourceId, resource.Name, resource.Type, resource.TotalQuantity, resource.Status, resource.StatusNote);
 
     /// <summary>MSG08: nothing is saved; the screen shows the clashing events.</summary>
     public static AllocationResult Conflict(Resource resource, IReadOnlyList<ConflictView> conflicts) =>
@@ -72,6 +72,8 @@ public sealed class AllocateResource(IResourceAllocationStore store, IResourceRe
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var (project, resource) = await AllocationSteps.LoadAsync(store, managerId, command, cancellationToken);
         if (project is null) return null;
+        // Only a brand new allocation is blocked by maintenance/retired; one already reserved keeps its place (RESOURCE-STATUS).
+        ResourceAllocationPolicy.EnsureActive(resource.Status);
         await store.LockResourceAsync(resource.ResourceId, cancellationToken);
         var start = command.StartTime.ToUniversalTime();
         var end = command.EndTime.ToUniversalTime();

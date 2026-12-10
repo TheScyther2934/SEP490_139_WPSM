@@ -12,7 +12,10 @@ import RuleIcon from "@mui/icons-material/Rule";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import HistoryIcon from "@mui/icons-material/History";
 import MeetingRoomIcon from "@mui/icons-material/MeetingRoom";
+import MenuBookIcon from "@mui/icons-material/MenuBook";
 import Inventory2Icon from "@mui/icons-material/Inventory2";
+import BuildIcon from "@mui/icons-material/Build";
+import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import LinkIcon from "@mui/icons-material/Link";
 import DescriptionIcon from "@mui/icons-material/Description";
@@ -28,9 +31,16 @@ const ITEMS = [
   { label: "Hợp đồng", icon: DescriptionIcon, to: A.contracts },
   { label: "Sự kiện", icon: FolderSharedIcon, to: A.projects },
   { label: "Sảnh tiệc", icon: MeetingRoomIcon, to: A.halls },
-  { label: "Bảng dịch vụ", icon: CategoryIcon, to: A.catalog },
-  { label: "Combo", icon: Inventory2Icon, to: A.packages },
-  { label: "Khung giá", icon: PriceChangeIcon, to: A.priceFrames },
+  { label: "Tài nguyên", icon: BuildIcon, to: A.resources },
+  { label: "Nhà cung cấp", icon: LocalShippingIcon, to: A.suppliers },
+  {
+    // Gộp các màn danh mục cho gọn, giống nhóm "Danh mục" ở menu Kế toán.
+    label: "Danh mục", icon: MenuBookIcon, children: [
+      { label: "Bảng dịch vụ", icon: CategoryIcon, to: A.catalog },
+      { label: "Combo", icon: Inventory2Icon, to: A.packages },
+      { label: "Khung giá", icon: PriceChangeIcon, to: A.priceFrames },
+    ],
+  },
   { label: "Chính sách", icon: GavelIcon, to: A.policies },
   { label: "Báo cáo", icon: AssessmentIcon, to: A.reports },
   {

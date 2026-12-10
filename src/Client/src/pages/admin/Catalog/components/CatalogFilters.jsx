@@ -5,11 +5,15 @@ import AddIcon from "@mui/icons-material/Add";
 import { Link as RouterLink } from "react-router-dom";
 import { PATHS } from "../../../../routes/paths";
 import { useServiceCategories } from "../../../../hooks/useServiceCategories";
+import { useIsAccountant } from "../../../../hooks/useOfficePaths";
 
 // Toolbar of A-02: search, category, status and the Add button (mockup). The search box keeps its own state and
 // pushes to the URL after a pause, so fast typing does not lose characters (L-18).
+// The Accountant only reads the catalog (ACC-CATALOG-ACCESS): no Add button, no category management link
+// (service-categories stays Admin-only).
 export default function CatalogFilters({ filters, onChange, onAdd }) {
   const CATEGORIES = useServiceCategories();
+  const readOnly = useIsAccountant();
   const [text, setText] = useState(filters.query);
   useEffect(() => {
     const value = text.trim() ? text : "";
@@ -32,8 +36,12 @@ export default function CatalogFilters({ filters, onChange, onAdd }) {
         <MenuItem value="inactive">Ngừng dùng</MenuItem>
       </TextField>
       <Box sx={{ flex: 1 }} />
-      <Button id="manageCategories" variant="outlined" component={RouterLink} to={PATHS.admin.serviceCategories} sx={{ py: 1 }}>Quản lý danh mục</Button>
-      <Button id="addCatalogItem" variant="contained" startIcon={<AddIcon />} onClick={onAdd} sx={{ px: 3, py: 1 }}>Thêm dịch vụ</Button>
+      {!readOnly && (
+        <>
+          <Button id="manageCategories" variant="outlined" component={RouterLink} to={PATHS.admin.serviceCategories} sx={{ py: 1 }}>Quản lý danh mục</Button>
+          <Button id="addCatalogItem" variant="contained" startIcon={<AddIcon />} onClick={onAdd} sx={{ px: 3, py: 1 }}>Thêm dịch vụ</Button>
+        </>
+      )}
     </Stack>
   );
 }

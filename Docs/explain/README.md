@@ -4,6 +4,11 @@ Mỗi chức năng có một file, viết theo `_TEMPLATE.md`.
 
 | Mã | Chức năng | File |
 |---|---|---|
+| SUPPLIER-PAYMENT | Danh mục nhà cung cấp, chi phí trả nhà cung cấp theo dòng dịch vụ, lợi nhuận dự kiến | [SUPPLIER-PAYMENT.md](SUPPLIER-PAYMENT.md) |
+| CATALOG-SUPPLIER-LINK | Gắn nhà cung cấp mặc định cho dịch vụ trong danh mục chuẩn | [CATALOG-SUPPLIER-LINK.md](CATALOG-SUPPLIER-LINK.md) |
+| HALLS-ACCOUNTANT-ACCESS | Bỏ cột "Sự kiện sắp tới" ở Quản lý sảnh tiệc; Kế toán xem được Sảnh tiệc (chỉ đọc) | [HALLS-ACCOUNTANT-ACCESS.md](HALLS-ACCOUNTANT-ACCESS.md) |
+| ACC-CATALOG-ACCESS | Cho Kế toán xem Catalog/Packages/PriceFrames | [ACC-CATALOG-ACCESS.md](ACC-CATALOG-ACCESS.md) |
+| RESOURCE-STATUS | Trạng thái thiết bị/tài nguyên + quản lý CRUD | [RESOURCE-STATUS.md](RESOURCE-STATUS.md) |
 | M-05 | Đặc tả và chốt baseline | [m05-specification-freeze.md](m05-specification-freeze.md) |
 | C-02 | Hợp đồng và đặc tả của khách | [c02-customer-baseline.md](c02-customer-baseline.md) |
 | C-09 | Phụ lục hợp đồng | [c09-contract-addendum.md](c09-contract-addendum.md) |
@@ -35,3 +40,4 @@ Mỗi chức năng có một file, viết theo `_TEMPLATE.md`.
 | DEPOSIT-OPTIONS | Ba cách đặt cọc: tiền mặt / chuyển khoản tại quầy (giữ sảnh đến hết ngày), về nhà chuyển khoản (ảnh hợp đồng lúc tạo phiếu, tài khoản khách ngay, giữ sảnh theo chính sách `DEPOSIT_TRANSFER_DAYS`, SePay báo tiền thì tự tạo sự kiện); đổi cách có lý do; nhắc trước 24 giờ; màn khách và thẻ Quản lý | [deposit-options.md](deposit-options.md) |
 | SEPAY-WEBHOOK | Webhook SePay: kiểm tra HMAC/API Key, chặn trùng, lưu giao dịch nguyên văn, khớp mã MSKDC vào phiếu (đủ tiền thì tự thanh toán, còn lại ghi vấn đề), SignalR đẩy sự kiện, IP thật qua ngrok (đang làm) | [sepay-webhook.md](sepay-webhook.md) |
 | ROLES-PAYMENT | Bốn vai trò Admin / Kế toán / Quản lý / Khách (bỏ Super Admin, khu `/accountant`, migration RolesSplit); phiếu tất toán MSKTT: Quản lý báo đã điều hành xong → Kế toán duyệt (gửi QR) hoặc trả lại → SePay khớp hoặc Kế toán thu tiền mặt → Đã tất toán; bỏ JOB-06 và việc Quản lý ghi tiền; vấn đề thanh toán; khách xác nhận điều chỉnh giai đoạn 2; Quản lý nhận sự kiện trong 24 giờ và bàn giao; đối soát SePay mỗi giờ | [roles-and-settlement.md](roles-and-settlement.md) |
+| COORD-RULES | Admin cấu hình quy tắc sinh nhiệm vụ điều phối theo danh mục dịch vụ (bảng `CoordinationTaskRules` thay `CoordinationPlan.Rules` viết cứng): tên, sinh theo từng dịch vụ hay chung danh mục, bộ phận, hạn (ngày trước + giờ hoặc phút trước giờ bắt đầu), cần minh chứng không; màn Admin CRUD, danh mục chưa có quy tắc không tự sinh | [coord-rules-admin-config.md](coord-rules-admin-config.md) |

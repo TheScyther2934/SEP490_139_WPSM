@@ -11,10 +11,13 @@ import { useAsync } from "../../../hooks/useAsync";
 import { configurationService } from "../../../services/configurationService";
 import { notify } from "../../../store/notifySlice";
 import { errorMessage } from "../../../utils/format";
+import { useIsAccountant } from "../../../hooks/useOfficePaths";
 
 // A-04 with the A-05 dialog and the price history (UC-38). A new version starts on the effective date; the list shows the version in force today.
+// The Accountant only reads this screen (ACC-CATALOG-ACCESS), including the price history; the Admin is the only one who sets a new price frame.
 export default function PriceFrames() {
   const dispatch = useDispatch();
+  const readOnly = useIsAccountant();
   const { data, loading, error, reload } = useAsync(() => configurationService.getPriceFrames());
   const [editing, setEditing] = useState(null);
   const [history, setHistory] = useState(null);
@@ -48,10 +51,10 @@ export default function PriceFrames() {
           </Typography>
         </Stack>
         <DataState loading={loading} error={error} onRetry={reload}>
-          {data && <PriceFrameTable frames={frames} onEdit={setEditing} onHistory={setHistory} />}
+          {data && <PriceFrameTable frames={frames} onEdit={setEditing} onHistory={setHistory} readOnly={readOnly} />}
         </DataState>
       </Card>
-      <PriceFrameDialog frame={editing} onClose={() => setEditing(null)} onSave={save} />
+      {!readOnly && <PriceFrameDialog frame={editing} onClose={() => setEditing(null)} onSave={save} />}
       <PriceHistoryDialog frame={history} onClose={() => setHistory(null)} />
     </>
   );

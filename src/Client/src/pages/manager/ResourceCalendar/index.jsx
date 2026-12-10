@@ -8,6 +8,7 @@ import TextDialog from "../../../components/TextDialog";
 import CalendarFilters from "./components/CalendarFilters";
 import { AllocationTable, BookingTable } from "./components/CalendarTables";
 import AllocationDialog from "./components/AllocationDialog";
+import ResourceStatusList from "./components/ResourceStatusList";
 import { useAsync } from "../../../hooks/useAsync";
 import { useAction } from "../../../hooks/useAction";
 import { resourceService } from "../../../services/operationsService";
@@ -38,6 +39,7 @@ export default function ResourceCalendar() {
   const [editing, setEditing] = useState(null);
   const [conflict, setConflict] = useState(null);
   const [releasing, setReleasing] = useState(null);
+  const [reporting, setReporting] = useState(null); // { resourceId, name, broken }
 
   const open = (initial) => { setConflict(null); setEditing(initial ?? {}); };
   const save = async (body) => {
@@ -54,6 +56,11 @@ export default function ResourceCalendar() {
   const release = async () => {
     if (await run(() => resourceService.release(releasing.allocationId), "Đã giải phóng tài nguyên.")) { setReleasing(null); calendar.reload(); }
   };
+  const reportIssue = async (note) => {
+    const ok = await run(() => resourceService.reportIssue(reporting.resourceId, reporting.broken, note),
+      reporting.broken ? `Đã báo hỏng ${reporting.name}.` : `Đã báo ${reporting.name} sửa xong.`);
+    if (ok) { setReporting(null); calendar.reload(); }
+  };
   const activeProjects = projects.filter((p) => ["Adjusting", "Locked"].includes(p.status));
 
   return (
@@ -65,6 +72,8 @@ export default function ResourceCalendar() {
         {calendar.data && (
           <>
             <BookingTable bookings={calendar.data.bookings} />
+            <ResourceStatusList resources={calendar.data.resources} busy={busy}
+              onReportIssue={(r, broken) => setReporting({ resourceId: r.resourceId, name: r.name, broken })} />
             <AllocationTable resources={calendar.data.resources} allocations={calendar.data.allocations}
               onEdit={(a) => open({ ...a })} onRelease={setReleasing} />
           </>
@@ -74,6 +83,12 @@ export default function ResourceCalendar() {
         busy={busy} onClose={() => setEditing(null)} onSave={save} onRequestException={requestException} />
       <TextDialog open={!!releasing} title="Giải phóng tài nguyên" busy={busy} confirmText="Giải phóng" color="error"
         description={releasing && `${releasing.resourceName} của ${releasing.projectCode} sẽ được trả lại.`} onClose={() => setReleasing(null)} onConfirm={release} />
+      <TextDialog open={!!reporting} title={reporting?.broken ? "Báo hỏng tài nguyên" : "Báo tài nguyên đã sửa xong"} busy={busy}
+        confirmText="Xác nhận" color={reporting?.broken ? "warning" : "success"} label="Ghi chú (không bắt buộc)" maxLength={300}
+        description={reporting && (reporting.broken
+          ? `${reporting.name} sẽ ẩn khỏi danh sách phân bổ mới cho đến khi được báo sửa xong. Các lượt phân bổ đã có vẫn giữ.`
+          : `${reporting.name} sẽ dùng được lại cho các lượt phân bổ mới.`)}
+        onClose={() => setReporting(null)} onConfirm={reportIssue} />
     </>
   );
 }

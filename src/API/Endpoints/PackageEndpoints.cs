@@ -21,8 +21,11 @@ public static class PackageEndpoints
         api.MapGet("/service-categories", async (ListServiceCategories useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(true, ct)))
             .RequireAuthorization();
 
+        // Full list including inactive: the Admin edits it, the Accountant only reads it (catalog/packages/price-frames are read-only for the Accountant).
+        var adminRead = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin", "Accountant"));
+        adminRead.MapGet("/packages", async (ListPackages useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(false, ct)));
+
         var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
-        admin.MapGet("/packages", async (ListPackages useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(false, ct)));
         admin.MapPost("/packages", async (PackageRequest request, SavePackage useCase, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var created = await useCase.HandleAsync(null, ToCommand(request), UserId(user), ct);

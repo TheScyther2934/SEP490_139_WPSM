@@ -127,6 +127,7 @@ public sealed class ComplaintRatingRepository(WpsmDbContext db) : IComplaintRati
 
         var isLocked = project.Ratings.Count > 0;
         var paidTotal = project.Payments.Where(p => p.Status == "Paid").Sum(p => p.Amount ?? 0m);
+        var confirmedAddonTotal = project.AddonContracts.Where(a => a.Status == "Confirmed").Sum(a => a.Items.Sum(i => i.Quantity * i.UnitPrice));
         var completedTasks = project.DayOfTasks.Count(t => t.Status == "Done");
         var openComplaints = project.Complaints.Count(c => c.Status != "Resolved");
 
@@ -139,7 +140,8 @@ public sealed class ComplaintRatingRepository(WpsmDbContext db) : IComplaintRati
             project.Status,
             !isLocked && PostEventPolicy.CanRate(project.Status),
             isLocked,
-            project.CurrentTotal,
+            // Same "hợp đồng + phát sinh đã xác nhận" total as /customer/payments (I-046): CurrentTotal alone excludes addons.
+            project.CurrentTotal + confirmedAddonTotal,
             paidTotal,
             completedTasks,
             project.DayOfTasks.Count,

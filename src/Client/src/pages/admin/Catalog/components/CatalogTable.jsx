@@ -3,7 +3,7 @@ import { money } from "../../../../utils/format";
 
 // A-02 rows with Edit and the active toggle; deactivated items stay in old specifications (UC-37).
 // The toggle stays the last button of the row (e2e clicks `[data-item] button:last-child`).
-export default function CatalogTable({ items, total, page, pages, pageSize, onPage, busy, onEdit, onToggle }) {
+export default function CatalogTable({ items, total, page, pages, pageSize, onPage, busy, onEdit, onToggle, readOnly }) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   return (
     <>
@@ -12,18 +12,22 @@ export default function CatalogTable({ items, total, page, pages, pageSize, onPa
           <TableHead>
             <TableRow>
               <TableCell sx={{ width: 64 }}>Mã</TableCell><TableCell>Tên dịch vụ</TableCell><TableCell>Danh mục</TableCell><TableCell>Đơn vị</TableCell>
-              <TableCell align="right">Giá mặc định</TableCell><TableCell align="right">Khung giá (hôm nay)</TableCell><TableCell align="center">Trạng thái</TableCell><TableCell align="right">Thao tác</TableCell>
+              <TableCell align="right">Giá mặc định</TableCell><TableCell align="right">Khung giá (hôm nay)</TableCell><TableCell align="center">Trạng thái</TableCell>
+              {!readOnly && <TableCell align="right">Thao tác</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
             {items.length === 0 ? (
-              <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4, color: "text.secondary" }}>Không có dịch vụ phù hợp.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={readOnly ? 7 : 8} align="center" sx={{ py: 4, color: "text.secondary" }}>Không có dịch vụ phù hợp.</TableCell></TableRow>
             ) : items.map((item) => (
               <TableRow key={item.id} hover data-item={item.id}>
                 <TableCell sx={{ color: "primary.main", fontWeight: 600 }}>{item.id}</TableCell>
                 <TableCell sx={{ fontWeight: 500 }}>
                   {item.name}
                   {item.requiresSupplier && <Chip size="small" variant="outlined" label="Cần nhà cung cấp" sx={{ ml: 1, height: 20, fontSize: 11 }} />}
+                  {item.supplierName && (
+                    <Chip size="small" color="info" variant="outlined" label={item.supplierName} sx={{ ml: 1, height: 20, fontSize: 11 }} />
+                  )}
                 </TableCell>
                 <TableCell>{item.category}</TableCell>
                 <TableCell>{item.unit}</TableCell>
@@ -35,12 +39,14 @@ export default function CatalogTable({ items, total, page, pages, pageSize, onPa
                   <Chip size="small" label={item.active ? "Đang dùng" : "Ngừng dùng"}
                     sx={item.active ? { bgcolor: "success.light", color: "success.main" } : { bgcolor: "#eceff3", color: "text.secondary" }} />
                 </TableCell>
-                <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                  <Button size="small" onClick={() => onEdit(item)}>Sửa</Button>
-                  <Button size="small" color={item.active ? "error" : "success"} disabled={busy} onClick={() => onToggle(item)}>
-                    {item.active ? "Ngừng dùng" : "Dùng lại"}
-                  </Button>
-                </TableCell>
+                {!readOnly && (
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    <Button size="small" onClick={() => onEdit(item)}>Sửa</Button>
+                    <Button size="small" color={item.active ? "error" : "success"} disabled={busy} onClick={() => onToggle(item)}>
+                      {item.active ? "Ngừng dùng" : "Dùng lại"}
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

@@ -1,3 +1,5 @@
+using Domain.Entities;
+
 namespace Domain.Rules;
 
 /// <summary>
@@ -34,6 +36,30 @@ public static class ResourceAllocationPolicy
     public static void EnsureWithinTotal(int quantity, int totalQuantity)
     {
         if (quantity > totalQuantity) throw new BusinessRuleException($"Số lượng vượt tổng số {totalQuantity} của tài nguyên.");
+    }
+
+    /// <summary>Only an Active resource takes a new allocation; one under maintenance or retired does not (RESOURCE-STATUS).
+    /// Allocations made before the status changed are not touched.</summary>
+    public static void EnsureActive(string resourceStatus)
+    {
+        if (resourceStatus != Resource.Active) throw new BusinessRuleException("Tài nguyên đang bảo trì hoặc đã loại bỏ, không thể phân bổ.");
+    }
+
+    /// <summary>Name, type and a positive total quantity (RESOURCE-STATUS Admin screen). Returns them trimmed.</summary>
+    public static (string Name, string Type, int Quantity) ValidateCatalog(string? name, string? type, int quantity)
+    {
+        var cleanName = (name ?? "").Trim();
+        var cleanType = (type ?? "").Trim();
+        if (cleanName.Length == 0) throw new BusinessRuleException("Trường Tên tài nguyên là bắt buộc.");
+        if (cleanType.Length == 0) throw new BusinessRuleException("Trường Loại tài nguyên là bắt buộc.");
+        if (quantity <= 0) throw new BusinessRuleException("Tổng số lượng phải là số nguyên dương.");
+        return (cleanName, cleanType, quantity);
+    }
+
+    public static void EnsureValidStatus(string status)
+    {
+        if (status is not (Resource.Active or Resource.Maintenance or Resource.Retired))
+            throw new BusinessRuleException("Trạng thái tài nguyên không hợp lệ.");
     }
 
     /// <summary>A settled or closed event no longer takes allocations.</summary>

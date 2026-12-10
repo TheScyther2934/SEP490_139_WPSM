@@ -5,9 +5,10 @@ import {
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { useServiceCategories } from "../../../../hooks/useServiceCategories";
+import { supplierCatalogService } from "../../../../services/supplierService";
 import { money, moneyInput } from "../../../../utils/format";
 
-const EMPTY = { name: "", category: "", unit: "", basePrice: "", active: true, requiresSupplier: false };
+const EMPTY = { name: "", category: "", unit: "", basePrice: "", active: true, requiresSupplier: false, supplierId: "" };
 
 // A-03 (add or edit). SRS 10.2: name ≤100 and unique per category (checked by the API), unit ≤20, price > 0.
 export function validateCatalogItem(item) {
@@ -41,9 +42,21 @@ export default function CatalogItemDialog({ open, initial, onClose, onSave }) {
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [suppliers, setSuppliers] = useState([]);
   useEffect(() => {
     if (!open) return;
-    setItem(initial ? { name: initial.name, category: initial.category, unit: initial.unit, basePrice: String(initial.basePrice), active: initial.active, requiresSupplier: !!initial.requiresSupplier } : EMPTY);
+    supplierCatalogService.list().then(setSuppliers).catch(() => setSuppliers([]));
+  }, [open]);
+  // A service linked to a supplier since turned off still shows that supplier.
+  const SUPPLIERS = initial?.supplierId && !suppliers.some((s) => s.id === initial.supplierId && s.status === "Active")
+    ? suppliers.filter((s) => s.status === "Active" || s.id === initial.supplierId)
+    : suppliers.filter((s) => s.status === "Active");
+  useEffect(() => {
+    if (!open) return;
+    setItem(initial
+      ? { name: initial.name, category: initial.category, unit: initial.unit, basePrice: String(initial.basePrice), active: initial.active,
+          requiresSupplier: !!initial.requiresSupplier, supplierId: initial.supplierId ?? "" }
+      : EMPTY);
     setErrors({});
     setServerError("");
     setConfirming(false);
@@ -62,7 +75,8 @@ export default function CatalogItemDialog({ open, initial, onClose, onSave }) {
       return;
     }
     setSaving(true);
-    const message = await onSave({ name: item.name.trim(), category: item.category, unit: item.unit.trim(), basePrice: moneyInput(item.basePrice), active: item.active, requiresSupplier: item.requiresSupplier });
+    const message = await onSave({ name: item.name.trim(), category: item.category, unit: item.unit.trim(), basePrice: moneyInput(item.basePrice), active: item.active,
+      requiresSupplier: item.requiresSupplier, supplierId: item.supplierId || null });
     setSaving(false);
     setServerError(message ?? "");
   };
@@ -109,6 +123,11 @@ export default function CatalogItemDialog({ open, initial, onClose, onSave }) {
           <FormControlLabel sx={{ gridColumn: "1 / -1" }}
             control={<Checkbox id="catalogRequiresSupplier" checked={item.requiresSupplier} onChange={(e) => setItem((v) => ({ ...v, requiresSupplier: e.target.checked }))} />}
             label="Cần nhà cung cấp bên ngoài (Manager phải tải minh chứng nhà cung cấp cho dịch vụ này)" />
+          <TextField id="catalogSupplier" select label="Nhà cung cấp" value={item.supplierId} onChange={set("supplierId")} sx={{ gridColumn: "1 / -1" }}
+            helperText="Nhà cung cấp mặc định của dịch vụ này (tùy chọn). Chỉ hiện nhà cung cấp đang hoạt động.">
+            <MenuItem value="">Không gắn nhà cung cấp</MenuItem>
+            {SUPPLIERS.map((s) => <MenuItem key={s.id} value={s.id}>{s.name} · {s.serviceType}</MenuItem>)}
+          </TextField>
         </Box>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           Tên trùng trong cùng danh mục sẽ bị từ chối. Dịch vụ ngừng dùng vẫn được giữ trong các đặc tả đã lập.

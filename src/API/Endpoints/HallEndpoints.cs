@@ -6,13 +6,15 @@ namespace API.Endpoints;
 public sealed record HallRequest(string Name, int MinCapacity, int MaxCapacity, decimal BasePrice, IReadOnlyList<string>? Slots);
 public sealed record HallStatusRequest(bool Active);
 
-// A-20 hall management (outside the SRS): Admin only. Managers keep reading active halls through GET /halls (M-03).
+// A-20 hall management (outside the SRS): the Admin edits, the Accountant only reads (same pattern as Catalog/Packages/
+// PriceFrames, ACC-CATALOG-ACCESS). Managers keep reading active halls through GET /halls (M-03).
 public static class HallEndpoints
 {
     public static RouteGroupBuilder MapHallEndpoints(this RouteGroupBuilder api)
     {
         var admin = api.MapGroup("/admin/halls").RequireAuthorization(policy => policy.RequireRole("Admin"));
-        admin.MapGet("", async (ListHalls useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(ct)));
+        var adminRead = api.MapGroup("/admin/halls").RequireAuthorization(policy => policy.RequireRole("Admin", "Accountant"));
+        adminRead.MapGet("", async (ListHalls useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(ct)));
         admin.MapPost("", async (HallRequest request, AddHall useCase, CancellationToken ct) =>
         {
             var created = await useCase.HandleAsync(ToCommand(request), ct);

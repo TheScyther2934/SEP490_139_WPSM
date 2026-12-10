@@ -22,6 +22,17 @@ public sealed class AddonContractStore(WpsmDbContext db) : IAddonContractStore
     public async Task<bool> AreCatalogItemsActiveAsync(IReadOnlyCollection<int> catalogItemIds, CancellationToken cancellationToken = default) =>
         await db.ServiceCatalogItems.CountAsync(c => catalogItemIds.Contains(c.ItemId) && c.Status == "Active", cancellationToken) == catalogItemIds.Count;
 
+    public async Task<IReadOnlyDictionary<int, (string Name, decimal? Min, decimal? Max)>> GetServicesWithFramesAsync(IReadOnlyCollection<int> catalogItemIds,
+        DateOnly todayVn, CancellationToken cancellationToken = default)
+    {
+        var names = await db.ServiceCatalogItems.AsNoTracking().Where(c => catalogItemIds.Contains(c.ItemId))
+            .Select(c => new { c.ItemId, c.Name }).ToDictionaryAsync(c => c.ItemId, c => c.Name, cancellationToken);
+        var frames = (await db.PriceFrames.AsNoTracking().Where(f => catalogItemIds.Contains(f.ItemId) && f.EffectiveFrom <= todayVn).ToListAsync(cancellationToken))
+            .GroupBy(f => f.ItemId).Select(g => g.OrderByDescending(f => f.EffectiveFrom).First())
+            .ToDictionary(f => f.ItemId, f => (f.MinPrice, f.MaxPrice));
+        return names.ToDictionary(n => n.Key, n => (n.Value, frames.TryGetValue(n.Key, out var f) ? f.MinPrice : (decimal?)null, frames.TryGetValue(n.Key, out var f2) ? f2.MaxPrice : (decimal?)null));
+    }
+
     public async Task<string> StageNewAsync(EventParty party, string title, string? note, IReadOnlyList<AddonLine> lines, int createdBy, DateTime now,
         CancellationToken cancellationToken = default)
     {

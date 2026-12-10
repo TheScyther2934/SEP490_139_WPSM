@@ -8,6 +8,7 @@ import OverviewTab from "./components/OverviewTab";
 import ContractTab from "./components/ContractTab";
 import PaymentsTab from "./components/PaymentsTab";
 import EvidenceTab from "./components/EvidenceTab";
+import SupplierPaymentsTab from "./components/SupplierPaymentsTab";
 import AuditLogTable from "../AuditLogs/components/AuditLogTable";
 import { useAsync } from "../../../hooks/useAsync";
 import { adminService } from "../../../services/adminService";
@@ -18,6 +19,7 @@ const TABS = [
   { key: "overview", label: "Tổng quan" },
   { key: "contract", label: "Hợp đồng & dịch vụ" },
   { key: "payments", label: "Thanh toán & hóa đơn" },
+  { key: "suppliers", label: "Nhà cung cấp" },
   { key: "evidence", label: "Dẫn chứng" },
   { key: "history", label: "Lịch sử thay đổi" },
 ];
@@ -55,6 +57,7 @@ export default function AdminProjectDetail() {
             {tab === "overview" && <OverviewTab project={data} onChanged={() => reload({ silent: true })} />}
             {tab === "contract" && <ContractTab project={data} />}
             {tab === "payments" && <PaymentsTab projectCode={data.projectCode} />}
+            {tab === "suppliers" && <SupplierPaymentsTab projectCode={data.projectCode} />}
             {tab === "evidence" && <EvidenceTab project={data} />}
             {tab === "history" && <AuditLogTable fixedFilters={{ projectCode: data.projectCode }} />}
           </>

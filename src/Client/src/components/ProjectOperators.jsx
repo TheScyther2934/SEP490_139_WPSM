@@ -109,7 +109,7 @@ function AddOperatorDialog({ projectCode, onClose, onAdded }) {
       <DialogTitle>Ủy quyền đồng điều hành {projectCode}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Manager được ủy quyền sẽ thấy sự kiện trong danh sách của mình và thao tác như người điều hành. Mọi thao tác đều được ghi vào nhật ký.
+          Manager được ủy quyền sẽ thấy sự kiện trong danh sách của mình, nhưng chỉ xem được, không thao tác (sửa, xác nhận, hủy...) — việc đó vẫn do người điều hành chính làm. Mọi thao tác đều được ghi vào nhật ký.
         </Typography>
         <DataState loading={candidates.loading} error={candidates.error} onRetry={candidates.reload}>
           {candidates.data?.length === 0 ? (

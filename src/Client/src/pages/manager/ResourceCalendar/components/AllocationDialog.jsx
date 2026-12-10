@@ -47,7 +47,9 @@ export default function AllocationDialog({ open, resources, projects, initial, c
         <Stack spacing={2} sx={{ pt: 1 }} id="allocationForm">
           <TextField select label="Tài nguyên" required value={form.resourceId ?? ""} onChange={(e) => set({ resourceId: e.target.value })}
             error={!!err("resourceId")} helperText={err("resourceId") ?? (resource ? `Tổng số: ${resource.totalQuantity}` : " ")} slotProps={{ htmlInput: { "data-field": "resource" } }}>
-            {resources.map((r) => <MenuItem key={r.resourceId} value={r.resourceId}>{r.type} · {r.name}</MenuItem>)}
+            {resources.filter((r) => r.status === "Active" || r.resourceId === Number(form.resourceId)).map((r) => (
+              <MenuItem key={r.resourceId} value={r.resourceId}>{r.type} · {r.name}{r.status !== "Active" ? " (đang bảo trì)" : ""}</MenuItem>
+            ))}
           </TextField>
           <TextField select label="Sự kiện" required value={form.projectCode ?? ""} onChange={(e) => set({ projectCode: e.target.value })} disabled={!!initial?.allocationId}
             error={!!err("projectCode")} helperText={err("projectCode") ?? "Sảnh lấy theo sự kiện."} slotProps={{ htmlInput: { "data-field": "project" } }}>

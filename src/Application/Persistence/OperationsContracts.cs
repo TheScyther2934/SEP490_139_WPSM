@@ -54,7 +54,7 @@ public interface IDayOfRepository
 }
 
 // ── Resource calendar (UC-25, UC-26, SDS III.2.2) ──────────────────────────
-public sealed record ResourceView(int ResourceId, string Name, string Type, int TotalQuantity);
+public sealed record ResourceView(int ResourceId, string Name, string Type, int TotalQuantity, string Status, string? StatusNote);
 public sealed record AllocationView(int AllocationId, int ResourceId, string ResourceName, string ResourceType, string ProjectCode, string Hall,
     DateTime StartTime, DateTime EndTime, int Quantity, string Status, string? ExceptionStatus, bool Mine);
 public sealed record HallBookingView(string ProjectCode, string Hall, string Slot, DateOnly EventDate, string Status, bool Mine);

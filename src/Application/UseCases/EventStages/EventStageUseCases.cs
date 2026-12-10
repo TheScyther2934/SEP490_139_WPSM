@@ -77,10 +77,17 @@ public sealed class AddSupplierEvidence(IEventWorkStore store, ISupplierEvidence
     public async Task<SupplierEvidenceView> HandleAsync(string projectCode, int userId, SupplierEvidenceCommand command, CancellationToken cancellationToken = default)
     {
         var project = await store.GetEventWithServicesAsync(projectCode, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy sự kiện.");
+        // A negative line id refers to an addon-contract item (same sentinel BeoRepository uses for addon lines), so the checklist
+        // can cover services added through a confirmed addon contract without a second id field (I-044).
+        int? specItemId = command.SpecItemId is int raw && raw > 0 ? raw : null;
+        int? addonItemId = command.SpecItemId is int raw2 && raw2 < 0 ? -raw2 : null;
+        var lineBelongsToEvent = command.SpecItemId is null
+            || (specItemId is int s && project.SpecItems.Any(x => x.SpecItemId == s))
+            || (addonItemId is int a && project.AddonContracts.Any(c => c.Status == AddonContractPolicy.Confirmed && c.Items.Any(i => i.AddonItemId == a)));
         var (supplier, note) = EventStagePolicy.ValidateEvidence(project.Status, command.SupplierName, command.EvidenceType,
-            command.SpecItemId is not int specId || project.SpecItems.Any(s => s.SpecItemId == specId), command.Note, command.Content is { Length: > 0 });
+            lineBelongsToEvent, command.Note, command.Content is { Length: > 0 });
         var fileId = await store.StoreSupplierFileAsync(project.ProjectId, command.FileName ?? "minh-chung", command.Content, userId, cancellationToken);
-        var evidence = SupplierEvidence.Attach(project.ProjectId, command.SpecItemId, supplier, command.EvidenceType, fileId, note, userId, DateTime.UtcNow);
+        var evidence = SupplierEvidence.Attach(project.ProjectId, specItemId, addonItemId, supplier, command.EvidenceType, fileId, note, userId, DateTime.UtcNow);
         store.Add(evidence);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return (await reads.GetBoardAsync(projectCode, cancellationToken))!.Evidences.Single(e => e.Id == evidence.EvidenceId);

@@ -85,7 +85,7 @@ public sealed record SpecificationLineView(
 /// <summary>RequiresSupplier: the event must carry a supplier evidence for this service (supplier tab, before settlement).</summary>
 /// <summary>A catalog service; MinPrice/MaxPrice is its price frame in force today (null when it has none).</summary>
 public sealed record CatalogItemView(string Id, string Name, string Category, string Unit, decimal BasePrice, bool Active, bool RequiresSupplier = false,
-    decimal? MinPrice = null, decimal? MaxPrice = null);
+    decimal? MinPrice = null, decimal? MaxPrice = null, int? SupplierId = null, string? SupplierName = null);
 public sealed record PriceFrameView(string Id, string ServiceName, string Variant, decimal MinPrice, decimal MaxPrice, string Currency, int CatalogItemId = 0,
     decimal? DefaultPrice = null);
 /// <summary>Event rules Admin can change (PolicyConfigs) plus the hotline shown to customers.</summary>
@@ -122,8 +122,8 @@ public sealed record CreatedProjectView(WeddingProjectView Project, string? Temp
 /// <summary>Stage 2 adjustment: the new service lines and the note explaining what the customer asked for (required).</summary>
 public sealed record SpecificationCommand(string Summary, int GuestCount, IReadOnlyList<SpecificationLineCommand>? Items = null, string? Note = null, string? NoteType = null);
 public sealed record SpecificationLineCommand(int CatalogItemId, string Description, int Quantity, decimal UnitPrice);
-/// <summary>RequiresSupplier null: keep the current value on edit, false on create.</summary>
-public sealed record CatalogItemCommand(string Name, string Category, string Unit, decimal BasePrice, bool Active, bool? RequiresSupplier = null);
+/// <summary>RequiresSupplier null: keep the current value on edit, false on create. SupplierId null: no linked supplier.</summary>
+public sealed record CatalogItemCommand(string Name, string Category, string Unit, decimal BasePrice, bool Active, bool? RequiresSupplier = null, int? SupplierId = null);
 public sealed record PriceFrameCommand(decimal MinPrice, decimal MaxPrice, DateOnly? EffectiveFrom = null);
 public sealed record PolicyCommand(decimal DepositRatio, decimal MaxDecreaseRatio, int BookingMinDays, int BookingMaxDays,
     int LockDays, int SupplierDeadlineDays, int SettlementDueDays, string? Hotline = null, DateOnly? EffectiveFrom = null, int? DepositTransferDays = null);
