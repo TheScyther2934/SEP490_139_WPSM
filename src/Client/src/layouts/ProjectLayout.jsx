@@ -18,6 +18,7 @@ const TABS = [
   { label: "Phiếu điều phối", to: M.beo },
   { label: "Thanh toán", to: M.payments },
   { label: "Ngày cưới", to: M.dayOf },
+  { label: "Tài nguyên", to: M.resources },
   { label: "Khiếu nại", to: M.complaints },
 ];
 

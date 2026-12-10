@@ -9,7 +9,7 @@ using static API.Endpoints.EndpointHelpers;
 namespace API.Endpoints;
 
 public sealed record ReasonRequest(string? Reason);
-public sealed record AllocationRequest(int ResourceId, string ProjectCode, DateTime StartTime, DateTime EndTime, int Quantity, string? Note = null);
+public sealed record AllocationRequest(int ResourceId, string ProjectCode, int Quantity, string? Note = null);
 public sealed record CatalogStatusRequest(bool Active);
 public sealed record ResourceRequest(string? Name, string? Type, int TotalQuantity);
 public sealed record ResourceStatusRequest(string Status, string? Note);
@@ -100,6 +100,12 @@ public static class OperationsEndpoints
             var start = from ?? DateOnly.FromDateTime(DateTime.Today);
             return Results.Ok(await repo.GetCalendarAsync(UserId(user), start, to ?? start.AddDays(6), hallId, type, ct));
         });
+        // The shared resource catalog for the allocation picker (Manager).
+        manager.MapGet("/resources", async (IResourceRepository repo, CancellationToken ct) => Results.Ok(await repo.GetResourcesAsync(ct)));
+        // The event's active allocations: the allocation dialog's "already allocated" panel and the event's Tài nguyên tab.
+        // The /api/wpsm/projects/{code}/... filter checks GBR-12 before this handler.
+        manager.MapGet("/projects/{id}/resource-allocations", async (string id, IResourceRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
+            OkOrNotFound(await repo.GetEventAllocationsAsync(UserId(user), id, ct)));
         manager.MapPost("/resource-allocations", async (AllocationRequest request, AllocateResource useCase, ClaimsPrincipal user, CancellationToken ct) =>
             AllocationResult(await useCase.HandleAsync(UserId(user), ToCommand(request), ct)));
         manager.MapPut("/resource-allocations/{allocationId:int}", async (int allocationId, AllocationRequest request, UpdateResourceAllocation useCase, ClaimsPrincipal user, CancellationToken ct) =>
@@ -154,7 +160,7 @@ public static class OperationsEndpoints
         _ => Results.Ok(result)
     };
 
-    private static AllocationCommand ToCommand(AllocationRequest x) => new(x.ResourceId, x.ProjectCode ?? "", x.StartTime, x.EndTime, x.Quantity);
+    private static AllocationCommand ToCommand(AllocationRequest x) => new(x.ResourceId, x.ProjectCode ?? "", x.Quantity);
 
     private static DayOfBoardView? WithUrls(DayOfBoardView? board, PhotoLinks links) => board is null ? null : board with
     {

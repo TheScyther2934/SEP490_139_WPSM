@@ -12,7 +12,7 @@ namespace Infrastructure.UseCases;
 public sealed class ResourceAllocationStore(WpsmDbContext db) : IResourceAllocationStore
 {
     public Task<WeddingProject?> GetEventAsync(int managerId, string projectCode, CancellationToken cancellationToken = default) =>
-        db.WeddingProjects.FirstOrDefaultAsync(x => x.ProjectCode == projectCode
+        db.WeddingProjects.Include(x => x.Slot).FirstOrDefaultAsync(x => x.ProjectCode == projectCode
             && (x.ManagerId == managerId || x.ProjectManagers.Any(pm => pm.ManagerId == managerId && pm.RemovedAt == null)), cancellationToken);
 
     public Task<Resource?> GetResourceAsync(int resourceId, CancellationToken cancellationToken = default) =>
@@ -22,6 +22,11 @@ public sealed class ResourceAllocationStore(WpsmDbContext db) : IResourceAllocat
         db.ResourceAllocations.Include(x => x.Project).Include(x => x.Resource)
             .FirstOrDefaultAsync(x => x.AllocationId == allocationId
                 && (x.Project.ManagerId == managerId || x.Project.ProjectManagers.Any(pm => pm.ManagerId == managerId && pm.RemovedAt == null)), cancellationToken);
+
+    public Task<ResourceAllocation?> GetActiveAllocationAsync(int projectId, int resourceId, int? excludeAllocationId, CancellationToken cancellationToken = default) =>
+        db.ResourceAllocations.FirstOrDefaultAsync(x => x.ProjectId == projectId && x.ResourceId == resourceId
+            && x.Status != ResourceAllocationPolicy.Released
+            && (excludeAllocationId == null || x.AllocationId != excludeAllocationId), cancellationToken);
 
     public Task<bool> HasPendingExceptionAsync(int allocationId, CancellationToken cancellationToken = default) =>
         db.ExceptionRequests.AnyAsync(x => x.AllocationId == allocationId && x.Status == ExceptionRequest.Pending, cancellationToken);

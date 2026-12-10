@@ -56,19 +56,30 @@ public interface IDayOfRepository
 // ── Resource calendar (UC-25, UC-26, SDS III.2.2) ──────────────────────────
 public sealed record ResourceView(int ResourceId, string Name, string Type, int TotalQuantity, string Status, string? StatusNote);
 public sealed record AllocationView(int AllocationId, int ResourceId, string ResourceName, string ResourceType, string ProjectCode, string Hall,
-    DateTime StartTime, DateTime EndTime, int Quantity, string Status, string? ExceptionStatus, bool Mine, string CoupleName);
+    DateTime StartTime, DateTime EndTime, int Quantity, string Status, string? ExceptionStatus, bool Mine, string CoupleName, string SlotName);
 public sealed record HallBookingView(string ProjectCode, string CoupleName, int HallId, string Hall, int SlotId, string Slot, DateOnly EventDate, string Status, bool Mine);
-/// <summary>One resource on one day of the visible period: how much is committed/pending that day, and whether it is over
-/// capacity (GBR-09). Drives the red/amber cells of the resource grid (M-21).</summary>
-public sealed record ResourceDayUsageView(DateOnly Date, int ReservedQuantity, int ApprovedQuantity, int PendingQuantity, bool HasConflict,
-    IReadOnlyList<AllocationView> Allocations);
+/// <summary>One resource in one slot of one day (M-21 resource grid): how much the slot holds, how many allocations are still
+/// waiting for the Admin, and the peak quantity held at the same time (the capacity rule is per instant, not per day).</summary>
+public sealed record ResourceSlotUsageView(string SlotName, int ReservedQuantity, int ApprovedQuantity, int PendingQuantity, int PeakQuantity,
+    bool HasConflict);
+/// <summary>One resource on one day of the visible period: the day totals plus the per-slot breakdown that the grid shows, and
+/// whether any moment of the day is over capacity (GBR-09). Drives the red/amber cells of the resource grid (M-21).</summary>
+public sealed record ResourceDayUsageView(DateOnly Date, int ReservedQuantity, int ApprovedQuantity, int PendingQuantity, int PeakQuantity,
+    bool HasConflict, IReadOnlyList<AllocationView> Allocations, IReadOnlyList<ResourceSlotUsageView> Slots);
 /// <summary>A shared resource with its daily usage across the visible period (M-21 resource grid, "lane").</summary>
 public sealed record ResourceLaneView(int ResourceId, string Name, string Type, int TotalQuantity, IReadOnlyList<ResourceDayUsageView> Usages);
 public sealed record OpResourceCalendarView(IReadOnlyList<ResourceView> Resources, IReadOnlyList<HallBookingView> Bookings, IReadOnlyList<AllocationView> Allocations,
     IReadOnlyList<ResourceLaneView> Lanes);
 public sealed record ConflictView(string ProjectCode, DateTime StartTime, DateTime EndTime, int Quantity);
-public sealed record AllocationCommand(int ResourceId, string ProjectCode, DateTime StartTime, DateTime EndTime, int Quantity);
-public sealed record AllocationResult(AllocationView? Allocation, string? Message, ResourceView? Resource, IReadOnlyList<ConflictView> Conflicts);
+/// <summary>The allocation request; the time window is not chosen by the caller: every allocation of an event covers
+/// the event's slot on the event day (see AllocationSteps.Window).</summary>
+public sealed record AllocationCommand(int ResourceId, string ProjectCode, int Quantity);
+public sealed record AllocationResult(AllocationView? Allocation, string? Message, ResourceView? Resource, IReadOnlyList<ConflictView> Conflicts)
+{
+    /// <summary>When the event already holds this resource: the existing allocation, so the screen switches to editing it
+    /// instead of adding a second concurrent row for the same event and resource.</summary>
+    public AllocationView? Existing { get; init; }
+}
 
 public interface IResourceRepository
 {
@@ -76,6 +87,11 @@ public interface IResourceRepository
     Task<AllocationResult?> GetConflictAsync(int managerId, int allocationId, CancellationToken cancellationToken = default);
     /// <summary>One allocation of the caller's events; null otherwise. Writes go through Application/UseCases/Resources.</summary>
     Task<AllocationView?> GetAllocationAsync(int managerId, int allocationId, CancellationToken cancellationToken = default);
+    /// <summary>The event's active allocations (every status but Released), or null when the caller does not operate the event.
+    /// Used by the allocation dialog and the event's Tài nguyên tab (outside M-21's resource-first calendar).</summary>
+    Task<IReadOnlyList<AllocationView>?> GetEventAllocationsAsync(int managerId, string projectCode, CancellationToken cancellationToken = default);
+    /// <summary>The shared resource catalog a Manager can allocate from.</summary>
+    Task<IReadOnlyList<ResourceView>> GetResourcesAsync(CancellationToken cancellationToken = default);
 }
 
 // ── PDF (SDS I.1 QuestPDF) ─────────────────────────────────────────────────

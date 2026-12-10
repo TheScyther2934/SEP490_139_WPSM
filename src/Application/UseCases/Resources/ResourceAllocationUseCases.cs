@@ -9,11 +9,14 @@ namespace Application.UseCases.Resources;
 /// <summary>Data access for the resource allocation use cases; implemented in Infrastructure. Entities come back tracked.</summary>
 public interface IResourceAllocationStore
 {
-    /// <summary>The event when the caller operates it (primary or co-operator); null otherwise (GBR-12).</summary>
+    /// <summary>The event with its slot when the caller operates it (primary or co-operator); null otherwise (GBR-12).</summary>
     Task<WeddingProject?> GetEventAsync(int managerId, string projectCode, CancellationToken cancellationToken = default);
     Task<Resource?> GetResourceAsync(int resourceId, CancellationToken cancellationToken = default);
     /// <summary>The allocation with its event and resource, when the caller operates the event; null otherwise.</summary>
     Task<ResourceAllocation?> GetAllocationAsync(int managerId, int allocationId, CancellationToken cancellationToken = default);
+    /// <summary>The active allocation of a resource to an event (any status but Released); null when none. One row per
+    /// (event, resource) is enough: every allocation of the event covers the same slot window, so a second row always overlaps.</summary>
+    Task<ResourceAllocation?> GetActiveAllocationAsync(int projectId, int resourceId, int? excludeAllocationId, CancellationToken cancellationToken = default);
     Task<bool> HasPendingExceptionAsync(int allocationId, CancellationToken cancellationToken = default);
     /// <summary>
     /// Held until the transaction ends, so two operators cannot both pass the capacity check for the same resource (SDS III.2.2).
@@ -35,17 +38,29 @@ public interface IResourceAllocationStore
 /// <summary>Steps shared by the allocation use cases.</summary>
 internal static class AllocationSteps
 {
-    /// <summary>Checks the request (same order as before the move) and returns the event and the resource; event null when not the caller's.</summary>
+    /// <summary>Resolves the resource and the event (with its slot); event null when the caller does not operate it.</summary>
     public static async Task<(WeddingProject? Project, Resource Resource)> LoadAsync(IResourceAllocationStore store, int managerId, AllocationCommand command,
         CancellationToken cancellationToken)
     {
-        ResourceAllocationPolicy.ValidateRequest(command.Quantity, command.StartTime, command.EndTime);
         var resource = await store.GetResourceAsync(command.ResourceId, cancellationToken)
             ?? throw new BusinessRuleException("Trường Tài nguyên là bắt buộc.");
         ResourceAllocationPolicy.EnsureWithinTotal(command.Quantity, resource.TotalQuantity);
         var project = await store.GetEventAsync(managerId, command.ProjectCode, cancellationToken);
         if (project is not null) ResourceAllocationPolicy.EnsureEventOpen(project.Status);
         return (project, resource);
+    }
+
+    /// <summary>
+    /// The window every allocation of the event covers: the event's slot on the event day (M-21). The Manager chooses only the
+    /// resource and quantity, so an allocation can never fall outside the event; a slot ending after midnight ends the next day.
+    /// </summary>
+    public static (DateTime StartUtc, DateTime EndUtc) Window(WeddingProject project)
+    {
+        var slot = project.Slot ?? throw new BusinessRuleException("Sự kiện chưa có ca tiệc để phân bổ tài nguyên.");
+        var start = VietnamTime.ConvertVietnamToUtc(project.EventDate, slot.StartTime);
+        var end = VietnamTime.ConvertVietnamToUtc(project.EventDate, slot.EndTime);
+        if (end <= start) end = end.AddDays(1);
+        return (start, end);
     }
 
     /// <summary>The overlapping allocations when the request does not fit (GBR-09); empty when it fits.</summary>
@@ -57,6 +72,19 @@ internal static class AllocationSteps
     }
 
     public static ResourceView View(Resource resource) => new(resource.ResourceId, resource.Name, resource.Type, resource.TotalQuantity, resource.Status, resource.StatusNote);
+
+    /// <summary>The event already holds this resource; the screen switches to editing the existing allocation instead of
+    /// adding a second row for the same event and resource.</summary>
+    public static async Task<AllocationResult> AlreadyAllocatedAsync(IResourceRepository reads, int managerId, Resource resource, ResourceAllocation existing,
+        CancellationToken cancellationToken)
+    {
+        var view = await reads.GetAllocationAsync(managerId, existing.AllocationId, cancellationToken);
+        var pending = view?.ExceptionStatus == ExceptionRequest.Pending || existing.Status == ResourceAllocationPolicy.PendingException;
+        var message = pending
+            ? "Tài nguyên này đang chờ Admin duyệt cho sự kiện. Không thể thêm hoặc sửa; hãy giải phóng nếu cần."
+            : "Tài nguyên này đã được phân bổ cho sự kiện. Hãy cập nhật phân bổ hiện có.";
+        return new AllocationResult(null, message, View(resource), []) { Existing = view };
+    }
 
     /// <summary>MSG08: nothing is saved; the screen shows the clashing events.</summary>
     public static AllocationResult Conflict(Resource resource, IReadOnlyList<ConflictView> conflicts) =>
@@ -72,11 +100,13 @@ public sealed class AllocateResource(IResourceAllocationStore store, IResourceRe
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var (project, resource) = await AllocationSteps.LoadAsync(store, managerId, command, cancellationToken);
         if (project is null) return null;
+        var (start, end) = AllocationSteps.Window(project);
+        ResourceAllocationPolicy.ValidateRequest(command.Quantity, start, end);
         // Only a brand new allocation is blocked by maintenance/retired; one already reserved keeps its place (RESOURCE-STATUS).
         ResourceAllocationPolicy.EnsureActive(resource.Status);
         await store.LockResourceAsync(resource.ResourceId, cancellationToken);
-        var start = command.StartTime.ToUniversalTime();
-        var end = command.EndTime.ToUniversalTime();
+        var existing = await store.GetActiveAllocationAsync(project.ProjectId, resource.ResourceId, null, cancellationToken);
+        if (existing is not null) return await AllocationSteps.AlreadyAllocatedAsync(reads, managerId, resource, existing, cancellationToken);
         var conflicts = await AllocationSteps.ConflictsAsync(store, resource, start, end, command.Quantity, null, cancellationToken);
         if (conflicts.Count > 0) return AllocationSteps.Conflict(resource, conflicts);
 
@@ -100,9 +130,11 @@ public sealed class UpdateResourceAllocation(IResourceAllocationStore store, IRe
         // The event of an allocation never changes, whatever the request says.
         var (project, resource) = await AllocationSteps.LoadAsync(store, managerId, command with { ProjectCode = allocation.Project.ProjectCode }, cancellationToken);
         if (project is null) return null;
+        var (start, end) = AllocationSteps.Window(project);
+        ResourceAllocationPolicy.ValidateRequest(command.Quantity, start, end);
         await store.LockResourceAsync(resource.ResourceId, cancellationToken);
-        var start = command.StartTime.ToUniversalTime();
-        var end = command.EndTime.ToUniversalTime();
+        var existing = await store.GetActiveAllocationAsync(project.ProjectId, resource.ResourceId, allocationId, cancellationToken);
+        if (existing is not null) return await AllocationSteps.AlreadyAllocatedAsync(reads, managerId, resource, existing, cancellationToken);
         var conflicts = await AllocationSteps.ConflictsAsync(store, resource, start, end, command.Quantity, allocationId, cancellationToken);
         if (conflicts.Count > 0) return AllocationSteps.Conflict(resource, conflicts);
 
@@ -134,11 +166,15 @@ public sealed class RequestResourceException(IResourceAllocationStore store, IRe
 {
     public async Task<AllocationResult?> HandleAsync(int managerId, AllocationCommand command, string? note, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var cleanNote = ResourceAllocationPolicy.ValidateNote(note, "Ghi chú");
         var (project, resource) = await AllocationSteps.LoadAsync(store, managerId, command, cancellationToken);
         if (project is null) return null;
-        var start = command.StartTime.ToUniversalTime();
-        var end = command.EndTime.ToUniversalTime();
+        var (start, end) = AllocationSteps.Window(project);
+        ResourceAllocationPolicy.ValidateRequest(command.Quantity, start, end);
+        await store.LockResourceAsync(resource.ResourceId, cancellationToken);
+        var existing = await store.GetActiveAllocationAsync(project.ProjectId, resource.ResourceId, null, cancellationToken);
+        if (existing is not null) return await AllocationSteps.AlreadyAllocatedAsync(reads, managerId, resource, existing, cancellationToken);
         var conflicts = await AllocationSteps.ConflictsAsync(store, resource, start, end, command.Quantity, null, cancellationToken);
         if (conflicts.Count == 0) throw new BusinessRuleException("Không có xung đột, hãy phân bổ trực tiếp.");
 
@@ -146,6 +182,7 @@ public sealed class RequestResourceException(IResourceAllocationStore store, IRe
         store.Add(allocation);
         store.Add(ExceptionRequest.ForResourceConflict(await store.NextExceptionCodeAsync(cancellationToken), allocation, managerId, cleanNote, DateTime.UtcNow));
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new AllocationResult(await reads.GetAllocationAsync(managerId, allocation.AllocationId, cancellationToken),
             "Đã gửi yêu cầu ngoại lệ tới Admin.", AllocationSteps.View(resource), conflicts);
     }

@@ -55,6 +55,7 @@ import ManagerDashboard from "../pages/manager/Dashboard";
 import Projects from "../pages/manager/Projects";
 import CreateProject from "../pages/manager/CreateProject";
 import ProjectHub from "../pages/manager/ProjectHub";
+import ProjectResources from "../pages/manager/ProjectResources";
 import Addons from "../pages/manager/Addons";
 import Suppliers from "../pages/manager/Suppliers";
 import BookedEvent from "../pages/customer/BookedEvent";
@@ -187,6 +188,7 @@ export default function AppRoutes() {
           <Route path="payments" element={<ManagerPayments />} />
           <Route path="payments/settlement-receipt" element={<SettlementReceipt />} />
           <Route path="day-of" element={<DayOfBoard />} />
+          <Route path="resources" element={<ProjectResources />} />
           <Route path="complaints" element={<ManagerComplaints />} />
           <Route path="complaints/:complaintCode" element={<ComplaintDetail />} />
         </Route>

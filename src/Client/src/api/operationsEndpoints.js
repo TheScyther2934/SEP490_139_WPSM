@@ -14,6 +14,8 @@ export const OPS = {
   proofPhotos: (code) => `${project(code)}/proof-photos`,
 
   resourceCalendar: "/resources/calendar",
+  resources: "/resources",
+  eventAllocations: (code) => `${project(code)}/resource-allocations`,
   allocations: "/resource-allocations",
   allocation: (id) => `/resource-allocations/${id}`,
   allocationConflict: (id) => `/resource-allocations/${id}/conflict`,
