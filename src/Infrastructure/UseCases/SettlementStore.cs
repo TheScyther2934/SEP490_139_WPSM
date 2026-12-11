@@ -13,7 +13,7 @@ namespace Infrastructure.UseCases;
 public sealed class SettlementStore(WpsmDbContext db, IFileService files) : ISettlementStore
 {
     public Task<WeddingProject?> GetEventAsync(string projectCode, int userId, string role, CancellationToken cancellationToken = default) =>
-        ManagerPaymentRepository.ScopedProjects(db, projectCode, userId, role).FirstOrDefaultAsync(cancellationToken);
+        ManagerPaymentRepository.ScopedProjects(db, projectCode, userId, role).Include(p => p.AddonContracts).FirstOrDefaultAsync(cancellationToken);
 
     public Task<decimal> GetConfirmedAddonTotalAsync(int projectId, CancellationToken cancellationToken = default) =>
         EventFlowSupport.ConfirmedAddonTotalAsync(db, projectId, cancellationToken);

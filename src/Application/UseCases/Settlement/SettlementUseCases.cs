@@ -33,7 +33,8 @@ public interface ISettlementDocuments
 }
 
 /// <summary>Use case (M-12, Accountant): the settlement receipt when nothing is left to pay (no settlement request needed); the event becomes settled.</summary>
-public sealed class IssueSettlementReceipt(ISettlementStore store, ISettlementDocuments documents, IManagerPaymentRepository reads, IUnitOfWork unitOfWork)
+public sealed class IssueSettlementReceipt(ISettlementStore store, ISettlementDocuments documents, IManagerPaymentRepository reads, IEventMessages events,
+    IUnitOfWork unitOfWork)
 {
     public async Task<FinalSettlementReceiptView?> HandleAsync(string projectCode, int managerId, string role, CancellationToken cancellationToken = default)
     {
@@ -44,8 +45,13 @@ public sealed class IssueSettlementReceipt(ISettlementStore store, ISettlementDo
             SettlementPolicy.Outstanding(project.CurrentTotal, addonTotal, project.Payments.Select(p => (p.Status, p.Amount))));
 
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        var cancelledAddons = project.CancelPendingAddons(AddonContractPolicy.CancelledOnSettlementReason, DateTime.UtcNow);
         await documents.StoreSettlementReceiptAsync(project, managerId, cancellationToken);
         project.MarkSettled();
+        var party = new EventParty(project.ProjectId, project.ProjectCode, project.Status, project.EventDate,
+            project.CustomerId, project.Customer.FullName, project.Customer.Email);
+        foreach (var addon in cancelledAddons)
+            await events.AddonCancelledAsync(party, addon.AddonCode, addon.CancelReason!, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return await reads.GetSettlementReceiptAsync(projectCode, managerId, role, cancellationToken);

@@ -41,7 +41,7 @@ public sealed record CustomerEventView(string EventCode, string CoupleName, stri
     int CountdownDays, string Status, string StatusLabel, int CurrentStage, IReadOnlyList<EventStageView> Stages,
     decimal SignedValue, decimal CurrentTotal, decimal DepositAmount, decimal ConfirmedAddonTotal, bool CanAdjust, DateOnly LockDate,
     IReadOnlyList<SpecificationLineView> Services, IReadOnlyList<StageNoteView> Notes, IReadOnlyList<AddonContractView> Addons,
-    IReadOnlyList<OperatorContactView> Contacts, string Hotline, SettlementInvoiceView? Invoice);
+    IReadOnlyList<OperatorContactView> Contacts, string Hotline, SettlementInvoiceView? Invoice, bool HasOpenSettlementRequest = false);
 
 public sealed record CustomerEventRef(string EventCode, DateOnly EventDate, string Hall, string Status, string StatusLabel, bool CanAddAddon);
 public sealed record CustomerLookupView(int UserId, string FullName, string Email, string? Phone, IReadOnlyList<CustomerEventRef> Events);
@@ -51,8 +51,10 @@ public interface IEventFlowRepository
     Task<EventWorkspaceView?> GetWorkspaceAsync(string eventCode, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CustomerEventRef>> GetCustomerEventsAsync(int customerId, CancellationToken cancellationToken = default);
     Task<CustomerEventView?> GetCustomerEventAsync(int customerId, string? eventCode, CancellationToken cancellationToken = default);
-    /// <summary>Customers (with their events) for the "addon contract for an existing event" choice of the create form.</summary>
-    Task<IReadOnlyList<CustomerLookupView>> SearchCustomersAsync(string? query, int userId, string role, CancellationToken cancellationToken = default);
+    /// <summary>Customers (with their events) for the "addon contract for an existing event" choice of the create form.
+    /// <paramref name="onlyWithEvents"/> drops customers without any event the caller may see (the Manager's addon page).</summary>
+    Task<IReadOnlyList<CustomerLookupView>> SearchCustomersAsync(string? query, int userId, string role, bool onlyWithEvents,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IAddonContractRepository

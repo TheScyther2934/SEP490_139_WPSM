@@ -209,6 +209,36 @@ public sealed class ManagerPaymentRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ReportDone_RefusedWhileAnAddonIsStillWaitingForTheCustomer()
+    {
+        _db.AddonContracts.Add(new AddonContract
+        {
+            AddonId = 2, AddonCode = "PS-2", ProjectId = _project.ProjectId, Title = "Thêm bàn", Status = "PendingCustomer",
+            CreatedBy = _manager.UserId, CreatedAt = DateTime.UtcNow
+        });
+        _db.SaveChanges();
+        EventHeld();
+
+        var message = (await Assert.ThrowsAsync<BusinessRuleException>(() => ReportDone(_manager.UserId))).Message;
+
+        Assert.Contains("phát sinh chưa được khách xác nhận", message);
+        Assert.Empty(_db.PaymentRequests);
+    }
+
+    [Fact]
+    public async Task ReportDone_OpensTheSettlementRequestAndFreezesTheAddonsOfTheEvent()
+    {
+        EventHeld();
+        await ReportDone(_manager.UserId);
+
+        var project = await new ProjectRepository(_db, new ProjectReadModel(_db)).GetProjectAsync(_project.ProjectCode);
+
+        Assert.True(project!.HasOpenSettlementRequest);
+        Assert.False(project.CanAddAddon);
+        Assert.True(await new AddonContractStore(_db).HasOpenSettlementRequestAsync(_project.ProjectId));
+    }
+
+    [Fact]
     public async Task Return_NeedsAReason_ThenTheManagerReportsAgain()
     {
         EventHeld();

@@ -58,8 +58,8 @@ public static class EventFlowEndpoints
             await repo.GetFileAsync(id, evidenceId, ct) is { } file ? Results.File(file.Content, file.ContentType, file.FileName) : Results.NotFound());
 
         // The create form's "addon contract for an existing event" choice: find the customer, then pick one of their locked events.
-        api.MapGet("/customers/lookup", async (string? q, IEventFlowRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
-            Results.Ok(await repo.SearchCustomersAsync(q, UserId(user), user.FindFirstValue(ClaimTypes.Role) ?? "", ct)))
+        api.MapGet("/customers/lookup", async (string? q, bool? withEvents, IEventFlowRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
+            Results.Ok(await repo.SearchCustomersAsync(q, UserId(user), user.FindFirstValue(ClaimTypes.Role) ?? "", withEvents == true, ct)))
             .RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
 
         var customer = api.MapGroup("/customer").RequireAuthorization(policy => policy.RequireRole("Customer"));

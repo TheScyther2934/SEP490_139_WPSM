@@ -61,6 +61,10 @@ public sealed class ReportOperationsDone(ISettlementRequestStore store, ISettlem
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var project = await store.GetEventAsync(projectCode, cancellationToken);
         if (project is null) return null;
+        // The settlement request freezes addons; a pending request would be impossible to confirm afterwards, so it must be resolved first.
+        var pendingAddons = project.AddonContracts.Count(a => a.Status == AddonContractPolicy.PendingCustomer);
+        if (pendingAddons > 0)
+            throw new BusinessRuleException($"Còn {pendingAddons} phát sinh chưa được khách xác nhận. Hãy xử lý trước khi báo đã điều hành xong.");
         SettlementRequestPolicy.EnsureCanReportDone(project.ManagerId == managerId, project.Status, project.EventDate, VietnamTime.GetVietnamToday(),
             await store.HasActiveRequestAsync(project.ProjectId, cancellationToken));
         var outstanding = SettlementPolicy.Outstanding(project.CurrentTotal, await settlement.GetConfirmedAddonTotalAsync(project.ProjectId, cancellationToken),
@@ -223,6 +227,8 @@ internal sealed class SettlementCompletion(ISettlementStore settlement, ISettlem
         var receipt = await documents.StorePaidSettlementReceiptAsync(project, recordedBy, request.Amount, method, paidDay, cancellationToken);
         payment.RecordSettlement(request.Amount, method == PaymentMethods.Cash ? SettlementPolicy.Cash : SettlementPolicy.Bank, paidDay, recordedBy,
             receipt.Key, receipt.Name, receipt.ContentType);
+        // A request still waiting for the customer can no longer be confirmed once the event is settled.
+        var cancelledAddons = project.CancelPendingAddons(AddonContractPolicy.CancelledOnSettlementReason, DateTime.UtcNow);
         project.MarkHeld();
         project.MarkSettled();
         invoice.MarkPaid(DateTime.UtcNow);
@@ -231,6 +237,10 @@ internal sealed class SettlementCompletion(ISettlementStore settlement, ISettlem
             request.PaymentRequestId, request.Code, ProjectId: project.ProjectId, Detail: new { amount = request.Amount, method, invoice = invoice.InvoiceCode }));
         await events.SettlementRecordedAsync(project.CustomerId, project.ProjectCode, request.Amount, cancellationToken);
         await messages.SettlementPaidAsync(SettlementNotice.Of(request, project), method, cancellationToken);
+        var party = new EventParty(project.ProjectId, project.ProjectCode, project.Status, project.EventDate,
+            project.CustomerId, project.Customer.FullName, project.Customer.Email);
+        foreach (var addon in cancelledAddons)
+            await events.AddonCancelledAsync(party, addon.AddonCode, addon.CancelReason!, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

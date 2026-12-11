@@ -11,7 +11,7 @@ import { dateTimeVi, dateVi, errorMessage, money } from "../../../../utils/forma
 // The settlement request (phiếu tất toán MSKTT) of the event, seen by the Manager. The Manager in charge reports the event operated; the
 // Accountant approves (then the customer gets it with the QR) or returns it; the customer pays by transfer or in cash to the Accountant.
 // The Manager no longer records money.
-export default function SettlementRequestCard({ projectCode, summary, onChanged }) {
+export default function SettlementRequestCard({ projectCode, summary, pendingAddons = 0, onChanged }) {
   const dispatch = useDispatch();
   const { data: request, reload } = useAsync(() => projectService.getSettlementRequest(projectCode), [projectCode]);
   const [open, setOpen] = useState(false);
@@ -33,7 +33,7 @@ export default function SettlementRequestCard({ projectCode, summary, onChanged 
   };
 
   const status = request?.status;
-  const canReport = !summary?.isSettled && summary?.isEventCompleted && (!request || status === "Cancelled");
+  const canReport = !summary?.isSettled && summary?.isEventCompleted && (!request || status === "Cancelled") && pendingAddons === 0;
 
   return (
     <Card id="settlementRequest" data-status={status ?? "None"} sx={{ mb: 3 }}>
@@ -74,6 +74,11 @@ export default function SettlementRequestCard({ projectCode, summary, onChanged 
         {status === "Cancelled" && (
           <Alert severity="warning" sx={{ mt: 2 }} data-field="settlementReturned">
             Phiếu {request.code} bị trả lại. {request.cancelReason}. Sửa xong hãy báo điều hành xong lại.
+          </Alert>
+        )}
+        {pendingAddons > 0 && summary?.isEventCompleted && (!request || status === "Cancelled") && (
+          <Alert severity="warning" sx={{ mt: 2 }} data-field="pendingAddons">
+            Còn {pendingAddons} phát sinh chưa được khách xác nhận. Hãy xử lý (khách xác nhận hoặc hủy) trước khi báo đã điều hành xong.
           </Alert>
         )}
       </CardContent>

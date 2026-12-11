@@ -27,5 +27,7 @@ export const eventFlowService = {
   removeEvidence: (code, id) => axiosClient.delete(ENDPOINTS.supplierEvidence(code, id)).then(data),
   downloadEvidence: (code, id) => axiosClient.get(ENDPOINTS.supplierFile(code, id), { responseType: "blob" }).then(data),
 
-  lookupCustomers: (q) => axiosClient.get(ENDPOINTS.customerLookup, { params: q ? { q } : {} }).then(data),
+  lookupCustomers: (q, withEvents = false) => axiosClient.get(ENDPOINTS.customerLookup, {
+    params: { ...(q ? { q } : {}), ...(withEvents ? { withEvents: true } : {}) },
+  }).then(data),
 };

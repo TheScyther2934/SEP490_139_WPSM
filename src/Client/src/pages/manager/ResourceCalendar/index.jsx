@@ -119,14 +119,15 @@ export default function ResourceCalendar() {
   })), [allResources]);
 
   const summary = useMemo(() => {
-    const totalSlots = halls.reduce((sum, h) => sum + h.slots.length, 0) * (days.length || 1);
+    // Hall counters follow the hall filter; the resource pool is shared by every hall and stays venue-wide.
+    const totalSlots = visibleHalls.reduce((sum, h) => sum + h.slots.length, 0) * (days.length || 1);
     return {
-      events: bookings.length, bookedSlots: bookings.length, availableSlots: totalSlots,
+      events: bookings.length, bookedSlots: bookings.length, totalSlots,
       hallUtilization: totalSlots ? (bookings.length / totalSlots) * 100 : 0,
       allocations: allAllocations.length, pendingExceptions: allAllocations.filter((a) => a.exceptionStatus === "Pending").length,
       conflicts: conflictCount,
     };
-  }, [halls, bookings, allAllocations, conflictCount, days.length]);
+  }, [visibleHalls, bookings, allAllocations, conflictCount, days.length]);
 
   const open = useCallback((initial) => dispatchDialog({ type: "OPEN_EDIT", payload: initial }), []);
   const openNew = useCallback(() => open(null), [open]);
@@ -200,7 +201,7 @@ export default function ResourceCalendar() {
       <DataState loading={calendar.loading} error={calendar.error} onRetry={calendar.reload}>
         {calendar.data && (
           <>
-            <CalendarSummaryCards summary={summary} />
+            <CalendarSummaryCards summary={summary} hallFiltered={!!hallId} />
             {view === "month" ? (
               <MonthCalendar range={range} days={days} bookings={bookings} lanes={lanes} anchor={anchor} onSelectDay={selectDay} />
             ) : (
