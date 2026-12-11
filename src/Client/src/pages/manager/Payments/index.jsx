@@ -26,6 +26,7 @@ import StatusChip from "../../../components/StatusChip";
 import SettlementRequestCard from "./components/SettlementRequestCard";
 import CoordinationWarning from "./components/CoordinationWarning";
 import { useAsync } from "../../../hooks/useAsync";
+import { useProject } from "../../../hooks/useProject";
 import { projectService } from "../../../services/projectService";
 import { saveBlobAsFile } from "../../../services/paymentService";
 import { notify } from "../../../store/notifySlice";
@@ -37,6 +38,7 @@ import { dateVi, money, signedMoney, errorMessage } from "../../../utils/format"
 export default function ManagerPayments() {
   const { projectCode } = useParams();
   const dispatch = useDispatch();
+  const { project } = useProject();
 
   const { data, loading, error, reload } = useAsync(
     () => projectService.getManagerPayments(projectCode),
@@ -103,7 +105,7 @@ export default function ManagerPayments() {
               <CoordinationWarning projectCode={projectCode} />
             )}
 
-            <SettlementRequestCard projectCode={projectCode} summary={summary} onChanged={reload} />
+            <SettlementRequestCard projectCode={projectCode} summary={summary} pendingAddons={project?.pendingAddons ?? 0} onChanged={reload} />
 
             {/* 1. Project Financial Summary */}
             <Box

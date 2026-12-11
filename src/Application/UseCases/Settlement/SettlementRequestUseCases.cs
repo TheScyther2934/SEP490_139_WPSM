@@ -61,6 +61,10 @@ public sealed class ReportOperationsDone(ISettlementRequestStore store, ISettlem
         await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         var project = await store.GetEventAsync(projectCode, cancellationToken);
         if (project is null) return null;
+        // The settlement request freezes addons; a pending request would be impossible to confirm afterwards, so it must be resolved first.
+        var pendingAddons = project.AddonContracts.Count(a => a.Status == AddonContractPolicy.PendingCustomer);
+        if (pendingAddons > 0)
+            throw new BusinessRuleException($"Còn {pendingAddons} phát sinh chưa được khách xác nhận. Hãy xử lý trước khi báo đã điều hành xong.");
         SettlementRequestPolicy.EnsureCanReportDone(project.ManagerId == managerId, project.Status, project.EventDate, VietnamTime.GetVietnamToday(),
             await store.HasActiveRequestAsync(project.ProjectId, cancellationToken));
         var outstanding = SettlementPolicy.Outstanding(project.CurrentTotal, await settlement.GetConfirmedAddonTotalAsync(project.ProjectId, cancellationToken),

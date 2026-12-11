@@ -40,11 +40,12 @@ public sealed class DomainRulesTests
     [Fact]
     public void Addon_IsOnlyForLockedOrHeldEvents_BeforeTheSettlementIsPaid()
     {
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanCreate(EventStatus.Adjusting, false));
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanCreate(EventStatus.Settled, false));
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanCreate(EventStatus.Completed, settlementPaid: true));
-        AddonContractPolicy.EnsureCanCreate(EventStatus.Locked, false);
-        AddonContractPolicy.EnsureCanCreate(EventStatus.Completed, false);
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanCreate(EventStatus.Adjusting, false, false));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanCreate(EventStatus.Settled, false, false));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanCreate(EventStatus.Completed, settlementPaid: true, hasOpenSettlementRequest: false));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanCreate(EventStatus.Completed, false, hasOpenSettlementRequest: true));
+        AddonContractPolicy.EnsureCanCreate(EventStatus.Locked, false, false);
+        AddonContractPolicy.EnsureCanCreate(EventStatus.Completed, false, false);
     }
 
     [Fact]
@@ -63,10 +64,11 @@ public sealed class DomainRulesTests
     public void Addon_ReminderAtMostOncePerHour_AndOnlyWhileTheEventCanTakeAddons()
     {
         var now = new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc);
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Locked, now.AddMinutes(-30), now));
-        AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Locked, now.AddMinutes(-61), now);
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.Confirmed, EventStatus.Locked, null, now));
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Settled, null, now));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Locked, false, now.AddMinutes(-30), now));
+        AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Locked, false, now.AddMinutes(-61), now);
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.Confirmed, EventStatus.Locked, false, null, now));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Settled, false, null, now));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Completed, true, null, now));
     }
 
     [Fact]
@@ -99,8 +101,9 @@ public sealed class DomainRulesTests
     [Fact]
     public void Addon_ConfirmOnlyWhileWaiting_AndBeforeTheEventIsSettled()
     {
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanConfirm(AddonContractPolicy.Cancelled, EventStatus.Locked));
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanConfirm(AddonContractPolicy.PendingCustomer, EventStatus.Settled));
-        AddonContractPolicy.EnsureCanConfirm(AddonContractPolicy.PendingCustomer, EventStatus.Locked);
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanConfirm(AddonContractPolicy.Cancelled, EventStatus.Locked, false));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanConfirm(AddonContractPolicy.PendingCustomer, EventStatus.Settled, false));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanConfirm(AddonContractPolicy.PendingCustomer, EventStatus.Completed, true));
+        AddonContractPolicy.EnsureCanConfirm(AddonContractPolicy.PendingCustomer, EventStatus.Locked, false);
     }
 }

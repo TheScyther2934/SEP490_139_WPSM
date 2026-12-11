@@ -60,7 +60,9 @@ export default function Addons() {
       </Stack>
       {!project.canAddAddon && (
         <Alert severity="info">
-          {project.status === "Adjusting" ? "Sự kiện còn trong giai đoạn điều chỉnh: thay đổi trực tiếp ở mục Dịch vụ đã đặt. Phát sinh chỉ có sau khi khóa." : "Sự kiện đã tất toán, đóng hoặc hủy nên không thêm phát sinh."}
+          {project.status === "Adjusting" ? "Sự kiện còn trong giai đoạn điều chỉnh: thay đổi trực tiếp ở mục Dịch vụ đã đặt. Phát sinh chỉ có sau khi khóa."
+            : project.hasOpenSettlementRequest ? "Phiếu tất toán đã được lập: không thêm hoặc xác nhận phát sinh. Hãy hủy phát sinh chờ trước khi báo đã điều hành xong."
+            : "Sự kiện đã tất toán, đóng hoặc hủy nên không thêm phát sinh."}
         </Alert>
       )}
       <DataState loading={list.loading} error={list.error} onRetry={list.reload} empty={!list.data?.length} emptyText="Chưa có hợp đồng phát sinh.">

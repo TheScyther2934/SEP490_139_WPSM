@@ -29,8 +29,8 @@ export default function BookedEvent() {
   const [confirming, setConfirming] = useState(null);
   const e = event.data;
   const pending = e?.addons.filter((a) => a.status === "PendingCustomer") ?? [];
-  // Only a locked/completed event can take addons, so a request still waiting must not show a confirm button.
-  const addonsOpen = e ? ["Locked", "Completed"].includes(e.status) : false;
+  // Only a locked/completed event with no settlement request open can take addons; the settlement amount is fixed from then on.
+  const addonsOpen = e ? ["Locked", "Completed"].includes(e.status) && !e.hasOpenSettlementRequest : false;
 
   const confirm = async () => {
     const ok = await run(() => customerService.confirmAddon(confirming.code), "Đã xác nhận hợp đồng phát sinh.");
@@ -133,7 +133,9 @@ export default function BookedEvent() {
                             <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
                               {e.status === "Settled" || e.status === "Closed"
                                 ? "Sự kiện đã tất toán/đóng nên phát sinh này không thể xác nhận."
-                                : "Sự kiện hiện không thể xác nhận phát sinh."}
+                                : e.hasOpenSettlementRequest
+                                  ? "Phiếu tất toán đã được lập nên phát sinh này không thể xác nhận."
+                                  : "Sự kiện hiện không thể xác nhận phát sinh."}
                             </Typography>
                           )}
                         </Box>

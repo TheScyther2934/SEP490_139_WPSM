@@ -42,6 +42,8 @@ public sealed record WeddingProjectView(
     public decimal MinimumTotal { get; init; }
     public bool CanAdjust { get; init; }
     public bool CanAddAddon { get; init; }
+    /// <summary>A settlement request (draft/sent) is open: addons are frozen, so CanAddAddon is false until it is resolved.</summary>
+    public bool HasOpenSettlementRequest { get; init; }
     public decimal ConfirmedAddonTotal { get; init; }
     public IReadOnlyList<EventStageView> Stages { get; init; } = [];
     public string CustomerEmail { get; init; } = "";
