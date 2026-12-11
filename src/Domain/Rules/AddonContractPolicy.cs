@@ -14,6 +14,8 @@ public static class AddonContractPolicy
     public const string PendingCustomer = "PendingCustomer";
     public const string Confirmed = "Confirmed";
     public const string Cancelled = "Cancelled";
+    /// <summary>Why a request still waiting for the customer is cancelled when the event is settled.</summary>
+    public const string CancelledOnSettlementReason = "Sự kiện đã tất toán nên phát sinh chưa được khách xác nhận đã bị hủy.";
     public const int MaxLines = 30;
     /// <summary>One reminder per hour at most, so the customer is not flooded.</summary>
     public static readonly TimeSpan ReminderInterval = TimeSpan.FromHours(1);
@@ -45,9 +47,11 @@ public static class AddonContractPolicy
 
     public static decimal Total(IEnumerable<AddonLine> lines) => lines.Sum(l => l.Quantity * l.UnitPrice);
 
-    public static void EnsureCanRemind(string status, DateTime? lastRemindedAt, DateTime now)
+    public static void EnsureCanRemind(string status, string eventStatus, DateTime? lastRemindedAt, DateTime now)
     {
         if (status != PendingCustomer) throw new BusinessRuleException("Chỉ nhắc được phát sinh đang chờ khách xác nhận.");
+        if (!EventStageRules.CanAddAddon(eventStatus))
+            throw new BusinessRuleException("Sự kiện đã tất toán, đóng hoặc hủy nên không nhắc phát sinh.");
         if (lastRemindedAt is { } last && now - last < ReminderInterval)
             throw new BusinessRuleException("Vừa nhắc khách xong, hãy đợi ít nhất 1 giờ trước khi nhắc lại.");
     }

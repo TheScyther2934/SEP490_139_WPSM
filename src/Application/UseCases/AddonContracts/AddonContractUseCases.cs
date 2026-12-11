@@ -71,7 +71,7 @@ public sealed class RemindAddonContract(IAddonContractStore store, IAddonContrac
         var addon = await store.GetAsync(eventCode, addonCode, cancellationToken);
         if (addon is null) return null;
         var now = DateTime.UtcNow;
-        AddonContractPolicy.EnsureCanRemind(addon.Status, addon.RemindedAt, now);
+        AddonContractPolicy.EnsureCanRemind(addon.Status, addon.Event.Status, addon.RemindedAt, now);
         await store.StageRemindedAsync(addon.AddonId, now, cancellationToken);
         await messages.AddonAwaitingConfirmationAsync(addon.Event, addon.Code, addon.Title, addon.Total, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

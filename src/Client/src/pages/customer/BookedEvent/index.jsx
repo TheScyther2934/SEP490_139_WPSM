@@ -29,6 +29,8 @@ export default function BookedEvent() {
   const [confirming, setConfirming] = useState(null);
   const e = event.data;
   const pending = e?.addons.filter((a) => a.status === "PendingCustomer") ?? [];
+  // Only a locked/completed event can take addons, so a request still waiting must not show a confirm button.
+  const addonsOpen = e ? ["Locked", "Completed"].includes(e.status) : false;
 
   const confirm = async () => {
     const ok = await run(() => customerService.confirmAddon(confirming.code), "Đã xác nhận hợp đồng phát sinh.");
@@ -46,9 +48,14 @@ export default function BookedEvent() {
       <DataState loading={event.loading} error={event.error} onRetry={event.reload} empty={!e} emptyText="Bạn chưa có sự kiện nào.">
         {e && (
           <Stack spacing={2}>
-            {pending.length > 0 && (
+            {pending.length > 0 && addonsOpen && (
               <Alert severity="warning">
                 Có {pending.length} hợp đồng phát sinh cần bạn đối chiếu và xác nhận. Dịch vụ phát sinh chỉ được thực hiện sau khi bạn xác nhận.
+              </Alert>
+            )}
+            {pending.length > 0 && !addonsOpen && (
+              <Alert severity="info">
+                Có {pending.length} phát sinh chưa xác nhận nhưng sự kiện hiện không thể xác nhận thêm. Vui lòng liên hệ người phụ trách.
               </Alert>
             )}
             {adjustments.data?.some((a) => a.status === "Pending") && (
@@ -116,10 +123,18 @@ export default function BookedEvent() {
                           </Stack>
                           {a.items.map((i, k) => <Typography key={k} variant="body2" color="text.secondary">• {i.description}: {i.quantity} × {money(i.unitPrice)}</Typography>)}
                           {a.confirmedAt && <Typography variant="caption" color="text.secondary">Bạn đã xác nhận lúc {dateTimeVi(a.confirmedAt)}</Typography>}
-                          {a.status === "PendingCustomer" && (
+                          {a.cancelReason && <Typography variant="caption" color="text.secondary" component="p">Lý do hủy: {a.cancelReason}</Typography>}
+                          {a.status === "PendingCustomer" && addonsOpen && (
                             <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 1 }}>
                               <Button variant="contained" onClick={() => setConfirming(a)}>Đối chiếu và xác nhận</Button>
                             </Stack>
+                          )}
+                          {a.status === "PendingCustomer" && !addonsOpen && (
+                            <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+                              {e.status === "Settled" || e.status === "Closed"
+                                ? "Sự kiện đã tất toán/đóng nên phát sinh này không thể xác nhận."
+                                : "Sự kiện hiện không thể xác nhận phát sinh."}
+                            </Typography>
                           )}
                         </Box>
                       ))}

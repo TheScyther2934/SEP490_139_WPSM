@@ -18,7 +18,7 @@ export default function AddonStart() {
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
   useEffect(() => { const id = setTimeout(() => setTerm(query.trim()), 350); return () => clearTimeout(id); }, [query]);
-  const customers = useAsync(() => eventFlowService.lookupCustomers(term), [term]);
+  const customers = useAsync(() => eventFlowService.lookupCustomers(term, true), [term]);
   const [selected, setSelected] = useState(null);
 
   return (
@@ -27,14 +27,15 @@ export default function AddonStart() {
         <Typography variant="h6">Hợp đồng phát sinh cho sự kiện đã có</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           Dùng khi khách đã có sự kiện đã chốt dịch vụ và cần thêm dịch vụ. Không đặt cọc; khách phải bấm xác nhận rồi mới thực hiện và cộng vào hóa đơn tất toán.
+          {" "}Chỉ hiện khách có sự kiện bạn phụ trách.
         </Typography>
         <TextField fullWidth label="Tìm khách theo tên, email hoặc số điện thoại" value={query} onChange={(e) => setQuery(e.target.value)}
           slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> } }} sx={{ mb: 2 }} />
-        <DataState loading={customers.loading} error={customers.error} empty={!customers.data?.length} emptyText="Không tìm thấy khách hàng.">
+        <DataState loading={customers.loading} error={customers.error} empty={!customers.data?.length} emptyText="Không tìm thấy khách có sự kiện bạn phụ trách.">
           <List dense sx={{ maxHeight: 360, overflow: "auto", border: 1, borderColor: "divider", borderRadius: 1 }}>
             {customers.data?.map((c) => (
               <ListItemButton key={c.userId} selected={selected?.userId === c.userId} onClick={() => setSelected(c)}>
-                <ListItemText primary={c.fullName} secondary={`${c.email}${c.phone ? ` · ${c.phone}` : ""} · ${c.events.length} sự kiện`} />
+                <ListItemText primary={c.fullName} secondary={`${c.email}${c.phone ? ` · ${c.phone}` : ""} · ${c.events.length} sự kiện của bạn`} />
               </ListItemButton>
             ))}
           </List>

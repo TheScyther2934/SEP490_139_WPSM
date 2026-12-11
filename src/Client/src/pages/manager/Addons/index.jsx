@@ -94,10 +94,12 @@ export default function Addons() {
                 {a.status === "PendingCustomer" && (
                   <Stack direction="row" spacing={1} sx={{ mt: 2, justifyContent: "flex-end" }}>
                     <Button color="error" disabled={busy} onClick={() => setCancelling(a)}>Hủy phát sinh</Button>
-                    <Button variant="outlined" startIcon={<NotificationsActiveIcon />} disabled={busy}
-                      onClick={async () => { if (await run(() => eventFlowService.remindAddon(project.id, a.code), "Đã nhắc khách xác nhận.")) refresh(); }}>
-                      Nhắc khách xác nhận
-                    </Button>
+                    {project.canAddAddon && (
+                      <Button variant="outlined" startIcon={<NotificationsActiveIcon />} disabled={busy}
+                        onClick={async () => { if (await run(() => eventFlowService.remindAddon(project.id, a.code), "Đã nhắc khách xác nhận.")) refresh(); }}>
+                        Nhắc khách xác nhận
+                      </Button>
+                    )}
                   </Stack>
                 )}
               </CardContent>
