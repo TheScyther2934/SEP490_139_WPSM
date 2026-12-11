@@ -141,6 +141,7 @@ export default function ResourceCalendar() {
   const selectDay = useCallback((day) => changeFilters({ view: "day", date: day }), [changeFilters]);
   const editAllocation = useCallback((a) => open({ ...a }), [open]);
 
+  const reloadCalendar = calendar.reload;
   const save = useCallback(async (body) => {
     const editingId = dialogs.editing?.allocationId;
     const result = await run(() => (editingId ? resourceService.update(editingId, body) : resourceService.allocate(body)));
@@ -155,8 +156,8 @@ export default function ResourceCalendar() {
     }
     if (!result.allocation) { dispatchDialog({ type: "SET_CONFLICT", payload: result }); return; }
     closeEdit();
-    calendar.reload();
-  }, [dialogs.editing?.allocationId, run, open, closeEdit, calendar]);
+    reloadCalendar();
+  }, [dialogs.editing?.allocationId, run, open, closeEdit, reloadCalendar]);
 
   const requestException = useCallback(async (body) => {
     const result = await run(() => resourceService.requestException(body), "Đã gửi yêu cầu ngoại lệ tới Admin.");
@@ -175,16 +176,16 @@ export default function ResourceCalendar() {
     if (!dialogs.releasing) return;
     if (await run(() => resourceService.release(dialogs.releasing.allocationId), "Đã giải phóng tài nguyên.")) {
       closeRelease();
-      calendar.reload();
+      reloadCalendar();
     }
-  }, [dialogs.releasing, run, closeRelease, calendar]);
+  }, [dialogs.releasing, run, closeRelease, reloadCalendar]);
 
   const reportIssue = useCallback(async (note) => {
     if (!dialogs.reporting) return;
     const ok = await run(() => resourceService.reportIssue(dialogs.reporting.resourceId, dialogs.reporting.broken, note),
       dialogs.reporting.broken ? `Đã báo hỏng ${dialogs.reporting.name}.` : `Đã báo ${dialogs.reporting.name} sửa xong.`);
-    if (ok) { closeReport(); calendar.reload(); }
-  }, [dialogs.reporting, run, closeReport, calendar]);
+    if (ok) { closeReport(); reloadCalendar(); }
+  }, [dialogs.reporting, run, closeReport, reloadCalendar]);
 
   const allocateFromUsage = useCallback(() => {
     if (dialogs.usage?.lane) open({ resourceId: dialogs.usage.lane.resourceId });

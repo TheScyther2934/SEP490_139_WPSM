@@ -42,9 +42,10 @@ export default function PriceFrames() {
     return (data ?? []).filter((f) => !q || f.serviceName.toLowerCase().includes(q) || f.variant.toLowerCase().includes(q));
   }, [data, query]);
 
+  const safePage = Math.min(page, Math.max(0, Math.ceil(frames.length / rowsPerPage) - 1));
   const pagedFrames = useMemo(
-    () => frames.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
-    [frames, page, rowsPerPage]
+    () => frames.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage),
+    [frames, safePage, rowsPerPage]
   );
 
   const handleQueryChange = useCallback((e) => {
@@ -68,11 +69,11 @@ export default function PriceFrames() {
           {data && (
             <>
               <PriceFrameTable frames={pagedFrames} onEdit={setEditing} onHistory={setHistory} readOnly={readOnly} />
-              {frames.length > rowsPerPage && (
+              {frames.length > 25 && (
                 <TablePagination
                   component="div"
                   count={frames.length}
-                  page={page}
+                  page={safePage}
                   rowsPerPage={rowsPerPage}
                   rowsPerPageOptions={[25, 50, 100]}
                   onPageChange={(_, next) => setPage(next)}

@@ -7,7 +7,7 @@ export default function AuthLayout() {
   return (
     <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", p: 2,
       background: "linear-gradient(135deg, #fff8f5 0%, #ffd9df 100%)" }}>
-      <Box sx={{ width: "100%", maxWidth: 440 }}>
+      <Box component="main" sx={{ width: "100%", maxWidth: 440 }}>
         <Stack direction="row" spacing={1} sx={{ justifyContent: "center", alignItems: "center", mb: 3 }}>
           <DiamondIcon color="primary" fontSize="large" />
           <Typography variant="h5" color="primary">WPSM</Typography>

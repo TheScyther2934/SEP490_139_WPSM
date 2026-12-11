@@ -79,10 +79,11 @@ export default function CustomerRevenueTable({ from, to }) {
     outstanding: acc.outstanding + r.outstanding,
   }), { events: 0, contractValue: 0, addonValue: 0, received: 0, outstanding: 0 }), [rows]);
 
+  const safePage = Math.min(state.page, Math.max(0, Math.ceil(rows.length / state.rowsPerPage) - 1));
   const pagedRows = useMemo(() => {
-    const start = state.page * state.rowsPerPage;
+    const start = safePage * state.rowsPerPage;
     return rows.slice(start, start + state.rowsPerPage);
-  }, [rows, state.page, state.rowsPerPage]);
+  }, [rows, safePage, state.rowsPerPage]);
 
   return (
     <Card sx={{ mt: 3 }}>
@@ -156,11 +157,11 @@ export default function CustomerRevenueTable({ from, to }) {
             )}
           </Table>
         </TableContainer>
-        {rows.length > state.rowsPerPage && (
+        {rows.length > 25 && (
           <TablePagination
             component="div"
             count={rows.length}
-            page={state.page}
+            page={safePage}
             rowsPerPage={state.rowsPerPage}
             rowsPerPageOptions={[25, 50, 100]}
             onPageChange={(_, next) => dispatchTable({ type: "SET_PAGE", page: next })}

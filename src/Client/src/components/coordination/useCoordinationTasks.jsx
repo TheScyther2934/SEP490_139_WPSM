@@ -38,10 +38,11 @@ export function useCoordinationTasks(code) {
   const [state, dispatchState] = useReducer(coordinationReducer, initialState);
   const data = board.data;
 
+  const setBoardData = board.setData;
   const refresh = useCallback((result) => {
-    if (result) board.setData(result === true ? board.data : result);
+    if (result && result !== true) setBoardData(result);
     return result;
-  }, [board]);
+  }, [setBoardData]);
 
   const submitProof = useCallback(async (files, note) => {
     if (!state.proof) return;

@@ -90,18 +90,19 @@ export default function Specification() {
   }, [project]);
 
   const adjustments = useAsync(() => projectService.getAdjustments(project.id), [project.id]);
+  const reloadAdjustments = adjustments.reload;
 
   const withdraw = useCallback(async () => {
     dispatchSpec({ type: "ACTION_START" });
     try {
       const result = await projectService.withdrawAdjustment(project.id);
       dispatch(notify(result.message));
-      adjustments.reload({ silent: true });
+      reloadAdjustments({ silent: true });
       dispatchSpec({ type: "ACTION_DONE" });
     } catch (e) {
       dispatchSpec({ type: "ACTION_ERROR", error: errorMessage(e) });
     }
-  }, [project.id, dispatch, adjustments]);
+  }, [project.id, dispatch, reloadAdjustments]);
 
   const readOnly = !project.canAdjust;
   const baseRows = useMemo(() => toRows(project.specification), [project.specification]);
@@ -155,12 +156,12 @@ export default function Specification() {
       const saved = await projectService.saveSpecification(project.id, toSpecificationBody(state.rows, state.note.trim(), state.noteType));
       dispatch(projectUpdated(saved));
       dispatch(notify("Đã gửi đề xuất cho khách. Dịch vụ thay đổi khi khách xác nhận."));
-      adjustments.reload({ silent: true });
+      reloadAdjustments({ silent: true });
       dispatchSpec({ type: "SAVE_SUCCESS", specification: saved.specification });
     } catch (e) {
       dispatchSpec({ type: "ACTION_ERROR", error: errorMessage(e), closeNote: true });
     }
-  }, [project.id, state.rows, state.note, state.noteType, dispatch, adjustments]);
+  }, [project.id, state.rows, state.note, state.noteType, dispatch, reloadAdjustments]);
 
   return (
     <>
