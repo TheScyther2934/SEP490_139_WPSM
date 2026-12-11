@@ -47,13 +47,13 @@ internal static class TestFixtures
         Status = status
     };
 
-    public static Slot NewSlot(int id = 1, int hallId = 1, string name = "Evening") => new()
+    public static Slot NewSlot(int id = 1, int hallId = 1, string name = "Evening", TimeOnly? startTime = null, TimeOnly? endTime = null) => new()
     {
         SlotId = id,
         HallId = hallId,
         SlotName = name,
-        StartTime = new TimeOnly(17, 30),
-        EndTime = new TimeOnly(21, 30)
+        StartTime = startTime ?? new TimeOnly(17, 30),
+        EndTime = endTime ?? new TimeOnly(21, 30)
     };
 
     public static ServiceCatalogItem NewCatalogItem(int id, string name, string category, string unit, decimal price, string status = "Active") => new()

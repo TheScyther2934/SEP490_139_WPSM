@@ -58,6 +58,10 @@ public sealed record WeddingProjectView(
     public IReadOnlyList<ProjectModuleItem> Beos { get; init; } = [];
     public IReadOnlyList<ProjectModuleItem> Complaints { get; init; } = [];
     public IReadOnlyList<ProjectModuleItem> DayOfTasks { get; init; } = [];
+    /// <summary>Active allocations of the event (any status but Released) and those waiting for the Admin; feed the
+    /// event's Tài nguyên card/tab and the project list badge.</summary>
+    public int ResourceCount { get; init; }
+    public int PendingResourceCount { get; init; }
     public string CredentialEmailStatus { get; init; } = "ExistingAccount";
     /// <summary>The policy the event was signed with (EventTerms).</summary>
     public EventTermsView? Terms { get; init; }

@@ -34,6 +34,8 @@ const allocationResult = (promise) => promise.then(data).catch((e) => {
 });
 export const resourceService = {
   calendar: (params) => axiosClient.get(OPS.resourceCalendar, { params }).then(data),
+  listResources: () => axiosClient.get(OPS.resources).then(data),
+  eventAllocations: (code) => axiosClient.get(OPS.eventAllocations(code)).then(data),
   allocate: (body) => allocationResult(axiosClient.post(OPS.allocations, body)),
   update: (id, body) => allocationResult(axiosClient.put(OPS.allocation(id), body)),
   release: (id) => axiosClient.delete(OPS.allocation(id)),

@@ -33,6 +33,10 @@ export default function ModuleCards({ project }) {
       <StatCard label="Điều phối" value={project.dayOfTotal ? `${project.dayOfCompleted}/${project.dayOfTotal} nhiệm vụ xong` : "Chưa có nhiệm vụ"}
         hint={coordinationHint(project)} to={M.departmentSheets(code)}
         tone={project.dayOfOverdue ? "error" : project.dayOfMissingProof ? "warning" : "primary"} />
+      <StatCard label="Tài nguyên" value={`${project.resourceCount || 0} tài nguyên`}
+        hint={project.pendingResourceCount ? `${project.pendingResourceCount} đang chờ Admin`
+          : project.resourceCount ? "Không có yêu cầu ngoại lệ" : "Chưa phân bổ tài nguyên"}
+        to={M.resources(code)} tone={project.pendingResourceCount ? "warning" : "primary"} />
       <StatCard label="Khiếu nại đang mở" value={project.openComplaints || 0} hint={project.openComplaints ? "Cần phản hồi" : "Chưa có khiếu nại"} to={M.complaints(code)} />
     </Box>
   );

@@ -76,6 +76,7 @@ export const PATHS = {
     payments: (code) => `${project(code)}/payments`, // M-13, M-14
     settlementReceipt: (code) => `${project(code)}/payments/settlement-receipt`, // M-15
     dayOf: (code) => `${project(code)}/day-of`, // M-16, M-17
+    resources: (code) => `${project(code)}/resources`, // resources and personnel of the event (outside M-21's calendar)
     complaints: (code) => `${project(code)}/complaints`, // M-18
     complaint: (code, complaintCode) => `${project(code)}/complaints/${seg(complaintCode)}`, // M-19, M-20
     resourceCalendar: "/manager/resource-calendar", // M-21

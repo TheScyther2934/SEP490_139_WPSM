@@ -52,6 +52,8 @@ export const countdownLabel = (value) => {
 };
 
 export const slotLabel = (slot) => (slot === "Evening" || slot === "Tối" ? "Tối" : "Trưa");
+// Slot name as stored on an allocation ("Lunch" / "Evening"); other names are kept as they are.
+export const slotText = (slot) => (slot === "Lunch" ? "Trưa" : slot === "Evening" ? "Tối" : slot || "—");
 
 // Four roles: Admin (system and accounts), Accountant (contracts and money), Manager (events), Customer.
 export const roleLabel = (role) =>
