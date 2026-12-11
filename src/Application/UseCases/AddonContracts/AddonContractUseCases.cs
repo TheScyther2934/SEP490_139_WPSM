@@ -12,6 +12,8 @@ public interface IAddonContractStore
 {
     Task<EventParty?> GetEventAsync(string eventCode, CancellationToken cancellationToken = default);
     Task<bool> IsSettlementPaidAsync(int projectId, CancellationToken cancellationToken = default);
+    /// <summary>True while a settlement request (draft, sent or waiting to be collected) exists: addons are frozen from then on.</summary>
+    Task<bool> HasOpenSettlementRequestAsync(int projectId, CancellationToken cancellationToken = default);
     /// <summary>True when every catalog item given exists and is active.</summary>
     Task<bool> AreCatalogItemsActiveAsync(IReadOnlyCollection<int> catalogItemIds, CancellationToken cancellationToken = default);
     /// <summary>Catalog services by id: name and the price frame in force today (null when the service has none).</summary>
@@ -37,7 +39,8 @@ public sealed class CreateAddonContract(IAddonContractStore store, IAddonContrac
     public async Task<AddonContractView> HandleAsync(string eventCode, int userId, AddonCreateCommand command, CancellationToken cancellationToken = default)
     {
         var party = await store.GetEventAsync(eventCode, cancellationToken) ?? throw new KeyNotFoundException("Không tìm thấy sự kiện.");
-        AddonContractPolicy.EnsureCanCreate(party.Status, await store.IsSettlementPaidAsync(party.ProjectId, cancellationToken));
+        AddonContractPolicy.EnsureCanCreate(party.Status, await store.IsSettlementPaidAsync(party.ProjectId, cancellationToken),
+            await store.HasOpenSettlementRequestAsync(party.ProjectId, cancellationToken));
         var (title, lines) = AddonContractPolicy.ValidateContent(command.Title,
             command.Items?.Select(i => new AddonLine(i.CatalogItemId, i.Description, i.Quantity, i.UnitPrice)).ToList());
         var catalogIds = lines.Where(l => l.CatalogItemId is not null).Select(l => l.CatalogItemId!.Value).Distinct().ToList();
@@ -71,7 +74,8 @@ public sealed class RemindAddonContract(IAddonContractStore store, IAddonContrac
         var addon = await store.GetAsync(eventCode, addonCode, cancellationToken);
         if (addon is null) return null;
         var now = DateTime.UtcNow;
-        AddonContractPolicy.EnsureCanRemind(addon.Status, addon.Event.Status, addon.RemindedAt, now);
+        AddonContractPolicy.EnsureCanRemind(addon.Status, addon.Event.Status,
+            await store.HasOpenSettlementRequestAsync(addon.Event.ProjectId, cancellationToken), addon.RemindedAt, now);
         await store.StageRemindedAsync(addon.AddonId, now, cancellationToken);
         await messages.AddonAwaitingConfirmationAsync(addon.Event, addon.Code, addon.Title, addon.Total, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -104,7 +108,8 @@ public sealed class ConfirmAddonContract(IAddonContractStore store, IAddonContra
     {
         var addon = await store.GetForCustomerAsync(customerId, addonCode, cancellationToken);
         if (addon is null) return null;
-        AddonContractPolicy.EnsureCanConfirm(addon.Status, addon.Event.Status);
+        AddonContractPolicy.EnsureCanConfirm(addon.Status, addon.Event.Status,
+            await store.HasOpenSettlementRequestAsync(addon.Event.ProjectId, cancellationToken));
 
         await store.StageConfirmedAsync(addon.AddonId, DateTime.UtcNow, cancellationToken);
         if (CoordinationSheetPolicy.TurnsStaleOnConfirmedAddon(await store.GetCoordinationSheetStatusAsync(addon.Event.ProjectId, cancellationToken)))

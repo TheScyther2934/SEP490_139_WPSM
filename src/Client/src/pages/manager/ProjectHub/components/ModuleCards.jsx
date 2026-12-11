@@ -19,8 +19,9 @@ export default function ModuleCards({ project }) {
     : project.beoStatus === "Not started" ? "Tạo khi dịch vụ đã khóa" : statusLabel("beo", project.beoStatus);
   const addonHint = project.pendingAddons
     ? (project.canAddAddon ? `${project.pendingAddons} chờ khách xác nhận` : `${project.pendingAddons} chưa xử lý — cần hủy`)
-    : project.canAddAddon ? "Tạo khi khách cần thêm dịch vụ"
     : project.status === "Adjusting" ? "Chỉ có sau khi khóa"
+    : project.hasOpenSettlementRequest ? "Đã lập phiếu tất toán, không thêm phát sinh"
+    : project.canAddAddon ? "Tạo khi khách cần thêm dịch vụ"
     : project.status === "Cancelled" ? "Sự kiện đã hủy"
     : "Đã tất toán/đóng, không thêm phát sinh";
   return (

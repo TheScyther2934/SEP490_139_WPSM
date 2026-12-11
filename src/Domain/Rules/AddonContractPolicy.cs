@@ -20,13 +20,15 @@ public static class AddonContractPolicy
     /// <summary>One reminder per hour at most, so the customer is not flooded.</summary>
     public static readonly TimeSpan ReminderInterval = TimeSpan.FromHours(1);
 
-    public static void EnsureCanCreate(string eventStatus, bool settlementPaid)
+    public static void EnsureCanCreate(string eventStatus, bool settlementPaid, bool hasOpenSettlementRequest)
     {
         if (!EventStageRules.CanAddAddon(eventStatus))
             throw new BusinessRuleException(eventStatus == EventStatus.Adjusting
                 ? "Sự kiện còn trong giai đoạn điều chỉnh: hãy sửa trực tiếp dịch vụ đã đặt. Hợp đồng phát sinh chỉ có sau khi khóa."
                 : "Sự kiện đã tất toán, đóng hoặc hủy nên không thêm phát sinh.");
         if (settlementPaid) throw new BusinessRuleException("Hóa đơn tất toán đã thanh toán, không thêm phát sinh.");
+        if (hasOpenSettlementRequest)
+            throw new BusinessRuleException("Phiếu tất toán đã được lập; không thể thêm phát sinh. Hãy xử lý phát sinh chờ trước khi báo đã điều hành xong.");
     }
 
     /// <summary>Checks and normalises the title and lines (trimmed); returns them ready to store.</summary>
@@ -47,11 +49,12 @@ public static class AddonContractPolicy
 
     public static decimal Total(IEnumerable<AddonLine> lines) => lines.Sum(l => l.Quantity * l.UnitPrice);
 
-    public static void EnsureCanRemind(string status, string eventStatus, DateTime? lastRemindedAt, DateTime now)
+    public static void EnsureCanRemind(string status, string eventStatus, bool hasOpenSettlementRequest, DateTime? lastRemindedAt, DateTime now)
     {
         if (status != PendingCustomer) throw new BusinessRuleException("Chỉ nhắc được phát sinh đang chờ khách xác nhận.");
         if (!EventStageRules.CanAddAddon(eventStatus))
             throw new BusinessRuleException("Sự kiện đã tất toán, đóng hoặc hủy nên không nhắc phát sinh.");
+        if (hasOpenSettlementRequest) throw new BusinessRuleException("Phiếu tất toán đã được lập; không nhắc phát sinh.");
         if (lastRemindedAt is { } last && now - last < ReminderInterval)
             throw new BusinessRuleException("Vừa nhắc khách xong, hãy đợi ít nhất 1 giờ trước khi nhắc lại.");
     }
@@ -65,9 +68,10 @@ public static class AddonContractPolicy
         return clean;
     }
 
-    public static void EnsureCanConfirm(string status, string eventStatus)
+    public static void EnsureCanConfirm(string status, string eventStatus, bool hasOpenSettlementRequest)
     {
         if (status != PendingCustomer) throw new BusinessRuleException("Hợp đồng phát sinh này không còn chờ xác nhận.");
         if (!EventStageRules.CanAddAddon(eventStatus)) throw new BusinessRuleException("Sự kiện đã tất toán hoặc đóng, không xác nhận thêm phát sinh.");
+        if (hasOpenSettlementRequest) throw new BusinessRuleException("Phiếu tất toán đã được lập; không thể xác nhận phát sinh.");
     }
 }

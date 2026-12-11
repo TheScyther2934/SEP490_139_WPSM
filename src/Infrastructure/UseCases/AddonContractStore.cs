@@ -19,6 +19,11 @@ public sealed class AddonContractStore(WpsmDbContext db) : IAddonContractStore
     public Task<bool> IsSettlementPaidAsync(int projectId, CancellationToken cancellationToken = default) =>
         db.SettlementInvoices.AnyAsync(i => i.ProjectId == projectId && i.Status == "Paid", cancellationToken);
 
+    public Task<bool> HasOpenSettlementRequestAsync(int projectId, CancellationToken cancellationToken = default) =>
+        db.PaymentRequests.AnyAsync(r => r.ProjectId == projectId && r.Kind == PaymentKinds.Settlement
+            && (r.Status == PaymentRequestStatus.Draft || r.Status == PaymentRequestStatus.Issued
+                || r.Status == PaymentRequestStatus.AwaitingApproval), cancellationToken);
+
     public async Task<bool> AreCatalogItemsActiveAsync(IReadOnlyCollection<int> catalogItemIds, CancellationToken cancellationToken = default) =>
         await db.ServiceCatalogItems.CountAsync(c => catalogItemIds.Contains(c.ItemId) && c.Status == "Active", cancellationToken) == catalogItemIds.Count;
 

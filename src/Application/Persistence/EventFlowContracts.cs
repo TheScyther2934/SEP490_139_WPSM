@@ -41,7 +41,7 @@ public sealed record CustomerEventView(string EventCode, string CoupleName, stri
     int CountdownDays, string Status, string StatusLabel, int CurrentStage, IReadOnlyList<EventStageView> Stages,
     decimal SignedValue, decimal CurrentTotal, decimal DepositAmount, decimal ConfirmedAddonTotal, bool CanAdjust, DateOnly LockDate,
     IReadOnlyList<SpecificationLineView> Services, IReadOnlyList<StageNoteView> Notes, IReadOnlyList<AddonContractView> Addons,
-    IReadOnlyList<OperatorContactView> Contacts, string Hotline, SettlementInvoiceView? Invoice);
+    IReadOnlyList<OperatorContactView> Contacts, string Hotline, SettlementInvoiceView? Invoice, bool HasOpenSettlementRequest = false);
 
 public sealed record CustomerEventRef(string EventCode, DateOnly EventDate, string Hall, string Status, string StatusLabel, bool CanAddAddon);
 public sealed record CustomerLookupView(int UserId, string FullName, string Email, string? Phone, IReadOnlyList<CustomerEventRef> Events);
