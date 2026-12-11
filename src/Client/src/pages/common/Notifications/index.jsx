@@ -34,7 +34,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import PageHeader from "../../../components/PageHeader";
 import { notificationService } from "../../../services/notificationService";
 import { selectUser } from "../../../store/authSlice";
-import { notify } from "../../../store/notifySlice";
+import { clearUnreadCount, decrementUnreadCount, notify, setUnreadCount } from "../../../store/notifySlice";
 import { dateTimeVi, relativeTimeVi, errorMessage } from "../../../utils/format";
 import { resolveNotificationRoute } from "../../../utils/notificationRouting";
 
@@ -70,26 +70,27 @@ export default function Notifications() {
       try {
         const res = await notificationService.getNotifications(filter, targetPage, PAGE_SIZE);
         setData(res);
+        dispatch(setUnreadCount(res.unreadCount));
       } catch (err) {
         setError(errorMessage(err));
       } finally {
         setLoading(false);
       }
     },
-    [activeTab, page]
+    [activeTab, page, dispatch]
   );
 
   useEffect(() => {
     fetchNotifications(activeTab, page);
   }, [fetchNotifications, activeTab, page]);
 
-  const handleTabChange = (_e, nextTab) => {
+  const handleTabChange = useCallback((_e, nextTab) => {
     if (nextTab === activeTab) return;
     setActiveTab(nextTab);
     setPage(1);
-  };
+  }, [activeTab]);
 
-  const handleMarkAsRead = async (e, notification) => {
+  const handleMarkAsRead = useCallback(async (e, notification) => {
     e.stopPropagation();
     if (notification.isRead || readingId === notification.notificationId) return;
 
@@ -105,15 +106,16 @@ export default function Notifications() {
             : item
         ),
       }));
+      dispatch(decrementUnreadCount());
       dispatch(notify({ message: "Đã đánh dấu thông báo là đã đọc.", severity: "success" }));
     } catch (err) {
       dispatch(notify({ message: errorMessage(err), severity: "error" }));
     } finally {
       setReadingId(null);
     }
-  };
+  }, [readingId, dispatch]);
 
-  const handleMarkAllAsRead = async () => {
+  const handleMarkAllAsRead = useCallback(async () => {
     if (markingAll || data.unreadCount === 0) return;
     setMarkingAll(true);
     try {
@@ -123,6 +125,7 @@ export default function Notifications() {
         unreadCount: 0,
         items: prev.items.map((item) => ({ ...item, isRead: true })),
       }));
+      dispatch(clearUnreadCount());
       dispatch(
         notify({
           message: `Đã đánh dấu tất cả ${result.updatedCount ?? ""} thông báo là đã đọc.`,
@@ -137,9 +140,9 @@ export default function Notifications() {
     } finally {
       setMarkingAll(false);
     }
-  };
+  }, [markingAll, data.unreadCount, activeTab, dispatch]);
 
-  const handleNotificationClick = async (notification) => {
+  const handleNotificationClick = useCallback(async (notification) => {
     // 1. Mark as read immediately if unread
     if (!notification.isRead) {
       try {
@@ -153,6 +156,7 @@ export default function Notifications() {
               : item
           ),
         }));
+        dispatch(decrementUnreadCount());
       } catch (e) {
         // Non-blocking for navigation
       }
@@ -172,7 +176,7 @@ export default function Notifications() {
         })
       );
     }
-  };
+  }, [user?.role, navigate, dispatch]);
 
   const totalPages = Math.ceil((data.totalCount || 0) / PAGE_SIZE);
 

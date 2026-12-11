@@ -14,7 +14,7 @@ export default function PhotoCard({ photo, to, height = 160, title, subtitle }) 
           <ImageNotSupportedIcon color="disabled" fontSize="large" />
         </Box>
       ) : (
-        <Box component="img" loading="lazy" src={photo.imageUrl} alt={title ?? photo.taskName ?? "Ảnh minh chứng"}
+        <Box component="img" loading="lazy" decoding="async" src={photo.imageUrl} alt={title ?? photo.taskName ?? "Ảnh minh chứng"}
           onError={() => setBroken(true)} sx={{ width: "100%", height, objectFit: "cover", display: "block" }} />
       )}
       <CardContent sx={{ py: 1.5 }}>

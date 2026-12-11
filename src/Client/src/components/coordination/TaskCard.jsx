@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Box, Button, ButtonBase, Card, CardContent, Chip, IconButton, Menu, MenuItem, Stack, Typography } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
@@ -12,7 +12,7 @@ import { dateTimeVi, timeVi } from "../../utils/format";
 // One coordination task: deadline, status (Overdue is set by the job), who finished it, its proof (photos open the viewer,
 // PDF documents open in a new tab). A done task that needs proof but has none is flagged and can take proof afterwards.
 // `showDate`: preparation tasks fall on other days than the event, so the deadline shows the date too.
-export default function TaskCard({ task, canAct, maxPhotos, showDate, showDepartment, onComplete, onAddPhotos, onOpenPhoto, onEdit, onDelete, onReopen }) {
+export default memo(function TaskCard({ task, canAct, maxPhotos, showDate, showDepartment, onComplete, onAddPhotos, onOpenPhoto, onEdit, onDelete, onReopen }) {
   const [menu, setMenu] = useState(null);
   const done = task.status === "Done";
   const room = maxPhotos - task.photos.length;
@@ -70,7 +70,7 @@ export default function TaskCard({ task, canAct, maxPhotos, showDate, showDepart
             {images.map((p, i) => (
               <ButtonBase key={p.photoId} onClick={() => onOpenPhoto(task, i)} aria-label={`Xem ảnh ${i + 1}`}
                 sx={{ borderRadius: 1, overflow: "hidden", border: 1, borderColor: "divider" }}>
-                <Box component="img" loading="lazy" src={p.imageUrl} alt={`${task.taskName} – ảnh ${i + 1}`}
+                <Box component="img" loading="lazy" decoding="async" src={p.imageUrl} alt={`${task.taskName} – ảnh ${i + 1}`}
                   sx={{ width: { xs: 88, sm: 112 }, height: { xs: 66, sm: 84 }, objectFit: "cover", display: "block" }} />
               </ButtonBase>
             ))}
@@ -89,4 +89,4 @@ export default function TaskCard({ task, canAct, maxPhotos, showDate, showDepart
       </CardContent>
     </Card>
   );
-}
+});

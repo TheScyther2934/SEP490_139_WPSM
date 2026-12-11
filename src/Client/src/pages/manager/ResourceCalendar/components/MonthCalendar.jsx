@@ -1,11 +1,30 @@
+import { memo, useMemo } from "react";
 import { Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
 
 const WEEKDAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
 
 // M-21 month view: one cell per day with the event and conflict counts; click a day to drill into it.
-export default function MonthCalendar({ range, days, bookings, lanes, anchor, onSelectDay }) {
-  const offset = (new Date(`${range.from}T00:00:00`).getDay() + 6) % 7;
-  const cells = [...Array(offset).fill(null), ...days];
+export default memo(function MonthCalendar({ range, days, bookings, lanes, anchor, onSelectDay }) {
+  const cells = useMemo(() => {
+    const offset = (new Date(`${range.from}T00:00:00`).getDay() + 6) % 7;
+    return [...Array(offset).fill(null), ...days];
+  }, [range.from, days]);
+
+  const eventsByDay = useMemo(() => {
+    const counts = new Map();
+    for (const b of bookings) counts.set(b.eventDate, (counts.get(b.eventDate) ?? 0) + 1);
+    return counts;
+  }, [bookings]);
+
+  const conflictsByDay = useMemo(() => {
+    const counts = new Map();
+    for (const lane of lanes) {
+      for (const usage of lane.usages) {
+        if (usage.hasConflict) counts.set(usage.date, (counts.get(usage.date) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [lanes]);
 
   return (
     <Card>
@@ -20,8 +39,8 @@ export default function MonthCalendar({ range, days, bookings, lanes, anchor, on
           ))}
           {cells.map((day, index) => {
             if (!day) return <Box key={`empty-${index}`} />;
-            const events = bookings.filter((booking) => booking.eventDate === day).length;
-            const conflicts = lanes.reduce((total, lane) => total + (lane.usages.find((usage) => usage.date === day)?.hasConflict ? 1 : 0), 0);
+            const events = eventsByDay.get(day) ?? 0;
+            const conflicts = conflictsByDay.get(day) ?? 0;
             const isAnchor = day === anchor;
             return (
               <Box key={day} role="button" tabIndex={0} onClick={() => onSelectDay(day)}
@@ -48,4 +67,4 @@ export default function MonthCalendar({ range, days, bookings, lanes, anchor, on
       </CardContent>
     </Card>
   );
-}
+});

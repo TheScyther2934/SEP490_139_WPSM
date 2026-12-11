@@ -15,5 +15,22 @@ export default defineConfig({
       "/hubs": { target: "http://localhost:5128", changeOrigin: false, ws: true },
     },
   },
-  build: { outDir: "../API/wwwroot", emptyOutDir: true },
+  build: {
+    outDir: "../API/wwwroot",
+    emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("@mui/icons-material")) return "mui-icons";
+          if (id.includes("@mui/") || id.includes("@emotion/")) return "mui-vendor";
+          if (id.includes("react-dom") || id.includes("react-router") || id.includes("react-redux") || id.includes("@reduxjs/toolkit") || id.includes("\\react\\") || id.includes("/react/")) {
+            return "react-vendor";
+          }
+          if (id.includes("@microsoft/signalr") || id.includes("axios") || id.includes("jwt-decode")) return "network-vendor";
+          return "vendor";
+        },
+      },
+    },
+  },
 });

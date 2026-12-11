@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { Alert, Box, Button, Card, CardContent, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -11,14 +11,16 @@ import { TASK_FILTERS, taskStats } from "../../../components/coordination/depart
 import { PATHS } from "../../../routes/paths";
 import { dateVi } from "../../../utils/format";
 
-function Summary({ tasks }) {
-  const s = taskStats(tasks);
-  const items = [
-    { label: "Công việc đã xong", value: `${s.done}/${s.total}`, color: s.done === s.total ? "success.main" : "text.primary" },
-    { label: "Đang quá hạn", value: s.overdue, color: s.overdue ? "error.main" : "text.primary" },
-    { label: "Đã xong nhưng thiếu minh chứng", value: s.missing, color: s.missing ? "warning.main" : "text.primary" },
-    { label: "Minh chứng", value: s.proofs, color: "text.primary" },
-  ];
+const Summary = memo(function Summary({ tasks }) {
+  const items = useMemo(() => {
+    const s = taskStats(tasks);
+    return [
+      { label: "Công việc đã xong", value: `${s.done}/${s.total}`, color: s.done === s.total ? "success.main" : "text.primary" },
+      { label: "Đang quá hạn", value: s.overdue, color: s.overdue ? "error.main" : "text.primary" },
+      { label: "Đã xong nhưng thiếu minh chứng", value: s.missing, color: s.missing ? "warning.main" : "text.primary" },
+      { label: "Minh chứng", value: s.proofs, color: "text.primary" },
+    ];
+  }, [tasks]);
   return (
     <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" }, mb: 2 }}>
       {items.map((i) => (
@@ -29,7 +31,7 @@ function Summary({ tasks }) {
       ))}
     </Box>
   );
-}
+});
 
 // Event-day board: the coordination tasks due on the event day, in time order, with their department.
 // Preparation tasks (before the event day) live on the department sheets; both share the same tasks and proof.
@@ -43,16 +45,23 @@ export default function DayOfBoard() {
 
   const data = coord.data;
   const allTasks = coord.tasks;
-  const tasks = allTasks.filter((t) => t.isEventDay);
-  const prep = taskStats(allTasks.filter((t) => !t.isEventDay));
-  const shown = tasks.filter(TASK_FILTERS[filter].test);
-  const missing = tasks.filter((t) => t.missingProof).length;
+  const tasks = useMemo(() => allTasks.filter((t) => t.isEventDay), [allTasks]);
+  const prep = useMemo(() => taskStats(allTasks.filter((t) => !t.isEventDay)), [allTasks]);
+  const shown = useMemo(() => tasks.filter(TASK_FILTERS[filter].test), [tasks, filter]);
+  const missing = useMemo(() => tasks.filter((t) => t.missingProof).length, [tasks]);
+  const filterCounts = useMemo(
+    () => Object.entries(TASK_FILTERS).map(([key, f]) => ({ key, label: f.label, count: tasks.filter(f.test).length })),
+    [tasks]
+  );
 
-  useEffect(() => {
-    if (!targetTaskId || !data) return undefined;
-    const timer = setTimeout(() => document.getElementById(`task-${targetTaskId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
-    return () => clearTimeout(timer);
+  // Scroll synchronously after DOM update before paint so deep-linked task cards appear without visible jump.
+  useLayoutEffect(() => {
+    if (!targetTaskId || !data) return;
+    document.getElementById(`task-${targetTaskId}`)?.scrollIntoView({ behavior: "auto", block: "center" });
   }, [targetTaskId, data]);
+
+  const handleFilterChange = useCallback((_, v) => { if (v) setFilter(v); }, []);
+  const showMissing = useCallback(() => setFilter("missing"), []);
 
   return (
     <>
@@ -67,7 +76,7 @@ export default function DayOfBoard() {
         {data && (
           <>
             {data.canAddPhotos && missing > 0 && (
-              <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" onClick={() => setFilter("missing")}>Xem</Button>}>
+              <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" onClick={showMissing}>Xem</Button>}>
                 Có {missing} công việc đã đánh dấu xong nhưng chưa có ảnh hoặc tài liệu chứng minh. Hãy bổ sung trước khi tất toán với khách.
               </Alert>
             )}
@@ -90,9 +99,9 @@ export default function DayOfBoard() {
             ) : (
               <>
                 <Summary tasks={tasks} />
-                <ToggleButtonGroup size="small" exclusive value={filter} onChange={(_, v) => v && setFilter(v)} sx={{ mb: 2, flexWrap: "wrap" }}>
-                  {Object.entries(TASK_FILTERS).map(([key, f]) => (
-                    <ToggleButton key={key} value={key}>{f.label} ({tasks.filter(f.test).length})</ToggleButton>
+                <ToggleButtonGroup size="small" exclusive value={filter} onChange={handleFilterChange} sx={{ mb: 2, flexWrap: "wrap" }}>
+                  {filterCounts.map((f) => (
+                    <ToggleButton key={f.key} value={f.key}>{f.label} ({f.count})</ToggleButton>
                   ))}
                 </ToggleButtonGroup>
                 <Stack spacing={1.5}>

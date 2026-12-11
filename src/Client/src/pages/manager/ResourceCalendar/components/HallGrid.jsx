@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { Box, Card, CardContent, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import EventBusyIcon from "@mui/icons-material/EventBusy";
 import StatusChip from "../../../../components/StatusChip";
@@ -7,9 +8,15 @@ const dayLabel = (day) => `${weekdayVi(day)} ${day.slice(8, 10)}/${day.slice(5, 
 
 // Lưới 1: halls × slots × days. A cell is a Wedding Project (GBR-09 keeps one project per hall+slot+date);
 // empty cells are free. Clicking a project opens the allocation dialog for it.
-export default function HallGrid({ halls, bookings, days, view, onSelectProject }) {
-  const bookingAt = (hallId, slotId, day) =>
-    bookings.find((b) => b.hallId === hallId && b.slotId === slotId && b.eventDate === day);
+export default memo(function HallGrid({ halls, bookings, days, view, onSelectProject }) {
+  const bookingMap = useMemo(() => {
+    const map = new Map();
+    for (const b of bookings) map.set(`${b.hallId}|${b.slotId}|${b.eventDate}`, b);
+    return map;
+  }, [bookings]);
+
+  const totalSlots = useMemo(() => halls.reduce((sum, hall) => sum + hall.slots.length, 0), [halls]);
+  const dayHeaders = useMemo(() => days.map((day) => ({ day, label: dayLabel(day) })), [days]);
 
   return (
     <Card>
@@ -18,7 +25,7 @@ export default function HallGrid({ halls, bookings, days, view, onSelectProject 
           <Box>
             <Typography variant="h6">Lưới 1: Điều phối sảnh &amp; ca tiệc cưới</Typography>
             <Typography variant="body2" color="text.secondary">
-              {halls.length} sảnh hoạt động · {halls.reduce((sum, hall) => sum + hall.slots.length, 0)} ca tiệc · bấm vào ô có sự kiện để phân bổ tài nguyên
+              {halls.length} sảnh hoạt động · {totalSlots} ca tiệc · bấm vào ô có sự kiện để phân bổ tài nguyên
             </Typography>
           </Box>
         </Stack>
@@ -27,7 +34,7 @@ export default function HallGrid({ halls, bookings, days, view, onSelectProject 
             <TableHead>
               <TableRow>
                 <TableCell sx={{ minWidth: 190 }}>Hạng mục &amp; ca vận hành (GMT+7)</TableCell>
-                {days.map((day) => <TableCell key={day} align="center" sx={{ minWidth: view === "day" ? 240 : 108 }}>{dayLabel(day)}</TableCell>)}
+                {dayHeaders.map(({ day, label }) => <TableCell key={day} align="center" sx={{ minWidth: view === "day" ? 240 : 108 }}>{label}</TableCell>)}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -42,7 +49,7 @@ export default function HallGrid({ halls, bookings, days, view, onSelectProject 
                     </Typography>
                   </TableCell>
                   {days.map((day) => {
-                    const booking = bookingAt(hall.hallId, slot.slotId, day);
+                    const booking = bookingMap.get(`${hall.hallId}|${slot.slotId}|${day}`);
                     return (
                       <TableCell key={day} align="center" sx={{ p: 0.75 }}>
                         {booking ? (
@@ -71,4 +78,4 @@ export default function HallGrid({ halls, bookings, days, view, onSelectProject 
       </CardContent>
     </Card>
   );
-}
+});

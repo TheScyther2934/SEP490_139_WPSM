@@ -1,4 +1,5 @@
-import { Box, Card, CardContent, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
+import { Box, Card, CardContent, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { slotText, weekdayVi } from "../../../../utils/format";
 
@@ -21,10 +22,87 @@ const cellTooltip = (usage, lane) => {
   return `${slots} · Cao nhất ${usage.peakQuantity}/${lane.totalQuantity}${usage.pendingQuantity ? ` · Chờ ${usage.pendingQuantity}` : ""}`;
 };
 
+const ResourceRow = memo(function ResourceRow({ lane, days, usageMap, onOpenUsage }) {
+  return (
+    <TableRow hover>
+      <TableCell>
+        <Typography variant="body2" fontWeight={600}>{lane.name}</Typography>
+        <Typography variant="caption" color="text.secondary">{lane.type}</Typography>
+      </TableCell>
+      <TableCell align="center"><Typography variant="body2" fontWeight={600}>{lane.totalQuantity}</Typography></TableCell>
+      {days.map((day) => {
+        const usage = usageMap?.get(day);
+        const tone = cellTone(usage);
+        return (
+          <TableCell key={day} align="center" sx={{ p: 0.5 }}>
+            <Box
+              role="button"
+              tabIndex={0}
+              title={cellTooltip(usage, lane)}
+              onClick={() => onOpenUsage(lane, day)}
+              onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onOpenUsage(lane, day); }}
+              sx={{
+                cursor: "pointer", borderRadius: 1.5, px: 0.5, py: 0.5, border: 1, borderColor: usage?.hasConflict ? "error.light" : "transparent",
+                ...tone, "&:hover": { outline: "1px solid", outlineColor: "primary.main" },
+              }}
+            >
+              <Stack spacing={0.25} sx={{ alignItems: "center" }}>
+                {usage?.hasConflict && <WarningAmberIcon sx={{ fontSize: 13 }} />}
+                {usage && (usage.slots ?? []).length > 0 ? (usage.slots ?? []).map((slot) => (
+                  <Typography key={slot.slotName} variant="caption" component="div" fontWeight={600}
+                    color={slot.hasConflict ? "error.main" : "inherit"} sx={{ fontSize: 10, lineHeight: 1.25, whiteSpace: "nowrap" }}>
+                    {slotText(slot.slotName)} {slot.peakQuantity}/{lane.totalQuantity}
+                  </Typography>
+                )) : (
+                  <Typography variant="caption" fontWeight={600}>{usage ? committedOf(usage) : 0}/{lane.totalQuantity}</Typography>
+                )}
+                {usage?.pendingQuantity > 0 && (
+                  <Typography variant="caption" component="div" sx={{ fontSize: 10, lineHeight: 1.2 }}>+{usage.pendingQuantity} chờ</Typography>
+                )}
+              </Stack>
+            </Box>
+          </TableCell>
+        );
+      })}
+    </TableRow>
+  );
+});
+
 // Lưới 2: shared resources × days, each cell split by slot. The capacity is a per-instant rule (GBR-09), so a day is over
 // capacity only when the peak held at the same time exceeds the total; the day total is never used as the capacity number.
-export default function ResourceGrid({ lanes, days, view, onlyConflicts, hallFiltered, onOpenUsage }) {
-  const visible = onlyConflicts ? lanes.filter((lane) => lane.usages.some((usage) => usage.hasConflict)) : lanes;
+export default memo(function ResourceGrid({ lanes, days, view, onlyConflicts, hallFiltered, onOpenUsage }) {
+  const scrollRef = useRef(null);
+  const savedScroll = useRef({ left: 0, top: 0 });
+
+  const visible = useMemo(
+    () => (onlyConflicts ? lanes.filter((lane) => lane.usages.some((usage) => usage.hasConflict)) : lanes),
+    [lanes, onlyConflicts]
+  );
+
+  // Pre-index usages by resourceId -> Map(date -> usage) for O(1) cell lookup.
+  const usageIndex = useMemo(() => {
+    const byLane = new Map();
+    for (const lane of visible) {
+      const byDate = new Map();
+      for (const entry of lane.usages) byDate.set(entry.date, entry);
+      byLane.set(lane.resourceId, byDate);
+    }
+    return byLane;
+  }, [visible]);
+
+  const dayHeaders = useMemo(() => days.map((day) => ({ day, label: dayLabel(day) })), [days]);
+
+  // Restore scroll position before paint after data updates so the table doesn't jump visually.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollLeft = savedScroll.current.left;
+    el.scrollTop = savedScroll.current.top;
+  }, [visible, days]);
+
+  const handleScroll = (e) => {
+    savedScroll.current = { left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop };
+  };
 
   return (
     <Card>
@@ -52,13 +130,13 @@ export default function ResourceGrid({ lanes, days, view, onlyConflicts, hallFil
             </Stack>
           </Stack>
         </Stack>
-        <TableContainer sx={{ maxHeight: 620 }}>
+        <TableContainer ref={scrollRef} onScroll={handleScroll} sx={{ maxHeight: 620 }}>
           <Table size="small" stickyHeader id="resource-grid">
             <TableHead>
               <TableRow>
                 <TableCell sx={{ minWidth: 220 }}>Tài nguyên dùng chung</TableCell>
                 <TableCell align="center" sx={{ minWidth: 60 }}>Tổng</TableCell>
-                {days.map((day) => <TableCell key={day} align="center" sx={{ minWidth: view === "day" ? 240 : 96 }}>{dayLabel(day)}</TableCell>)}
+                {dayHeaders.map(({ day, label }) => <TableCell key={day} align="center" sx={{ minWidth: view === "day" ? 240 : 96 }}>{label}</TableCell>)}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -69,44 +147,7 @@ export default function ResourceGrid({ lanes, days, view, onlyConflicts, hallFil
                   </TableCell>
                 </TableRow>
               ) : visible.map((lane) => (
-                <TableRow key={lane.resourceId} hover>
-                  <TableCell>
-                    <Typography variant="body2" fontWeight={600}>{lane.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">{lane.type}</Typography>
-                  </TableCell>
-                  <TableCell align="center"><Typography variant="body2" fontWeight={600}>{lane.totalQuantity}</Typography></TableCell>
-                  {days.map((day) => {
-                    const usage = lane.usages.find((entry) => entry.date === day);
-                    const tone = cellTone(usage);
-                    return (
-                      <TableCell key={day} align="center" sx={{ p: 0.5 }}>
-                        <Tooltip title={cellTooltip(usage, lane)}>
-                          <Box role="button" tabIndex={0} onClick={() => onOpenUsage(lane, day)}
-                            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onOpenUsage(lane, day); }}
-                            sx={{
-                              cursor: "pointer", borderRadius: 1.5, px: 0.5, py: 0.5, border: 1, borderColor: usage?.hasConflict ? "error.light" : "transparent",
-                              ...tone, "&:hover": { outline: "1px solid", outlineColor: "primary.main" },
-                            }}>
-                            <Stack spacing={0.25} sx={{ alignItems: "center" }}>
-                              {usage?.hasConflict && <WarningAmberIcon sx={{ fontSize: 13 }} />}
-                              {usage && (usage.slots ?? []).length > 0 ? (usage.slots ?? []).map((slot) => (
-                                <Typography key={slot.slotName} variant="caption" component="div" fontWeight={600}
-                                  color={slot.hasConflict ? "error.main" : "inherit"} sx={{ fontSize: 10, lineHeight: 1.25, whiteSpace: "nowrap" }}>
-                                  {slotText(slot.slotName)} {slot.peakQuantity}/{lane.totalQuantity}
-                                </Typography>
-                              )) : (
-                                <Typography variant="caption" fontWeight={600}>{usage ? committedOf(usage) : 0}/{lane.totalQuantity}</Typography>
-                              )}
-                              {usage?.pendingQuantity > 0 && (
-                                <Typography variant="caption" component="div" sx={{ fontSize: 10, lineHeight: 1.2 }}>+{usage.pendingQuantity} chờ</Typography>
-                              )}
-                            </Stack>
-                          </Box>
-                        </Tooltip>
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
+                <ResourceRow key={lane.resourceId} lane={lane} days={days} usageMap={usageIndex.get(lane.resourceId)} onOpenUsage={onOpenUsage} />
               ))}
             </TableBody>
           </Table>
@@ -114,4 +155,4 @@ export default function ResourceGrid({ lanes, days, view, onlyConflicts, hallFil
       </CardContent>
     </Card>
   );
-}
+});

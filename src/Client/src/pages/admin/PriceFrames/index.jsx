@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
-import { Box, Card, InputAdornment, Stack, TextField, Typography } from "@mui/material";
+import { Box, Card, InputAdornment, Stack, TablePagination, TextField, Typography } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import PageHeader from "../../../components/PageHeader";
 import DataState from "../../../components/DataState";
@@ -22,8 +22,10 @@ export default function PriceFrames() {
   const [editing, setEditing] = useState(null);
   const [history, setHistory] = useState(null);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(25);
 
-  const save = async (frame, body) => {
+  const save = useCallback(async (frame, body) => {
     try {
       await configurationService.updatePriceFrame(frame.id, body);
     } catch (e) {
@@ -33,17 +35,29 @@ export default function PriceFrames() {
     dispatch(notify(`Đã lưu khung giá ${frame.serviceName}.`));
     reload({ silent: true });
     return null;
-  };
+  }, [dispatch, reload]);
 
-  const q = query.trim().toLowerCase();
-  const frames = (data ?? []).filter((f) => !q || f.serviceName.toLowerCase().includes(q) || f.variant.toLowerCase().includes(q));
+  const frames = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (data ?? []).filter((f) => !q || f.serviceName.toLowerCase().includes(q) || f.variant.toLowerCase().includes(q));
+  }, [data, query]);
+
+  const pagedFrames = useMemo(
+    () => frames.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
+    [frames, page, rowsPerPage]
+  );
+
+  const handleQueryChange = useCallback((e) => {
+    setQuery(e.target.value);
+    setPage(0);
+  }, []);
 
   return (
     <>
       <PageHeader code="A-04" title="Khung giá (PriceFrame)" subtitle="Biên độ giá sàn và trần cho từng dịch vụ." />
       <Card>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ p: 2, borderBottom: 1, borderColor: "divider", alignItems: { md: "center" } }}>
-          <TextField size="small" placeholder="Tìm theo tên dịch vụ" value={query} onChange={(e) => setQuery(e.target.value)} sx={{ width: { md: 300 } }}
+          <TextField size="small" placeholder="Tìm theo tên dịch vụ" value={query} onChange={handleQueryChange} sx={{ width: { md: 300 } }}
             slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }, htmlInput: { "aria-label": "Tìm dịch vụ" } }} />
           <Box sx={{ flex: 1 }} />
           <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 560 }}>
@@ -51,7 +65,24 @@ export default function PriceFrames() {
           </Typography>
         </Stack>
         <DataState loading={loading} error={error} onRetry={reload}>
-          {data && <PriceFrameTable frames={frames} onEdit={setEditing} onHistory={setHistory} readOnly={readOnly} />}
+          {data && (
+            <>
+              <PriceFrameTable frames={pagedFrames} onEdit={setEditing} onHistory={setHistory} readOnly={readOnly} />
+              {frames.length > rowsPerPage && (
+                <TablePagination
+                  component="div"
+                  count={frames.length}
+                  page={page}
+                  rowsPerPage={rowsPerPage}
+                  rowsPerPageOptions={[25, 50, 100]}
+                  onPageChange={(_, next) => setPage(next)}
+                  onRowsPerPageChange={(e) => { setRowsPerPage(Number(e.target.value)); setPage(0); }}
+                  labelRowsPerPage="Số dòng"
+                  labelDisplayedRows={({ from, to, count }) => `${from}–${to} trên ${count} khung giá`}
+                />
+              )}
+            </>
+          )}
         </DataState>
       </Card>
       {!readOnly && <PriceFrameDialog frame={editing} onClose={() => setEditing(null)} onSave={save} />}

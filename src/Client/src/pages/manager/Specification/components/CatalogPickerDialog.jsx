@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   Button, Card, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography,
 } from "@mui/material";
@@ -7,13 +7,16 @@ import { useServiceCategories } from "../../../../hooks/useServiceCategories";
 import { money } from "../../../../utils/format";
 
 // Only active services not already in the specification (one line per service).
-export default function CatalogPickerDialog({ open, catalog, priceFrames, selectedIds, onAdd, onClose }) {
+export default memo(function CatalogPickerDialog({ open, catalog, priceFrames, selectedIds, onAdd, onClose }) {
   const CATEGORIES = useServiceCategories();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
-  const q = query.trim().toLowerCase();
-  const choices = catalog.filter((c) => c.active && !selectedIds.has(Number(c.id))
-    && (!category || c.category === category) && (!q || c.name.toLowerCase().includes(q)));
+
+  const choices = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return catalog.filter((c) => c.active && !selectedIds.has(Number(c.id))
+      && (!category || c.category === category) && (!q || c.name.toLowerCase().includes(q)));
+  }, [catalog, selectedIds, category, query]);
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
@@ -53,4 +56,4 @@ export default function CatalogPickerDialog({ open, catalog, priceFrames, select
       <DialogActions><Button onClick={onClose}>Đóng</Button></DialogActions>
     </Dialog>
   );
-}
+});

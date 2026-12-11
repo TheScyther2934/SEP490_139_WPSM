@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -9,9 +9,9 @@ import MenuIcon from "@mui/icons-material/Menu";
 import DiamondIcon from "@mui/icons-material/Diamond";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import { logout, selectUser } from "../store/authSlice";
+import { fetchUnreadCount, selectUnreadCount } from "../store/notifySlice";
 import { PATHS } from "../routes/paths";
 import { initials, roleLabel } from "../utils/format";
-import { notificationService } from "../services/notificationService";
 
 const DRAWER_WIDTH = 264;
 
@@ -20,28 +20,43 @@ const DRAWER_WIDTH = 264;
 export default function PortalShell({ brand, sections, header }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const unreadCount = useSelector(selectUnreadCount);
   const user = useSelector(selectUser);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Fetch unread badge once per signed-in role instead of re-fetching on every route click.
   useEffect(() => {
     if (user?.role && user.role !== "Admin") {
-      notificationService
-        .getUnreadCount()
-        .then((count) => setUnreadCount(count))
-        .catch(() => {});
+      dispatch(fetchUnreadCount());
     }
-  }, [user?.role, location.pathname]);
+  }, [user?.role, user?.userId, dispatch]);
 
-  const signOut = async () => {
+  // Reset scroll synchronously before paint on route transitions to prevent brief scrolled flash.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
+  const signOut = useCallback(async () => {
     setMenuAnchor(null);
     await dispatch(logout());
     navigate(PATHS.login, { replace: true });
-  };
+  }, [dispatch, navigate]);
 
-  const drawer = (
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const openMobile = useCallback(() => setMobileOpen(true), []);
+  const closeMenu = useCallback(() => setMenuAnchor(null), []);
+  const openMenu = useCallback((e) => setMenuAnchor(e.currentTarget), []);
+  const goNotifications = useCallback(() => navigate(PATHS.notifications), [navigate]);
+  const goProfile = useCallback(() => { setMenuAnchor(null); navigate(PATHS.profile); }, [navigate]);
+
+  const currentPath = useMemo(
+    () => (location.pathname.endsWith("/") && location.pathname.length > 1 ? location.pathname.slice(0, -1) : location.pathname),
+    [location.pathname]
+  );
+
+  const drawer = useMemo(() => (
     <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <Toolbar sx={{ gap: 1 }}>
         <DiamondIcon color="primary" />
@@ -53,9 +68,6 @@ export default function PortalShell({ brand, sections, header }) {
           <List key={section.title ?? index} subheader={section.title && <ListSubheader sx={{ bgcolor: "transparent" }}>{section.title}</ListSubheader>}>
             {section.items.map(({ label, icon: Icon, to, end, exclude, isActive: customIsActive }) => {
               const isNotificationItem = to === PATHS.notifications;
-              const currentPath = location.pathname.endsWith("/") && location.pathname.length > 1
-                ? location.pathname.slice(0, -1)
-                : location.pathname;
               const isExcluded = () => {
                 if (!exclude) return false;
                 if (typeof exclude === "function") return exclude(currentPath);
@@ -72,7 +84,7 @@ export default function PortalShell({ brand, sections, header }) {
                   key={to}
                   component={Link}
                   to={to}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                   className={active ? "active" : ""}
                   sx={{ mx: 1, borderRadius: 2, "&.active": { bgcolor: "primary.main", color: "primary.contrastText", "& .MuiListItemIcon-root": { color: "inherit" } } }}
                 >
@@ -93,13 +105,13 @@ export default function PortalShell({ brand, sections, header }) {
         ))}
       </Box>
     </Box>
-  );
+  ), [brand, sections, currentPath, unreadCount, closeMobile]);
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
       <AppBar position="fixed" color="inherit" elevation={0} sx={{ borderBottom: 1, borderColor: "divider", width: { md: `calc(100% - ${DRAWER_WIDTH}px)` }, ml: { md: `${DRAWER_WIDTH}px` } }}>
         <Toolbar sx={{ gap: 1 }}>
-          <IconButton edge="start" aria-label="Mở menu" onClick={() => setMobileOpen(true)} sx={{ display: { md: "none" } }}>
+          <IconButton edge="start" aria-label="Mở menu" onClick={openMobile} sx={{ display: { md: "none" } }}>
             <MenuIcon />
           </IconButton>
           <Box sx={{ flex: 1, minWidth: 0 }}>{header}</Box>
@@ -107,7 +119,7 @@ export default function PortalShell({ brand, sections, header }) {
             <Tooltip title="Thông báo">
               <IconButton
                 aria-label="Thông báo"
-                onClick={() => navigate(PATHS.notifications)}
+                onClick={goNotifications}
                 sx={{ mr: 1 }}
               >
                 <Badge badgeContent={unreadCount} color="error">
@@ -116,23 +128,23 @@ export default function PortalShell({ brand, sections, header }) {
               </IconButton>
             </Tooltip>
           )}
-          <IconButton aria-label="Tài khoản" onClick={(e) => setMenuAnchor(e.currentTarget)}>
+          <IconButton aria-label="Tài khoản" onClick={openMenu}>
             <Avatar sx={{ bgcolor: "primary.main", width: 36, height: 36, fontSize: 15 }}>{initials(user?.fullName)}</Avatar>
           </IconButton>
-          <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={() => setMenuAnchor(null)}>
+          <Menu anchorEl={menuAnchor} open={!!menuAnchor} onClose={closeMenu}>
             <Box sx={{ px: 2, py: 1 }}>
               <Typography fontWeight={600}>{user?.fullName}</Typography>
               <Typography variant="body2" color="text.secondary">{roleLabel(user?.role)}</Typography>
             </Box>
             <Divider />
-            <MenuItem onClick={() => { setMenuAnchor(null); navigate(PATHS.profile); }}>Hồ sơ cá nhân</MenuItem>
+            <MenuItem onClick={goProfile}>Hồ sơ cá nhân</MenuItem>
             <MenuItem onClick={signOut} sx={{ color: "error.main" }}>Đăng xuất</MenuItem>
           </Menu>
         </Toolbar>
       </AppBar>
 
       <Box sx={{ width: { md: DRAWER_WIDTH }, flexShrink: { md: 0 } }}>
-        <Drawer variant="temporary" open={mobileOpen} onClose={() => setMobileOpen(false)} ModalProps={{ keepMounted: true }}
+        <Drawer variant="temporary" open={mobileOpen} onClose={closeMobile} ModalProps={{ keepMounted: true }}
           sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: DRAWER_WIDTH } }}>
           {drawer}
         </Drawer>
