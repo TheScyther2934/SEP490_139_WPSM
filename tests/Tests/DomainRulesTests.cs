@@ -1,4 +1,5 @@
 using System;
+using Domain.Entities;
 using Domain.Rules;
 using Domain.Services;
 using Xunit;
@@ -59,12 +60,32 @@ public sealed class DomainRulesTests
     }
 
     [Fact]
-    public void Addon_ReminderAtMostOncePerHour()
+    public void Addon_ReminderAtMostOncePerHour_AndOnlyWhileTheEventCanTakeAddons()
     {
         var now = new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc);
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, now.AddMinutes(-30), now));
-        AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, now.AddMinutes(-61), now);
-        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.Confirmed, null, now));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Locked, now.AddMinutes(-30), now));
+        AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Locked, now.AddMinutes(-61), now);
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.Confirmed, EventStatus.Locked, null, now));
+        Assert.Throws<BusinessRuleException>(() => AddonContractPolicy.EnsureCanRemind(AddonContractPolicy.PendingCustomer, EventStatus.Settled, null, now));
+    }
+
+    [Fact]
+    public void Addon_SettlingCancelsOnlyTheRequestsStillWaitingForTheCustomer()
+    {
+        var now = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+        var project = new WeddingProject();
+        var pending = new AddonContract { AddonCode = "PS-1", Status = AddonContractPolicy.PendingCustomer };
+        var confirmed = new AddonContract { AddonCode = "PS-2", Status = AddonContractPolicy.Confirmed };
+        project.AddonContracts.Add(pending);
+        project.AddonContracts.Add(confirmed);
+
+        var cancelled = project.CancelPendingAddons(AddonContractPolicy.CancelledOnSettlementReason, now);
+
+        Assert.Single(cancelled);
+        Assert.Equal(AddonContractPolicy.Cancelled, pending.Status);
+        Assert.Equal(now, pending.CancelledAt);
+        Assert.Equal(AddonContractPolicy.CancelledOnSettlementReason, pending.CancelReason);
+        Assert.Equal(AddonContractPolicy.Confirmed, confirmed.Status);
     }
 
     [Fact]

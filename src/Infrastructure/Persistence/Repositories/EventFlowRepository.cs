@@ -76,10 +76,16 @@ public sealed class EventFlowRepository(WpsmDbContext db) : IEventFlowRepository
             await EventFlowSupport.LoadInvoiceViewAsync(db, p.ProjectId, p.ProjectCode, cancellationToken));
     }
 
-    public async Task<IReadOnlyList<CustomerLookupView>> SearchCustomersAsync(string? query, int userId, string role, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CustomerLookupView>> SearchCustomersAsync(string? query, int userId, string role, bool onlyWithEvents,
+        CancellationToken cancellationToken = default)
     {
         // Deactivated customers are found too: an old customer may come back for a new event.
         var customers = db.Users.AsNoTracking().Where(u => u.Role == "Customer");
+        if (onlyWithEvents)
+            // The Manager's addon page only offers customers with an event they operate; no dead entries with 0 events.
+            customers = customers.Where(u => u.WeddingProjectCustomers.Any(p =>
+                role == "Admin" || role == "Accountant" || p.ManagerId == userId
+                || p.ProjectManagers.Any(m => m.ManagerId == userId && m.RemovedAt == null)));
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = query.Trim();

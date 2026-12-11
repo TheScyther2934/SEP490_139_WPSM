@@ -18,7 +18,8 @@ public sealed class SettlementRequestStore(WpsmDbContext db, IFileService files)
 {
     private IQueryable<WeddingProject> Events() =>
         db.WeddingProjects.Include(p => p.Customer).Include(p => p.Manager).Include(p => p.Hall).Include(p => p.Slot)
-            .Include(p => p.Payments).ThenInclude(p => p.RecordedByNavigation);
+            .Include(p => p.Payments).ThenInclude(p => p.RecordedByNavigation)
+            .Include(p => p.AddonContracts);
 
     public Task<WeddingProject?> GetEventAsync(string projectCode, CancellationToken cancellationToken = default) =>
         Events().FirstOrDefaultAsync(p => p.ProjectCode == projectCode.Trim(), cancellationToken);

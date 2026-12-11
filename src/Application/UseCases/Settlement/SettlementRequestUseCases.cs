@@ -223,6 +223,8 @@ internal sealed class SettlementCompletion(ISettlementStore settlement, ISettlem
         var receipt = await documents.StorePaidSettlementReceiptAsync(project, recordedBy, request.Amount, method, paidDay, cancellationToken);
         payment.RecordSettlement(request.Amount, method == PaymentMethods.Cash ? SettlementPolicy.Cash : SettlementPolicy.Bank, paidDay, recordedBy,
             receipt.Key, receipt.Name, receipt.ContentType);
+        // A request still waiting for the customer can no longer be confirmed once the event is settled.
+        var cancelledAddons = project.CancelPendingAddons(AddonContractPolicy.CancelledOnSettlementReason, DateTime.UtcNow);
         project.MarkHeld();
         project.MarkSettled();
         invoice.MarkPaid(DateTime.UtcNow);
@@ -231,6 +233,10 @@ internal sealed class SettlementCompletion(ISettlementStore settlement, ISettlem
             request.PaymentRequestId, request.Code, ProjectId: project.ProjectId, Detail: new { amount = request.Amount, method, invoice = invoice.InvoiceCode }));
         await events.SettlementRecordedAsync(project.CustomerId, project.ProjectCode, request.Amount, cancellationToken);
         await messages.SettlementPaidAsync(SettlementNotice.Of(request, project), method, cancellationToken);
+        var party = new EventParty(project.ProjectId, project.ProjectCode, project.Status, project.EventDate,
+            project.CustomerId, project.Customer.FullName, project.Customer.Email);
+        foreach (var addon in cancelledAddons)
+            await events.AddonCancelledAsync(party, addon.AddonCode, addon.CancelReason!, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

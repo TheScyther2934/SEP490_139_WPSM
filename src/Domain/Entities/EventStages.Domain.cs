@@ -46,6 +46,22 @@ public partial class WeddingProject
     }
 
     /// <summary>
+    /// Once the event is settled a request still waiting for the customer can no longer be confirmed, so it is cancelled with the
+    /// settlement reason. Needs AddonContracts loaded. Returns the cancelled requests so the caller can tell the customer.
+    /// </summary>
+    public IReadOnlyList<AddonContract> CancelPendingAddons(string reason, DateTime nowUtc)
+    {
+        var pending = AddonContracts.Where(a => a.Status == AddonContractPolicy.PendingCustomer).ToList();
+        foreach (var addon in pending)
+        {
+            addon.Status = AddonContractPolicy.Cancelled;
+            addon.CancelledAt = nowUtc;
+            addon.CancelReason = reason;
+        }
+        return pending;
+    }
+
+    /// <summary>
     /// Locked services booked from an outside supplier that still have no evidence, from the service list and from confirmed
     /// addon contracts (I-044). Needs SpecItems (with CatalogItem), AddonContracts.Items (with CatalogItem) and SupplierEvidences.
     /// </summary>

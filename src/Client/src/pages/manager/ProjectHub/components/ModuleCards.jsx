@@ -17,6 +17,12 @@ export default function ModuleCards({ project }) {
   const deposit = project.payments?.find((p) => p.type === "Deposit");
   const beoHint = project.beoStatus === "Stale" ? "Cần kiểm tra và duyệt lại"
     : project.beoStatus === "Not started" ? "Tạo khi dịch vụ đã khóa" : statusLabel("beo", project.beoStatus);
+  const addonHint = project.pendingAddons
+    ? (project.canAddAddon ? `${project.pendingAddons} chờ khách xác nhận` : `${project.pendingAddons} chưa xử lý — cần hủy`)
+    : project.canAddAddon ? "Tạo khi khách cần thêm dịch vụ"
+    : project.status === "Adjusting" ? "Chỉ có sau khi khóa"
+    : project.status === "Cancelled" ? "Sự kiện đã hủy"
+    : "Đã tất toán/đóng, không thêm phát sinh";
   return (
     <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { sm: "1fr 1fr", xl: "repeat(4, 1fr)" } }}>
       <StatCard label="Dịch vụ đã đặt" value={money(project.currentTotal)}
@@ -24,7 +30,7 @@ export default function ModuleCards({ project }) {
       <StatCard label="Nhà cung cấp" value={project.status === "Adjusting" ? "Chưa đến bước" : "Đặt và tải minh chứng"}
         hint={`Hạn: ${dateVi(project.supplierDeadline)}`} to={M.suppliers(code)} />
       <StatCard label="Hợp đồng phát sinh" value={`${project.addonCount || 0} hợp đồng`}
-        hint={project.pendingAddons ? `${project.pendingAddons} chờ khách xác nhận` : project.canAddAddon ? "Tạo khi khách cần thêm dịch vụ" : "Chỉ có sau khi khóa"}
+        hint={addonHint}
         to={M.addons(code)} tone={project.pendingAddons ? "warning" : "primary"} />
       <StatCard label="Phiếu điều phối" value={statusLabel("beo", project.beoStatus === "Not started" ? "None" : project.beoStatus)} hint={beoHint}
         to={M.beo(code)} tone={project.beoStatus === "Stale" ? "error" : "primary"} />
