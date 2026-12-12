@@ -51,6 +51,8 @@ coverage/
 *.snupkg
 **/[Pp]ackages/*
 !**/[Pp]ackages/build/
+!src/Client/src/pages/admin/Packages/
+!src/Client/src/pages/admin/Packages/**
 project.lock.json
 .nuget/
 
