@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Application.Persistence;
 using Domain.Services;
 using Infrastructure.Files;
+using Infrastructure.Pdf;
 using Infrastructure.Persistence;
 using Domain.Entities;
 using Infrastructure.Persistence.Repositories;
@@ -338,11 +339,66 @@ public sealed class ManagerPaymentRepositoryTests : IDisposable
                 ("Tất toán", (DateOnly?)new DateOnly(2026, 12, 2), "Cash", 180_000_000m, "Manager")
             });
 
-        var text = Encoding.ASCII.GetString(ReceiptPdfGenerator.GenerateFinalSettlementReceiptPdf(model));
+        var pdfBytes = ReceiptPdfGenerator.GenerateFinalSettlementReceiptPdf(model);
+        var text = Encoding.ASCII.GetString(pdfBytes);
 
         Assert.StartsWith("%PDF-1.4", text);
         Assert.Contains("%%EOF", text);
         Assert.Contains("BN-001", text);
         Assert.Contains("Hop dong phat sinh da xac nhan", text);
+        Assert.Contains("[Tien dat coc]", text);
+        Assert.Contains("[Tat toan]", text);
+        Assert.DoesNotContain("?", text);
+        Assert.True(SettlementReceiptPdf.IsLegacyAsciiReceipt(pdfBytes));
+    }
+
+    [Fact]
+    public void SettlementReceiptPdf_Render_GeneratesUnicodePdfWithoutLegacyMarker()
+    {
+        var model = new FinalSettlementReceiptPdfModel(
+            ReceiptNumber: "BN-002", ProjectCode: "WPSM-TEST-VI", CoupleName: "Nguyễn Văn A & Trần Thị B", CustomerEmail: "customer@test.vn",
+            CustomerPhone: "0901234567", EventDate: new DateOnly(2026, 12, 28), HallName: "Sảnh Kim Cương", BaseContractValue: 171_400_000m,
+            ConfirmedAddonTotal: 0m, CurrentProjectTotal: 171_400_000m, TotalAmountPaid: 171_400_000m, FinalBalance: 0m,
+            Status: "Settled", IssuingManagerName: "Minh Quản Lý", IssueDate: DateTime.UtcNow,
+            Payments: new (string Type, DateOnly? Date, string? Method, decimal Amount, string? RecordedBy)[]
+            {
+                ("Tiền đặt cọc", (DateOnly?)new DateOnly(2026, 11, 30), "Cash", 52_000_000m, "Minh Manager"),
+                ("Tất toán", (DateOnly?)new DateOnly(2026, 11, 30), "Bank", 119_400_000m, "Minh Manager")
+            });
+
+        var pdfBytes = SettlementReceiptPdf.Render(model);
+        var header = Encoding.ASCII.GetString(pdfBytes, 0, 8);
+
+        Assert.StartsWith("%PDF-", header);
+        Assert.True(pdfBytes.Length > 1000);
+        Assert.False(SettlementReceiptPdf.IsLegacyAsciiReceipt(pdfBytes));
+    }
+
+    [Fact]
+    public async Task GetSettlementReceiptFile_RegeneratesLegacyAsciiStoredPdf()
+    {
+        _project.Status = "Settled";
+        _db.Payments.Add(new Payment
+        {
+            ProjectId = _project.ProjectId, PaymentType = "Settlement", Amount = 180_000_000m,
+            Status = "Paid", PaymentMethod = "Bank", PaidDate = new DateOnly(2026, 12, 2),
+            ReceiptFilePath = "legacy/receipt.pdf", RecordedBy = _manager.UserId
+        });
+        _db.SaveChanges();
+
+        var legacyModel = new FinalSettlementReceiptPdfModel(
+            "BN-LEG", _project.ProjectCode, "Nguyễn Văn A & Trần Thị B", "c@test.vn", "0901234567",
+            _project.EventDate, "Sảnh Diamond", 210_000_000m, 0m, 210_000_000m, 210_000_000m, 0m,
+            "Settled", _manager.FullName, DateTime.UtcNow,
+            [("Tiền đặt cọc", _project.EventDate, "Cash", 30_000_000m, _manager.FullName),
+             ("Tất toán", _project.EventDate, "Bank", 180_000_000m, _manager.FullName)]);
+        var legacyBytes = ReceiptPdfGenerator.GenerateFinalSettlementReceiptPdf(legacyModel);
+        await Files().StoreAsync(_project.ProjectId, "SettlementReceipt", $"Bien_nhan_tat_toan_{_project.ProjectCode}.pdf", legacyBytes, _manager.UserId);
+
+        var file = await Repo().GetSettlementReceiptFileAsync(_project.ProjectCode, _manager.UserId, "Manager");
+
+        Assert.NotNull(file);
+        Assert.False(SettlementReceiptPdf.IsLegacyAsciiReceipt(file!.Content));
+        Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(file.Content, 0, 8));
     }
 }

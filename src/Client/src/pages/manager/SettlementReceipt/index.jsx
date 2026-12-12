@@ -28,7 +28,7 @@ import { useAsync } from "../../../hooks/useAsync";
 import { projectService } from "../../../services/projectService";
 import { saveBlobAsFile } from "../../../services/paymentService";
 import { notify } from "../../../store/notifySlice";
-import { dateVi, dateTimeVi, money, signedMoney, errorMessage } from "../../../utils/format";
+import { dateVi, dateTimeVi, money, signedMoney, errorMessage, paymentMethodLabel } from "../../../utils/format";
 
 // M-15: Final Settlement Receipt
 // Computes final settlement, issues official settlement receipt, and renders printable/downloadable receipt.
@@ -355,7 +355,7 @@ export default function SettlementReceipt() {
                       <TableRow key={h.paymentId ?? i}>
                         <TableCell sx={{ pl: 0 }}>{h.paymentType === "Deposit" ? "Tiền đặt cọc" : h.paymentType === "Settlement" ? "Tất toán" : h.paymentType}</TableCell>
                         <TableCell>{dateVi(h.paymentDate)}</TableCell>
-                        <TableCell>{h.method || "—"}</TableCell>
+                        <TableCell>{paymentMethodLabel(h.method)}</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 600 }}>{money(h.amount)}</TableCell>
                         <TableCell>{h.recordedByName || "Ban Quản Lý"}</TableCell>
                       </TableRow>

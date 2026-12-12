@@ -1,5 +1,38 @@
 import { PATHS, ROLES } from "../routes/paths";
 
+const ADMIN_ROUTE_PATTERNS = [
+  /^\/admin\/dashboard$/,
+  /^\/admin\/catalog$/,
+  /^\/admin\/service-categories$/,
+  /^\/admin\/coordination-task-rules$/,
+  /^\/admin\/packages$/,
+  /^\/admin\/price-frames$/,
+  /^\/admin\/policies$/,
+  /^\/admin\/reports(\/(hall-utilization|net-revenue|addons))?$/,
+  /^\/admin\/contracts(\/[^/?#]+)?$/,
+  /^\/admin\/settlements(\/[^/?#]+)?$/,
+  /^\/admin\/payment-issues(\/[^/?#]+)?$/,
+  /^\/admin\/assignments$/,
+  /^\/admin\/projects(\/[^/?#]+)?$/,
+  /^\/admin\/photos\/[^/?#]+$/,
+  /^\/admin\/overdue-alerts$/,
+  /^\/admin\/complaints$/,
+  /^\/admin\/exception-requests$/,
+  /^\/admin\/accounts$/,
+  /^\/admin\/halls$/,
+  /^\/admin\/resources$/,
+  /^\/admin\/suppliers$/,
+  /^\/admin\/audit-logs$/,
+  /^\/admin\/payment-account$/,
+  /^\/admin\/payment-logs$/,
+  /^\/admin\/sepay-connection$/,
+];
+
+function isValidAdminRoute(url) {
+  const pathname = url.split(/[?#]/)[0];
+  return ADMIN_ROUTE_PATTERNS.some((pattern) => pattern.test(pathname));
+}
+
 /**
  * Resolves a safe internal application route for a notification based on the user's role,
  * the notification's type, linkUrl and entity references. Never navigates to external URLs.
@@ -19,6 +52,8 @@ export function resolveNotificationRoute(notification, role) {
     if (/\/(roadmap|change-requests|contract\/addenda)/.test(trimmed)) {
       if (role === ROLES.CUSTOMER) return PATHS.customer.event;
       const code = extractProjectCode(trimmed);
+      if (role === ROLES.ADMIN) return code ? PATHS.admin.project(code) : PATHS.admin.projects;
+      if (role === ROLES.ACCOUNTANT) return code ? PATHS.accountant.project(code) : PATHS.accountant.projects;
       return code ? PATHS.manager.project(code) : PATHS.manager.projects;
     }
     if (role === ROLES.CUSTOMER) {
@@ -40,8 +75,18 @@ export function resolveNotificationRoute(notification, role) {
       const office = trimmed.match(/^\/admin\/((contracts|projects|photos|reports|payment-account|payment-logs)(\/.*)?)$/);
       if (office) return `/accountant/${office[1]}`;
       if (trimmed.startsWith("/admin/")) return PATHS.accountant.dashboard;
-    } else if (trimmed.startsWith("/admin/")) {
-      return trimmed;
+    } else if (role === ROLES.ADMIN) {
+      // Legacy overdue alert link (/admin/photo-feed?projectCode=...) points to A-15 Overdue Alerts.
+      if (trimmed.startsWith("/admin/photo-feed")) return PATHS.admin.overdueAlerts;
+      if (trimmed.startsWith("/admin/complaints/")) return PATHS.admin.complaints;
+      if (trimmed.startsWith("/accountant/")) {
+        const editContract = trimmed.match(/^\/accountant\/contracts\/([^/?#]+)\/edit$/);
+        if (editContract) return PATHS.admin.contract(decodeURIComponent(editContract[1]));
+        const shared = trimmed.match(/^\/accountant\/((contracts|settlements|payment-issues|assignments|projects|photos|reports|payment-account|payment-logs|catalog|packages|price-frames|halls)(\/.*)?)$/);
+        if (shared) return `/admin/${shared[1]}`;
+        return PATHS.admin.dashboard;
+      }
+      if (trimmed.startsWith("/admin/") && isValidAdminRoute(trimmed)) return trimmed;
     }
   }
 
@@ -82,6 +127,25 @@ export function resolveNotificationRoute(notification, role) {
         return event(PATHS.manager.project);
       default:
         return PATHS.manager.dashboard;
+    }
+  }
+
+  if (role === ROLES.ADMIN) {
+    switch (normalizedType) {
+      case "overdue alert":
+        return PATHS.admin.overdueAlerts;
+      case "complaint":
+        return PATHS.admin.complaints;
+      case "payment":
+        return PATHS.admin.paymentLogs;
+      case "delegation":
+        return PATHS.admin.assignments;
+      case "stage reminder":
+      case "addon contract":
+      case "beo":
+        return projectCode ? PATHS.admin.project(projectCode) : PATHS.admin.projects;
+      default:
+        return PATHS.admin.dashboard;
     }
   }
 

@@ -206,7 +206,7 @@ public class DetectOverdueTasksJobTests : IDisposable
         // Verify notifications in DB
         var notifications = await _db.Notifications.ToListAsync();
         Assert.Contains(notifications, n => n.RecipientId == _manager.UserId && n.Type == NotificationTypes.OverdueAlert);
-        Assert.Contains(notifications, n => n.RecipientId == _admin.UserId && n.Type == NotificationTypes.OverdueAlert);
+        Assert.Contains(notifications, n => n.RecipientId == _admin.UserId && n.Type == NotificationTypes.OverdueAlert && n.LinkUrl == "/admin/overdue-alerts");
         // Verify Customer was NEVER notified
         Assert.DoesNotContain(notifications, n => n.RecipientId == _customer.UserId);
     }

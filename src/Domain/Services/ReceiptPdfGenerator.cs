@@ -77,8 +77,8 @@ public static class ReceiptPdfGenerator
         foreach (var p in model.Payments)
         {
             var dateStr = p.Date.HasValue ? p.Date.Value.ToString("dd/MM/yyyy") : "---";
-            var methodStr = p.Method ?? "---";
-            var typeName = p.Type;
+            var methodStr = EscapePdf(StripDiacritics(p.Method ?? "---"));
+            var typeName = EscapePdf(StripDiacritics(p.Type));
             sb.AppendLine($"/F1 9 Tf 0 -14 Td ([{typeName}] Ngay: {dateStr} | PT: {methodStr} | So tien: {p.Amount:N0} VND | Nguoi thu: {EscapePdf(StripDiacritics(p.RecordedBy ?? "Manager"))}) Tj");
         }
 

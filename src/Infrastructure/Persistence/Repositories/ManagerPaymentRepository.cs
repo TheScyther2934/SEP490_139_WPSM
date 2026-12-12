@@ -3,6 +3,7 @@ using Application.Persistence;
 using Domain.Enums;
 using Domain.Services;
 using Infrastructure.Files;
+using Infrastructure.Pdf;
 using Domain.Entities;
 
 namespace Infrastructure.Persistence.Repositories;
@@ -44,11 +45,12 @@ public sealed class ManagerPaymentRepository(WpsmDbContext db, IFileService file
         if (project is null) return null;
         var stored = await db.StoredFiles.AsNoTracking().Where(f => f.ProjectId == project.ProjectId && f.Purpose == "SettlementReceipt")
             .OrderByDescending(f => f.UploadedAt).FirstOrDefaultAsync(cancellationToken);
-        if (stored is not null && await ReadStoredAsync(stored, cancellationToken) is { } file) return file;
+        if (stored is not null && await ReadStoredAsync(stored, cancellationToken) is { } file
+            && !SettlementReceiptPdf.IsLegacyAsciiReceipt(file.Content)) return file;
 
         var money = await ComputeMoneyAsync(project, cancellationToken);
         if (project.Status != EventStatus.Settled && money.Outstanding > 0) return null;
-        var pdf = ReceiptPdfGenerator.GenerateFinalSettlementReceiptPdf(BuildPdfModel(project, money, project.Manager?.FullName ?? "Ban quản lý", DateTime.UtcNow));
+        var pdf = SettlementReceiptPdf.Render(BuildPdfModel(project, money, project.Manager?.FullName ?? "Ban quản lý", DateTime.UtcNow));
         return new FileContentResultModel(pdf, "application/pdf", $"Bien_nhan_tat_toan_{project.ProjectCode}.pdf");
     }
 
@@ -58,7 +60,15 @@ public sealed class ManagerPaymentRepository(WpsmDbContext db, IFileService file
         if (project is null) return null;
         var payment = project.Payments.FirstOrDefault(p => string.Equals(p.PaymentType, paymentType, StringComparison.OrdinalIgnoreCase));
         if (payment?.ReceiptFilePath is { Length: > 0 } key && await files.ReadAsync(key, cancellationToken) is { } content)
+        {
+            if (string.Equals(payment.PaymentType, PaymentKinds.Settlement, StringComparison.OrdinalIgnoreCase)
+                && SettlementReceiptPdf.IsLegacyAsciiReceipt(content))
+            {
+                var money = await ComputeMoneyAsync(project, cancellationToken);
+                content = SettlementReceiptPdf.Render(BuildPdfModel(project, money, project.Manager?.FullName ?? "Ban quản lý", DateTime.UtcNow));
+            }
             return new FileContentResultModel(content, payment.ReceiptContentType ?? "application/pdf", payment.ReceiptFileName ?? $"Receipt_{project.ProjectCode}_{payment.PaymentType}.pdf");
+        }
         var purpose = string.Equals(paymentType, PaymentKinds.Deposit, StringComparison.OrdinalIgnoreCase) ? "DepositReceipt" : "PaymentReceipt";
         var stored = await db.StoredFiles.AsNoTracking().Where(f => f.ProjectId == project.ProjectId && f.Purpose == purpose)
             .OrderByDescending(f => f.UploadedAt).FirstOrDefaultAsync(cancellationToken);

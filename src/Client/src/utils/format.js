@@ -59,6 +59,9 @@ export const slotText = (slot) => (slot === "Lunch" ? "Trưa" : slot === "Evenin
 export const roleLabel = (role) =>
   ({ Admin: "Admin", Accountant: "Kế toán", Manager: "Quản lý vận hành", Customer: "Khách hàng", System: "Hệ thống" })[role] ?? role;
 
+const PAYMENT_METHODS = { Cash: "Tiền mặt", Bank: "Chuyển khoản" };
+export const paymentMethodLabel = (method) => (method ? (PAYMENT_METHODS[method] ?? method) : "—");
+
 export const initials = (name) =>
   (name || "WPSM").split(" ").filter(Boolean).slice(-2).map((w) => w[0]).join("").toUpperCase();
 

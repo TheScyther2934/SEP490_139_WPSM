@@ -98,7 +98,7 @@ public sealed class DayOfTaskOverdueEventHandler(
 
         foreach (var admin in activeAdmins)
         {
-            var adminLink = $"/admin/photo-feed?projectCode={Uri.EscapeDataString(domainEvent.ProjectCode)}";
+            const string adminLink = "/admin/overdue-alerts";
             var alreadyNotified = await db.Notifications
                 .AsNoTracking()
                 .AnyAsync(n => n.RecipientId == admin.UserId

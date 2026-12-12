@@ -30,7 +30,7 @@ import { useProject } from "../../../hooks/useProject";
 import { projectService } from "../../../services/projectService";
 import { saveBlobAsFile } from "../../../services/paymentService";
 import { notify } from "../../../store/notifySlice";
-import { dateVi, money, signedMoney, errorMessage } from "../../../utils/format";
+import { dateVi, money, signedMoney, errorMessage, paymentMethodLabel } from "../../../utils/format";
 
 // M-13: Payments & Settlement (Manager)
 // Money of an event: contract after adjustments, confirmed addons, the deposit and the single settlement, the final invoice. The Manager
@@ -240,7 +240,7 @@ export default function ManagerPayments() {
                           <TableCell>
                             <StatusChip kind="payment" status={m.status} />
                           </TableCell>
-                          <TableCell>{m.paymentMethod || "—"}</TableCell>
+                          <TableCell>{paymentMethodLabel(m.paymentMethod)}</TableCell>
                           <TableCell>{dateVi(m.paidDate)}</TableCell>
                           <TableCell>{m.recordedByName || "—"}</TableCell>
                           <TableCell align="center">
@@ -301,7 +301,7 @@ export default function ManagerPayments() {
                             <TableCell sx={{ fontWeight: 500 }}>{h.paymentType === "Deposit" ? "Tiền đặt cọc" : "Tất toán"}</TableCell>
                             <TableCell align="right" sx={{ fontWeight: 600 }}>{money(h.amount)}</TableCell>
                             <TableCell>{dateVi(h.paymentDate)}</TableCell>
-                            <TableCell>{h.method || "—"}</TableCell>
+                            <TableCell>{paymentMethodLabel(h.method)}</TableCell>
                             <TableCell><StatusChip kind="payment" status={h.status} /></TableCell>
                             <TableCell>{h.recordedByName || "—"}</TableCell>
                             <TableCell align="center">

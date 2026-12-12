@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Application.Persistence;
 using Domain.Services;
 using Infrastructure.Files;
+using Infrastructure.Pdf;
 using Infrastructure.Persistence;
 using Domain.Entities;
 
@@ -94,6 +95,8 @@ public sealed class CustomerPaymentRepository(
         // The receipt recorded on the payment (its storage key), else the latest stored file of that kind.
         if (payment?.ReceiptFilePath is { Length: > 0 } key && await ReadAsync(key, cancellationToken) is { } content)
         {
+            if (string.Equals(payment.PaymentType, PaymentKinds.Settlement, StringComparison.OrdinalIgnoreCase))
+                content = await RegenerateIfLegacyAsync(content, customerId, project.ProjectCode, cancellationToken);
             return new FileContentResultModel(
                 content,
                 payment.ReceiptContentType ?? "application/pdf",
@@ -120,7 +123,10 @@ public sealed class CustomerPaymentRepository(
             {
                 using var ms = new MemoryStream();
                 await stream.CopyToAsync(ms, cancellationToken);
-                return new FileContentResultModel(ms.ToArray(), storedFile.ContentType, storedFile.OriginalName);
+                var bytes = ms.ToArray();
+                if (purpose == "SettlementReceipt")
+                    bytes = await RegenerateIfLegacyAsync(bytes, customerId, project.ProjectCode, cancellationToken);
+                return new FileContentResultModel(bytes, storedFile.ContentType, storedFile.OriginalName);
             }
         }
 
@@ -154,7 +160,8 @@ public sealed class CustomerPaymentRepository(
             {
                 using var ms = new MemoryStream();
                 await stream.CopyToAsync(ms, cancellationToken);
-                return new FileContentResultModel(ms.ToArray(), stored.ContentType, stored.OriginalName);
+                var bytes = await RegenerateIfLegacyAsync(ms.ToArray(), customerId, project.ProjectCode, cancellationToken);
+                return new FileContentResultModel(bytes, stored.ContentType, stored.OriginalName);
             }
         }
 
@@ -162,10 +169,11 @@ public sealed class CustomerPaymentRepository(
         var finalPayment = project.Payments.FirstOrDefault(p =>
             string.Equals(p.PaymentType, PaymentKinds.Settlement, StringComparison.OrdinalIgnoreCase));
 
-        if (finalPayment?.ReceiptFilePath is { Length: > 0 } receiptKey && await ReadAsync(receiptKey, cancellationToken) is { } bytes)
+        if (finalPayment?.ReceiptFilePath is { Length: > 0 } receiptKey && await ReadAsync(receiptKey, cancellationToken) is { } bytes2)
         {
+            bytes2 = await RegenerateIfLegacyAsync(bytes2, customerId, project.ProjectCode, cancellationToken);
             return new FileContentResultModel(
-                bytes,
+                bytes2,
                 finalPayment.ReceiptContentType ?? "application/pdf",
                 finalPayment.ReceiptFileName ?? $"Bien_nhan_tat_toan_{project.ProjectCode}.pdf");
         }
@@ -174,6 +182,17 @@ public sealed class CustomerPaymentRepository(
     }
 
     // ── Internal Helpers ──────────────────────────────────────────────────────
+
+    private async Task<byte[]> RegenerateIfLegacyAsync(byte[] content, int customerId, string projectCode, CancellationToken cancellationToken)
+    {
+        if (!SettlementReceiptPdf.IsLegacyAsciiReceipt(content)) return content;
+        var fullProject = await ManagerPaymentRepository.ScopedProjects(db, projectCode, customerId, "Customer")
+            .AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        if (fullProject is null) return content;
+        var money = await ManagerPaymentRepository.ComputeMoneyAsync(db, fullProject, cancellationToken);
+        return SettlementReceiptPdf.Render(ManagerPaymentRepository.BuildPdfModel(
+            fullProject, money, fullProject.Manager?.FullName ?? "Ban quản lý", DateTime.UtcNow));
+    }
 
     private async Task<byte[]?> ReadAsync(string key, CancellationToken cancellationToken)
     {
