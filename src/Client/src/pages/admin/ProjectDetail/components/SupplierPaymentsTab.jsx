@@ -5,6 +5,7 @@ import DataState from "../../../../components/DataState";
 import SupplierPayDialog from "./SupplierPayDialog";
 import { useAsync } from "../../../../hooks/useAsync";
 import { useAction } from "../../../../hooks/useAction";
+import { useIsAccountant } from "../../../../hooks/useOfficePaths";
 import { supplierPaymentService } from "../../../../services/supplierService";
 import { saveBlobAsFile } from "../../../../services/paymentService";
 import { dateVi, errorMessage, money } from "../../../../utils/format";
@@ -14,8 +15,10 @@ const STATUS_COLOR = { Due: { bgcolor: "warning.light", color: "warning.dark" },
 const METHOD_LABEL = { Cash: "Tiền mặt", Bank: "Chuyển khoản" };
 
 // SUPPLIER-PAYMENT: chi phí trả nhà cung cấp theo dòng dịch vụ và lợi nhuận dự kiến của sự kiện (doanh thu - chi phí nhà cung cấp).
-// Kế toán/Admin xác nhận đã chi (Manager chỉ ghi Due ở tab Nhà cung cấp của trang quản lý sự kiện).
+// Kế toán xác nhận đã chi (Manager chỉ ghi Due ở tab Nhà cung cấp của trang quản lý sự kiện); Admin chỉ xem — cùng
+// khoản chi cũng xem được gộp trên mọi sự kiện ở trang riêng "Chi phí nhà cung cấp" (SUPPLIER-PAYMENT).
 export default function SupplierPaymentsTab({ projectCode }) {
+  const canPay = useIsAccountant();
   const payments = useAsync(() => supplierPaymentService.list(projectCode), [projectCode]);
   const profit = useAsync(() => supplierPaymentService.profit(projectCode), [projectCode]);
   const { busy, run } = useAction();
@@ -70,7 +73,9 @@ export default function SupplierPaymentsTab({ projectCode }) {
       <Card>
         <CardContent sx={{ pb: 1 }}>
           <Typography variant="h6">Chi phí nhà cung cấp</Typography>
-          <Typography variant="body2" color="text.secondary">Manager ghi khoản cần trả (Due); xác nhận đã chi (Paid) ở đây.</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {canPay ? "Manager ghi khoản cần trả (Due); xác nhận đã chi (Paid) ở đây." : "Manager ghi khoản cần trả (Due); Kế toán xác nhận đã chi (Paid)."}
+          </Typography>
         </CardContent>
         <DataState loading={payments.loading} error={payments.error} onRetry={payments.reload}>
           {payments.data && (
@@ -96,7 +101,7 @@ export default function SupplierPaymentsTab({ projectCode }) {
                       </TableCell>
                       <TableCell>{p.paidDate ? dateVi(p.paidDate) : "—"}</TableCell>
                       <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                        {p.status === "Due" && <Button size="small" variant="contained" disabled={busy} onClick={() => setPaying(p)}>Xác nhận đã chi</Button>}
+                        {canPay && p.status === "Due" && <Button size="small" variant="contained" disabled={busy} onClick={() => setPaying(p)}>Xác nhận đã chi</Button>}
                         {p.status === "Paid" && p.paymentMethod === "Bank" && (
                           <Button size="small" startIcon={<DownloadIcon />} disabled={busy} onClick={() => download(p)}>Biên nhận</Button>
                         )}
@@ -110,7 +115,7 @@ export default function SupplierPaymentsTab({ projectCode }) {
         </DataState>
       </Card>
 
-      <SupplierPayDialog payment={paying} busy={busy} onClose={() => setPaying(null)} onPayCash={payCash} onPayBank={payBank} />
+      {canPay && <SupplierPayDialog payment={paying} busy={busy} onClose={() => setPaying(null)} onPayCash={payCash} onPayBank={payBank} />}
     </Box>
   );
 }

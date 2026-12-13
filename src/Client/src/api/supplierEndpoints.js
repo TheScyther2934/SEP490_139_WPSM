@@ -8,6 +8,13 @@ export const SUPPLIER = {
   update: (id) => `/admin/suppliers/${id}`,
   status: (id) => `/admin/suppliers/${id}/status`,
 
+  // Cross-event list (page "Chi phí nhà cung cấp"): Admin reads, Accountant reads and pays via the per-event routes below.
+  allPayments: (params) => {
+    const q = new URLSearchParams(Object.entries(params ?? {}).filter(([, v]) => v));
+    const qs = q.toString();
+    return `/admin/supplier-payments${qs ? `?${qs}` : ""}`;
+  },
+
   payments: (code) => `${project(code)}/supplier-payments`,
   payCash: (code, paymentId) => `${project(code)}/supplier-payments/${paymentId}/pay-cash`,
   payBank: (code, paymentId) => `${project(code)}/supplier-payments/${paymentId}/pay-bank`,

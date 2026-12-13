@@ -9,7 +9,7 @@ const Row = ({ label, value }) => (
 );
 
 // The rules of the five stages, as Admin configured them.
-export default function PolicyCards({ policy: p, onEdit }) {
+export default function PolicyCards({ policy: p, readOnly, onEdit }) {
   return (
     <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { md: "1fr 1fr" }, alignItems: "start" }}>
       <Alert id="policyTermsNote" severity="info" sx={{ gridColumn: { md: "1 / -1" } }}>
@@ -41,7 +41,7 @@ export default function PolicyCards({ policy: p, onEdit }) {
           <Row label="Hotline hiển thị cho khách" value={p.hotline} />
         </CardContent>
       </Card>
-      <Button variant="outlined" startIcon={<EditIcon />} onClick={onEdit} sx={{ justifySelf: "start" }}>Chỉnh sửa chính sách</Button>
+      {!readOnly && <Button variant="outlined" startIcon={<EditIcon />} onClick={onEdit} sx={{ justifySelf: "start" }}>Chỉnh sửa chính sách</Button>}
     </Box>
   );
 }

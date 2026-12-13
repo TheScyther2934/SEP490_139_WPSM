@@ -84,7 +84,7 @@ public sealed class CreateSupplierPaymentDue(ISupplierStore store, ISupplierPaym
     }
 }
 
-/// <summary>Use case: Kế toán/Admin xác nhận đã chi tiền mặt cho nhà cung cấp.</summary>
+/// <summary>Use case: Kế toán xác nhận đã chi tiền mặt cho nhà cung cấp (Admin chỉ xem).</summary>
 public sealed class PaySupplierPaymentCash(ISupplierStore store, ISupplierPaymentRepository reads, IUnitOfWork unitOfWork)
 {
     public async Task<SupplierPaymentView?> HandleAsync(string projectCode, int userId, int supplierPaymentId, CancellationToken cancellationToken = default)
@@ -99,7 +99,7 @@ public sealed class PaySupplierPaymentCash(ISupplierStore store, ISupplierPaymen
     }
 }
 
-/// <summary>Use case: Kế toán/Admin xác nhận đã chi chuyển khoản cho nhà cung cấp (bắt buộc kèm biên nhận).</summary>
+/// <summary>Use case: Kế toán xác nhận đã chi chuyển khoản cho nhà cung cấp (Admin chỉ xem) (bắt buộc kèm biên nhận).</summary>
 public sealed class PaySupplierPaymentBank(ISupplierStore store, ISupplierPaymentRepository reads, IUnitOfWork unitOfWork)
 {
     public async Task<SupplierPaymentView?> HandleAsync(string projectCode, int userId, int supplierPaymentId,

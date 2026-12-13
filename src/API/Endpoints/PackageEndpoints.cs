@@ -24,6 +24,7 @@ public static class PackageEndpoints
         // Full list including inactive: the Admin edits it, the Accountant only reads it (catalog/packages/price-frames are read-only for the Accountant).
         var adminRead = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin", "Accountant"));
         adminRead.MapGet("/packages", async (ListPackages useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(false, ct)));
+        adminRead.MapGet("/service-categories", async (ListServiceCategories useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(false, ct)));
 
         var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
         admin.MapPost("/packages", async (PackageRequest request, SavePackage useCase, ClaimsPrincipal user, CancellationToken ct) =>
@@ -34,7 +35,6 @@ public static class PackageEndpoints
         admin.MapPut("/packages/{packageId:int}", async (int packageId, PackageRequest request, SavePackage useCase, ClaimsPrincipal user, CancellationToken ct) =>
             await useCase.HandleAsync(packageId, ToCommand(request), UserId(user), ct) is { } saved ? Results.Ok(saved) : Results.NotFound());
 
-        admin.MapGet("/service-categories", async (ListServiceCategories useCase, CancellationToken ct) => Results.Ok(await useCase.HandleAsync(false, ct)));
         admin.MapPost("/service-categories", async (ServiceCategoryRequest request, AddServiceCategory useCase, CancellationToken ct) =>
         {
             var created = await useCase.HandleAsync(new ServiceCategoryCommand(request.Code, request.Name, request.SortOrder, true), ct);

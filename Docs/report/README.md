@@ -12,6 +12,8 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | HALLS-ACCOUNTANT-ACCESS | Bỏ cột "Sự kiện sắp tới"; Kế toán xem được Sảnh tiệc (chỉ đọc) | ⚠️ Xong code, chờ test thật | 80% | 0.5 | 2026-12-10 | [HALLS-ACCOUNTANT-ACCESS.md](HALLS-ACCOUNTANT-ACCESS.md) |
 | RESOURCE-STATUS | Trạng thái thiết bị/tài nguyên + quản lý CRUD | ⚠️ Xong code, chờ migration | 60% | 2 | | [RESOURCE-STATUS.md](RESOURCE-STATUS.md) |
 | RESOURCE-GRID | Dựng lại lưới Lịch tài nguyên (M-21/M-22) theo SDS | ⚠️ Xong code, chưa test tay | 60% | | 2026-12-10 | [RESOURCE-GRID.md](RESOURCE-GRID.md) |
+| ACC-POLICIES-SUPPLIERS-ACCESS | Cho Kế toán xem Policies/Suppliers/Loại dịch vụ/Tài nguyên (chỉ đọc); gọn menu, logo | ⚠️ Xong code, chưa test tay | 80% | | 2026-12-12 | [ACC-POLICIES-SUPPLIERS-ACCESS.md](ACC-POLICIES-SUPPLIERS-ACCESS.md) |
+| REPORT3-4-REFRESH | Làm lại Report 3 (SRS)/Report 4 (SDS) + diagram draw.io khớp hệ thống hiện tại; Report 3 dùng ảnh chụp màn hình thật | 🔄 Đang làm (Report 3: xong nội dung/diagram, còn ảnh chụp màn hình thật — chờ người dùng dựng DB test; Report 4: xong số UC + nội dung, còn refresh TOC tay và xuất lại ảnh PNG do máy không có draw.io/LibreOffice) | 85% | | | [REPORT3-4-REFRESH.md](REPORT3-4-REFRESH.md) |
 | M-05 | Specification Editor & Freeze Baseline | ✅ Xong | 100% | 4 | 2026-10-30 | [M-05.md](M-05.md) |
 | C-02 | Baseline & Detailed Specification - Customer | ✅ Xong | 100% | 1 | 2026-10-31 | [C-02.md](C-02.md) |
 | C-09 | Contract Addendum (làm thêm theo yêu cầu) | ⚠️ Xong màn hình | 80% | 2 | 2026-10-31 | [C-09.md](C-09.md) |
@@ -53,7 +55,7 @@ Trạng thái: ⏳ Chưa làm · 🔄 Đang làm · ⚠️ Xong code, còn đi�
 | ROLES-PAYMENT | Tách 4 vai trò (Admin, Kế toán, Quản lý, Khách hàng) và hoàn thiện luồng thanh toán: tất toán kế toán duyệt, vấn đề thanh toán, điều chỉnh khách xác nhận, Quản lý nhận/chuyển giao, đối soát SePay | 🔄 Test thủ công Luồng 1–9 xong trên database chính; còn cập nhật SRS/SDS, SePay thật, xoá dữ liệu test | 99% | 17 | 3 giờ 32 phút (code) | [ROLES-PAYMENT.md](ROLES-PAYMENT.md) |
 | MANUAL-CHROME-TEST | Test thủ công 9 luồng trên Chrome (database chính), báo cáo Excel ở `tools/e2e/chrome-devtools-report/`; luồng 1–3 xong (9+9+4 bước), phát hiện và sửa I-039, I-042 | 🔄 Đang làm | 40% | 2 | đang đo | [MANUAL-CHROME-TEST.md](MANUAL-CHROME-TEST.md) |
 | COORD-RULES | Admin cấu hình quy tắc sinh nhiệm vụ điều phối theo danh mục dịch vụ (thay fix cứng), yêu cầu qua Discord #sep-code 09/12 | ✅ Xong, đã migrate database chính 09/12 14:29 | 100% | 2 | 37 phút | [COORD-RULES.md](COORD-RULES.md) |
-| SUPPLIER-PAYMENT | Danh mục nhà cung cấp, chi phí trả nhà cung cấp theo dòng dịch vụ, lợi nhuận dự kiến (bỏ đánh giá nhà cung cấp khỏi scope); mở rộng: gắn nhà cung cấp mặc định vào danh mục dịch vụ (CATALOG-SUPPLIER-LINK) | ⚠️ Xong code, đã migrate database chính, chưa test thật | 90% | 2 | 1 giờ | [SUPPLIER-PAYMENT.md](SUPPLIER-PAYMENT.md) |
+| SUPPLIER-PAYMENT | Danh mục nhà cung cấp, chi phí trả nhà cung cấp theo dòng dịch vụ, lợi nhuận dự kiến (bỏ đánh giá nhà cung cấp khỏi scope); mở rộng: gắn nhà cung cấp mặc định vào danh mục dịch vụ (CATALOG-SUPPLIER-LINK); 2026-12-12: trang "Chi phí nhà cung cấp" tổng hợp mọi sự kiện, Admin chỉ xem, Kế toán xác nhận chi; 2026-12-13: sửa lỗi pay-bank thật + "Lợi nhuận dự kiến" trong báo cáo A-11 | ⚠️ Xong code, đã migrate database chính, chưa test thật trên trình duyệt | 90% | 2 | 2 giờ 15 phút | [SUPPLIER-PAYMENT.md](SUPPLIER-PAYMENT.md) |
 
 **Tổng ước lượng phần được giao:** 9.5 PD. C-09 làm thêm, không tính vào tổng.
 

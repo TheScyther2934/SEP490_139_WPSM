@@ -92,7 +92,7 @@ public sealed class AdminRepository(WpsmDbContext db) : IAdminRepository
         var revenue = await GetNetRevenueAsync(from, to, cancellationToken);
         var (addons, events) = await GetEventStatisticsAsync(from, to, cancellationToken);
         return new AdminReportView(from, to, Percent(halls.Sum(x => x.Booked), halls.Sum(x => x.Available)), revenue.Sum(x => x.Received),
-            addons.First(x => x.Status == "Confirmed").Count, halls, revenue, addons, events);
+            addons.First(x => x.Status == "Confirmed").Count, revenue.Sum(x => x.NetProfit), halls, revenue, addons, events);
     }
 
     private static decimal Percent(int part, int whole) => whole == 0 ? 0 : Math.Round(part * 100m / whole, 1);
@@ -119,7 +119,9 @@ public sealed class AdminRepository(WpsmDbContext db) : IAdminRepository
             {
                 x.EventDate, ContractValue = x.CurrentTotal,
                 Variance = x.AddonContracts.Where(a => a.Status == "Confirmed").SelectMany(a => a.Items).Sum(i => (decimal?)(i.Quantity * i.UnitPrice)) ?? 0,
-                Paid = x.Payments.Where(p => p.Status == "Paid").Sum(p => p.Amount) ?? 0
+                Paid = x.Payments.Where(p => p.Status == "Paid").Sum(p => p.Amount) ?? 0,
+                // Paid + Due (dự kiến), cùng công thức EventProfitView.ExpectedProfit (L-39), không query thêm theo từng dòng (L-36).
+                SupplierCost = x.SupplierPayments.Sum(p => (decimal?)p.Amount) ?? 0
             }).ToListAsync(cancellationToken);
         var received = await db.Payments.AsNoTracking().Where(x => x.Status == "Paid" && x.PaidDate >= from && x.PaidDate <= to)
             .Select(x => new { x.PaidDate, x.Amount }).ToListAsync(cancellationToken);
@@ -127,10 +129,12 @@ public sealed class AdminRepository(WpsmDbContext db) : IAdminRepository
         for (var month = new DateOnly(from.Year, from.Month, 1); month <= to; month = month.AddMonths(1))
         {
             var inMonth = projects.Where(p => p.EventDate.Year == month.Year && p.EventDate.Month == month.Month).ToList();
+            var supplierCost = inMonth.Sum(p => p.SupplierCost);
             rows.Add(new NetRevenueRow(month.ToString("yyyy-MM", CultureInfo.InvariantCulture),
                 inMonth.Sum(p => p.ContractValue), inMonth.Sum(p => p.Variance),
                 received.Where(p => p.PaidDate!.Value.Year == month.Year && p.PaidDate.Value.Month == month.Month).Sum(p => p.Amount ?? 0),
-                inMonth.Sum(p => Math.Max(0, p.ContractValue + p.Variance - p.Paid))));
+                inMonth.Sum(p => Math.Max(0, p.ContractValue + p.Variance - p.Paid)),
+                supplierCost, inMonth.Sum(p => p.ContractValue + p.Variance) - supplierCost));
         }
         return rows;
     }

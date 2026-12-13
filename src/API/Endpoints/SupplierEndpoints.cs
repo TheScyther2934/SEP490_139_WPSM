@@ -10,7 +10,7 @@ public sealed record SupplierStatusRequest(string Status);
 public sealed record SupplierPaymentRequest(int SupplierId, int? SpecItemId, string? Description, decimal Amount);
 
 // Danh mục nhà cung cấp (Admin) và chi phí trả nhà cung cấp theo dòng dịch vụ của một sự kiện
-// (Manager ghi nhận Due, Kế toán/Admin xác nhận Paid), cùng báo cáo lợi nhuận dự kiến của sự kiện.
+// (Manager ghi nhận Due, Kế toán xác nhận Paid; Admin chỉ xem), cùng báo cáo lợi nhuận dự kiến của sự kiện.
 // /projects/{id}/... routes pass the GBR-12 filter in WpsmApiEndpoints before reaching here.
 public static class SupplierEndpoints
 {
@@ -34,10 +34,16 @@ public static class SupplierEndpoints
         admin.MapPost("/suppliers/{supplierId:int}/status", async (int supplierId, SupplierStatusRequest request, SetSupplierStatus useCase, CancellationToken ct) =>
             OkOrNotFound(await useCase.HandleAsync(supplierId, request.Status, ct)));
 
+        // Chi phí trả nhà cung cấp trên mọi sự kiện (màn "Chi phí nhà cung cấp"): Admin chỉ đọc, Kế toán đọc và xác nhận đã chi.
+        var office = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin", "Accountant"));
+        office.MapGet("/supplier-payments", async (string? status, string? search, ISupplierPaymentRepository repo, CancellationToken ct) =>
+            Results.Ok(await repo.ListAllAsync(status, search, ct)));
+
         // Chi phí trả nhà cung cấp theo dòng dịch vụ của một sự kiện cụ thể.
         var staff = api.MapGroup("/projects/{id}").RequireAuthorization(policy => policy.RequireRole("Manager", "Admin", "Accountant"));
         var manager = api.MapGroup("/projects/{id}").RequireAuthorization(policy => policy.RequireRole("Manager"));
-        var finance = api.MapGroup("/projects/{id}").RequireAuthorization(policy => policy.RequireRole("Accountant", "Admin"));
+        // Chỉ Kế toán xác nhận đã chi (Admin chỉ xem, theo yêu cầu người dùng); đọc vẫn ở nhóm `staff` phía trên.
+        var finance = api.MapGroup("/projects/{id}").RequireAuthorization(policy => policy.RequireRole("Accountant"));
 
         staff.MapGet("/supplier-payments", async (string id, ISupplierPaymentRepository repo, CancellationToken ct) =>
             Results.Ok(await repo.ListPaymentsAsync(id, ct)));

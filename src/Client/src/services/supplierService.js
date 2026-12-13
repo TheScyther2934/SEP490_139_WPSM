@@ -11,8 +11,9 @@ export const supplierCatalogService = {
   setStatus: (id, status) => axiosClient.post(SUPPLIER.status(id), { status }).then(data),
 };
 
-// Chi phí trả nhà cung cấp theo dòng dịch vụ của một sự kiện: Manager ghi Due, Kế toán/Admin xác nhận Paid.
+// Chi phí trả nhà cung cấp theo dòng dịch vụ của một sự kiện: Manager ghi Due, Kế toán xác nhận Paid (Admin chỉ đọc).
 export const supplierPaymentService = {
+  listAll: (params) => axiosClient.get(SUPPLIER.allPayments(params)).then(data),
   list: (code) => axiosClient.get(SUPPLIER.payments(code)).then(data),
   create: (code, body) => axiosClient.post(SUPPLIER.payments(code), body).then(data),
   payCash: (code, paymentId) => axiosClient.post(SUPPLIER.payCash(code, paymentId)).then(data),

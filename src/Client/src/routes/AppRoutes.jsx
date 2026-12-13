@@ -26,6 +26,7 @@ const Accounts = lazy(() => import("../pages/admin/Accounts"));
 const Halls = lazy(() => import("../pages/admin/Halls"));
 const Resources = lazy(() => import("../pages/admin/Resources"));
 const AdminSuppliers = lazy(() => import("../pages/admin/Suppliers"));
+const SupplierPayments = lazy(() => import("../pages/admin/SupplierPayments"));
 const Packages = lazy(() => import("../pages/admin/Packages"));
 const ServiceCategories = lazy(() => import("../pages/admin/ServiceCategories"));
 const CoordinationTaskRules = lazy(() => import("../pages/admin/CoordinationTaskRules"));
@@ -139,6 +140,7 @@ export default function AppRoutes() {
         <Route path="halls" element={<Halls />} />
         <Route path="resources" element={<Resources />} />
         <Route path="suppliers" element={<AdminSuppliers />} />
+        <Route path="supplier-payments" element={<SupplierPayments />} />
         <Route path="audit-logs" element={<AuditLogs />} />
         <Route path="payment-account" element={<PaymentAccount />} />
         <Route path="payment-logs" element={<PaymentLogs />} />
@@ -172,6 +174,11 @@ export default function AppRoutes() {
         <Route path="packages" element={<Packages />} />
         <Route path="price-frames" element={<PriceFrames />} />
         <Route path="halls" element={<Halls />} />
+        <Route path="policies" element={<Policies />} />
+        <Route path="suppliers" element={<AdminSuppliers />} />
+        <Route path="service-categories" element={<ServiceCategories />} />
+        <Route path="resources" element={<Resources />} />
+        <Route path="supplier-payments" element={<SupplierPayments />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 

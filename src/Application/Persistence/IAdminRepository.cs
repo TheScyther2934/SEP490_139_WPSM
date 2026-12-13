@@ -25,10 +25,12 @@ public sealed record AdminDashboardView(int UpcomingEvents, decimal HallUtilizat
     IReadOnlyList<OverdueAlertView> OverdueAlerts);
 
 public sealed record HallUtilizationRow(string Hall, int Available, int Booked, decimal Utilization);
-public sealed record NetRevenueRow(string Month, decimal ContractValue, decimal AddonValue, decimal Received, decimal Outstanding);
+// SupplierCost/NetProfit: Paid + Due (dự kiến), cùng công thức EventProfitView.ExpectedProfit dùng cho một sự kiện (L-39),
+// tính theo ngày cưới như ContractValue/AddonValue, không chặn ở 0 (lỗ thật phải hiện số âm).
+public sealed record NetRevenueRow(string Month, decimal ContractValue, decimal AddonValue, decimal Received, decimal Outstanding, decimal SupplierCost, decimal NetProfit);
 public sealed record AddonStatusRow(string Status, int Count, decimal Amount);
 public sealed record EventStatusCount(string Status, int Count);
-public sealed record AdminReportView(DateOnly From, DateOnly To, decimal Utilization, decimal NetRevenue, int AddonsConfirmed,
+public sealed record AdminReportView(DateOnly From, DateOnly To, decimal Utilization, decimal NetRevenue, int AddonsConfirmed, decimal NetProfit,
     IReadOnlyList<HallUtilizationRow> Halls, IReadOnlyList<NetRevenueRow> Revenue, IReadOnlyList<AddonStatusRow> AddonsByStatus, IReadOnlyList<EventStatusCount> EventsByStatus);
 
 // A-11 by customer: the events held in the range (not cancelled) grouped by customer. Received is everything paid for those events,

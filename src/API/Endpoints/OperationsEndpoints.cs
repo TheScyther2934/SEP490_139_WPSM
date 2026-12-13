@@ -124,9 +124,12 @@ public static class OperationsEndpoints
     private static void MapResourceCatalog(RouteGroupBuilder api)
     {
         // Admin screen "Quản lý tài nguyên" (RESOURCE-STATUS, outside the SRS): CRUD of the shared equipment pool.
-        var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
-        admin.MapGet("/resources", async (IResourceCatalogStore store, CancellationToken ct) =>
+        // The Admin edits it, the Accountant only reads it (same pattern as Policies/Suppliers/Service Categories).
+        var adminRead = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin", "Accountant"));
+        adminRead.MapGet("/resources", async (IResourceCatalogStore store, CancellationToken ct) =>
             Results.Ok((await store.GetAllAsync(ct)).Select(x => new ResourceView(x.ResourceId, x.Name, x.Type, x.TotalQuantity, x.Status, x.StatusNote))));
+
+        var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
         admin.MapPost("/resources", async (ResourceRequest request, AddResource useCase, CancellationToken ct) =>
         {
             var created = await useCase.HandleAsync(new ResourceCommand(request.Name ?? "", request.Type ?? "", request.TotalQuantity), ct);

@@ -1,6 +1,60 @@
 # [SUPPLIER-PAYMENT] Danh mục nhà cung cấp, chi phí trả nhà cung cấp và lợi nhuận dự kiến
 
-**Trạng thái:** ⚠️ Xong code, build 0 lỗi, unit test đạt; chưa test thật trên trình duyệt (thiếu mật khẩu tài khoản test) · **Ngày:** 2026-12-10 · **Tài liệu:** Ngoài SRS/SDS (Grep `Supplier` không có mã UC/GBR liên quan) — theo yêu cầu trực tiếp của người dùng, dựa trên nhận xét Hội đồng bảo vệ lần 1 ("quản lý chi tiết từng nguồn lực")
+**Trạng thái:** ⚠️ Xong code, build 0 lỗi, unit test đạt; chưa test thật trên trình duyệt (thiếu mật khẩu tài khoản test) · **Ngày:** 2026-12-10, mở rộng 2026-12-12, 2026-12-13 · **Tài liệu:** Ngoài SRS/SDS (Grep `Supplier` không có mã UC/GBR liên quan) — theo yêu cầu trực tiếp của người dùng, dựa trên nhận xét Hội đồng bảo vệ lần 1 ("quản lý chi tiết từng nguồn lực")
+
+## Mở rộng 2026-12-13: sửa lỗi "Loại tệp không hợp lệ" khi chuyển khoản, và "Lợi nhuận dự kiến" trong báo cáo A-11
+- **Lỗi thật phát hiện khi tạo dữ liệu mẫu**: mọi lần xác nhận chi nhà cung cấp bằng **chuyển khoản** đều lỗi
+  "Loại tệp không hợp lệ" (400). Nguyên nhân kép: (1) `SupplierRepository.StoreReceiptAsync` dùng purpose
+  `"SupplierPaymentReceipt"` nhưng `FileService.Folders` (danh sách purpose hợp lệ) không có mục này; (2) sau khi
+  thêm mục đó và CHECK `CK_StoredFiles_Purpose` tương ứng, lộ ra lỗi thứ hai: cột `StoredFiles.Purpose` là
+  `varchar(20)` mà `"SupplierPaymentReceipt"` dài 22 ký tự (lỗi Postgres `22001`). Sửa bằng cách đổi sang tên ngắn
+  hơn `"SupplierReceipt"` (15 ký tự) ở cả `FileService.cs` và `SupplierRepository.cs`. Hai migration liên tiếp:
+  `AddSupplierPaymentReceiptPurpose` (thêm purpose dài, sai) rồi `FixSupplierReceiptPurposeLength` (đổi lại đúng,
+  theo đúng cách "sửa tiếp" chứ không sửa migration đã áp — L-43) — cả hai đã `dotnet ef database update` lên
+  database Supabase chính. Bài học: route pay-bank tưởng đã test (unit test `SupplierPaymentTests.cs` dùng
+  `FakeFiles`, không chạm `FileService` thật) nhưng chưa từng gọi qua `FileService` thật; chỉ lộ ra khi tạo dữ liệu
+  mẫu qua API thật.
+- **"Lợi nhuận dự kiến" trong báo cáo Doanh thu thuần (A-11)**: người dùng hỏi có xem được chi phí sau khi trừ chi
+  phí nhà cung cấp trong `/admin/reports/net-revenue` không. Thêm 2 trường vào `NetRevenueRow`
+  (`IAdminRepository.cs`): `SupplierCost`, `NetProfit` — dùng lại đúng công thức `EventProfitView.ExpectedProfit`
+  (Revenue = ContractValue + AddonValue, trừ SupplierCost Paid+Due, L-39), chỉ cộng dồn theo tháng (theo ngày cưới,
+  cùng cơ sở với ContractValue/AddonValue) thay vì theo từng sự kiện. `AdminRepository.GetNetRevenueAsync` thêm
+  `SupplierCost = x.SupplierPayments.Sum(p => (decimal?)p.Amount) ?? 0` vào ngay projection có sẵn (một query, L-36).
+  `NetProfit` **không** chặn ở 0 như `Outstanding` — lỗ thật phải hiện số âm. Thêm `AdminReportView.NetProfit`
+  (tổng cả khoảng) cho 1 thẻ KPI "Lợi nhuận dự kiến" ở trang tổng quan A-09 (`ReportSummary.jsx`), và 2 cột mới
+  trong bảng A-11 (`NetRevenueReport.jsx`, tô đỏ/xanh theo dấu). Không đổi endpoint, không đổi quyền (route
+  `/admin/reports` đã là Admin+Accountant đọc chung từ trước). Test mới: `tests/Tests/NetRevenueTests.cs`.
+
+## Mở rộng 2026-12-12: trang "Chi phí nhà cung cấp" theo mọi sự kiện + Admin chỉ xem
+Trước đây chỉ xem được chi phí nhà cung cấp **từng sự kiện một** (tab Nhà cung cấp trong trang quản lý sự kiện), và cả Admin
+lẫn Kế toán đều xác nhận được Paid. Theo yêu cầu người dùng ("tôi muốn nó phải một trang để adim và kế toán xem được, kế
+toán sẽ giải quyết về thu chi, admin chỉ cần xem"):
+1. **Trang mới** `/admin/supplier-payments` và `/accountant/supplier-payments` (`pages/admin/SupplierPayments/index.jsx`,
+   dùng chung cho cả hai role) — liệt kê khoản chi nhà cung cấp trên **mọi sự kiện**, lọc theo trạng thái (Due/Paid) và tìm
+   theo mã sự kiện/tên khách/tên nhà cung cấp, theo đúng mẫu `pages/admin/Settlements/index.jsx` (URL giữ bộ lọc, gõ chữ debounce 350ms trước khi đẩy lên URL — L-18).
+2. **Admin chỉ xem, Kế toán xác nhận chi**: thu hẹp nhóm quyền ghi (`finance` trong `SupplierEndpoints.cs`) từ
+   `RequireRole("Accountant", "Admin")` xuống **`RequireRole("Accountant")`** — áp dụng cho cả route cũ `pay-cash`/`pay-bank`
+   và tab Nhà cung cấp cũ (`SupplierPaymentsTab.jsx` thêm `canPay = useIsAccountant()`, ẩn nút "Xác nhận đã chi" và dialog
+   thanh toán khi là Admin; nút tải biên nhận vẫn hiện cho cả hai vì đó là hành động đọc).
+3. **Không thêm route ghi mới**: trang mới gọi lại đúng 2 route `pay-cash`/`pay-bank` theo từng sự kiện (dùng `projectCode`
+   có sẵn trên mỗi dòng của danh sách tổng hợp), không cần endpoint ghi riêng.
+4. **Dữ liệu tổng hợp**: thêm `SupplierPaymentListItemView` + `ISupplierPaymentRepository.ListAllAsync(status, search, ct)`
+   — lọc trên entity trước khi `Select` sang DTO (L-21), `Include` đủ `Project.Customer`, `Project.Manager`, `Supplier`,
+   `SpecItem`, `AddonItem` kèm `AsSplitQuery`, `Take(300)` giống `SettlementRequestEndpoints`/`SettlementStore`.
+
+| File | Vai trò | Điểm cần hiểu |
+|---|---|---|
+| `src/Application/Persistence/SupplierContracts.cs` | `SupplierPaymentListItemView`, `ListAllAsync` | Thêm `ProjectCode`/`CustomerName`/`ManagerName` để trang không cần tra cứu thêm |
+| `src/Infrastructure/Persistence/Repositories/SupplierRepository.cs` | `ListAllAsync` | Lọc `status`/`search` (ILike) trên `SupplierPayments` trước khi chiếu sang view, không query thêm theo từng dòng (L-36) |
+| `src/API/Endpoints/SupplierEndpoints.cs` | `GET /admin/supplier-payments` (nhóm `office`, Admin+Accountant); `finance` thu hẹp còn Accountant | Đọc vẫn ở `staff` (Manager, Admin, Accountant) cho tab cũ, không đổi |
+| `src/Client/src/pages/admin/SupplierPayments/index.jsx` | Trang mới | Dùng lại `SupplierPayDialog`, ẩn cột/nút "Thao tác" khi `!useIsAccountant()` |
+| `src/Client/src/pages/admin/ProjectDetail/components/SupplierPaymentsTab.jsx` | Tab cũ | Thêm `canPay` gating cho nút và dialog xác nhận chi |
+| `src/Client/src/layouts/AdminLayout.jsx`, `AccountantLayout.jsx` | Menu "Chi phí nhà cung cấp" trong nhóm "Thanh toán" | Trỏ `A.supplierPayments` qua `useOfficePaths()` |
+
+**Đã kiểm tra:** `dotnet build WPSM.sln` 0 lỗi, `dotnet test WPSM.sln` 352/352, `npm run build` 0 lỗi, khởi động lại API và
+gọi `GET /api/wpsm/admin/supplier-payments` không token trả 401 (xác nhận route mới đã nạp và yêu cầu đăng nhập).
+**Chưa test:** chưa đăng nhập thật bằng trình duyệt để xem trang/bấm xác nhận chi (không có mật khẩu tài khoản test, và theo
+yêu cầu người dùng không dùng Chrome DevTools MCP trong phiên này).
 
 ## Chức năng này làm gì
 Trước đây hệ thống chỉ ghi "minh chứng đã đặt nhà cung cấp" (`SupplierEvidence`: tên tự do, không tiền). Chức năng này thêm:

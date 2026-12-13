@@ -29,7 +29,7 @@ public sealed class SupplierRepository(WpsmDbContext db, IFileService files) : I
         db.SupplierPayments.FirstOrDefaultAsync(x => x.ProjectId == projectId && x.SupplierPaymentId == supplierPaymentId, cancellationToken);
 
     public async Task<StoredFileView> StoreReceiptAsync(int projectId, string fileName, byte[] content, int uploadedBy, CancellationToken cancellationToken = default) =>
-        await files.StoreAsync(projectId, "SupplierPaymentReceipt", fileName, content, uploadedBy, cancellationToken);
+        await files.StoreAsync(projectId, "SupplierReceipt", fileName, content, uploadedBy, cancellationToken);
 
     // ISupplierRepository (đọc danh mục) ---------------------------------------------------------------------
 
@@ -50,6 +50,25 @@ public sealed class SupplierRepository(WpsmDbContext db, IFileService files) : I
             p.SpecItemId, p.AddonItemId, p.SpecItem?.Description ?? p.AddonItem?.Description ?? "", p.Description, p.Amount, p.Status,
             p.PaymentMethod, p.ReceiptFileName, p.PaidDate, p.CreatedByNavigation.FullName, p.CreatedAt, p.RecordedByNavigation?.FullName))
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<SupplierPaymentListItemView>> ListAllAsync(string? status, string? search, CancellationToken cancellationToken = default)
+    {
+        // Filter on the entity before projecting (L-21).
+        var query = db.SupplierPayments.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(p => p.Status == status.Trim());
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = $"%{search.Trim()}%";
+            query = query.Where(p => EF.Functions.ILike(p.Project.ProjectCode, term) || EF.Functions.ILike(p.Project.Customer.FullName, term)
+                || EF.Functions.ILike(p.Supplier.Name, term));
+        }
+        var rows = await query.Include(p => p.Project).ThenInclude(pr => pr.Customer).Include(p => p.Project).ThenInclude(pr => pr.Manager)
+            .Include(p => p.Supplier).Include(p => p.SpecItem).Include(p => p.AddonItem).AsSplitQuery()
+            .OrderByDescending(p => p.CreatedAt).Take(300).ToListAsync(cancellationToken);
+        return rows.Select(p => new SupplierPaymentListItemView(p.SupplierPaymentId, p.Project.ProjectCode, p.Project.Customer.FullName, p.Project.Manager.FullName,
+            p.SupplierId, p.Supplier.Name, p.Supplier.ServiceType, p.SpecItem?.Description ?? p.AddonItem?.Description ?? "", p.Description, p.Amount, p.Status,
+            p.PaymentMethod, p.PaidDate, p.CreatedAt)).ToList();
     }
 
     public async Task<EventProfitView?> GetProfitAsync(string eventCode, CancellationToken cancellationToken = default)

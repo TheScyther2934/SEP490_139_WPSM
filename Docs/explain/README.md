@@ -4,10 +4,11 @@ Mỗi chức năng có một file, viết theo `_TEMPLATE.md`.
 
 | Mã | Chức năng | File |
 |---|---|---|
-| SUPPLIER-PAYMENT | Danh mục nhà cung cấp, chi phí trả nhà cung cấp theo dòng dịch vụ, lợi nhuận dự kiến | [SUPPLIER-PAYMENT.md](SUPPLIER-PAYMENT.md) |
+| SUPPLIER-PAYMENT | Danh mục nhà cung cấp, chi phí trả nhà cung cấp theo dòng dịch vụ, lợi nhuận dự kiến; trang tổng hợp mọi sự kiện (Admin chỉ xem, Kế toán xác nhận chi); sửa lỗi pay-bank thật ("Loại tệp không hợp lệ" + độ dài cột); thêm "Chi phí nhà cung cấp"/"Lợi nhuận dự kiến" vào báo cáo A-11 | [SUPPLIER-PAYMENT.md](SUPPLIER-PAYMENT.md) |
 | CATALOG-SUPPLIER-LINK | Gắn nhà cung cấp mặc định cho dịch vụ trong danh mục chuẩn | [CATALOG-SUPPLIER-LINK.md](CATALOG-SUPPLIER-LINK.md) |
 | HALLS-ACCOUNTANT-ACCESS | Bỏ cột "Sự kiện sắp tới" ở Quản lý sảnh tiệc; Kế toán xem được Sảnh tiệc (chỉ đọc) | [HALLS-ACCOUNTANT-ACCESS.md](HALLS-ACCOUNTANT-ACCESS.md) |
 | ACC-CATALOG-ACCESS | Cho Kế toán xem Catalog/Packages/PriceFrames | [ACC-CATALOG-ACCESS.md](ACC-CATALOG-ACCESS.md) |
+| ACC-POLICIES-SUPPLIERS-ACCESS | Kế toán xem được Chính sách (A-06..08), Nhà cung cấp, Loại dịch vụ (A-22), Tài nguyên chỉ đọc; menu/logo Kế toán đồng bộ Admin | [ACC-POLICIES-SUPPLIERS-ACCESS.md](ACC-POLICIES-SUPPLIERS-ACCESS.md) |
 | RESOURCE-STATUS | Trạng thái thiết bị/tài nguyên + quản lý CRUD | [RESOURCE-STATUS.md](RESOURCE-STATUS.md) |
 | RESOURCE-GRID | Lưới Lịch tài nguyên theo Day/Week/Month (sảnh×ca×ngày, tài nguyên×ngày tô đỏ/vàng) | [RESOURCE-GRID.md](RESOURCE-GRID.md) |
 | M-05 | Đặc tả và chốt baseline | [m05-specification-freeze.md](m05-specification-freeze.md) |

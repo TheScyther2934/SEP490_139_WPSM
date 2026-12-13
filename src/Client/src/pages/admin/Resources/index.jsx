@@ -9,6 +9,7 @@ import ResourceTable from "./components/ResourceTable";
 import ResourceDialog from "./components/ResourceDialog";
 import { useAsync } from "../../../hooks/useAsync";
 import { useAction } from "../../../hooks/useAction";
+import { useIsAccountant } from "../../../hooks/useOfficePaths";
 import { resourceCatalogService } from "../../../services/operationsService";
 import { notify } from "../../../store/notifySlice";
 import { errorMessage } from "../../../utils/format";
@@ -16,8 +17,10 @@ import { errorMessage } from "../../../utils/format";
 const STATUS_TITLE = { Maintenance: "Chuyển sang bảo trì", Active: "Dùng lại", Retired: "Loại bỏ tài nguyên" };
 
 // RESOURCE-STATUS (outside the SRS): CRUD of the shared equipment pool used by M-21 (lịch tài nguyên). Status change keeps an optional note.
+// Read-only for the Accountant (ACC-POLICIES-SUPPLIERS-ACCESS follow-up): only the Admin edits.
 export default function Resources() {
   const dispatch = useDispatch();
+  const readOnly = useIsAccountant();
   const { data, loading, error, reload, setData } = useAsync(() => resourceCatalogService.list());
   const [editing, setEditing] = useState(undefined);
   const [changingStatus, setChangingStatus] = useState(null); // { resource, status }
@@ -50,17 +53,19 @@ export default function Resources() {
   return (
     <>
       <PageHeader code="RESOURCE-STATUS" title="Quản lý tài nguyên" subtitle="Thiết bị dùng chung cho mọi sảnh (máy chiếu, ghế, loa…): tổng số lượng và trạng thái. Việc phân bổ cho từng sự kiện làm ở Lịch tài nguyên."
-        actions={<Button id="addResource" variant="contained" startIcon={<AddIcon />} onClick={() => setEditing(null)}>Thêm tài nguyên</Button>} />
+        actions={!readOnly && <Button id="addResource" variant="contained" startIcon={<AddIcon />} onClick={() => setEditing(null)}>Thêm tài nguyên</Button>} />
       <Card>
         <DataState loading={loading} error={error} onRetry={reload}>
-          {data && <ResourceTable items={data} busy={busy} onEdit={setEditing} onStatus={(r, status) => setChangingStatus({ resource: r, status })} />}
+          {data && <ResourceTable items={data} busy={busy} readOnly={readOnly} onEdit={setEditing} onStatus={(r, status) => setChangingStatus({ resource: r, status })} />}
         </DataState>
       </Card>
-      <ResourceDialog open={editing !== undefined} initial={editing} onClose={() => setEditing(undefined)} onSave={save} />
-      <TextDialog open={!!changingStatus} title={changingStatus ? STATUS_TITLE[changingStatus.status] : ""} busy={busy}
-        confirmText="Xác nhận" color={changingStatus?.status === "Retired" ? "error" : "primary"} label="Ghi chú (không bắt buộc)" maxLength={300}
-        description={changingStatus && `${changingStatus.resource.name}: các lượt phân bổ đã có vẫn giữ, chỉ không nhận lượt phân bổ mới khi không ở trạng thái Đang dùng.`}
-        onClose={() => setChangingStatus(null)} onConfirm={confirmStatus} />
+      {!readOnly && <ResourceDialog open={editing !== undefined} initial={editing} onClose={() => setEditing(undefined)} onSave={save} />}
+      {!readOnly && (
+        <TextDialog open={!!changingStatus} title={changingStatus ? STATUS_TITLE[changingStatus.status] : ""} busy={busy}
+          confirmText="Xác nhận" color={changingStatus?.status === "Retired" ? "error" : "primary"} label="Ghi chú (không bắt buộc)" maxLength={300}
+          description={changingStatus && `${changingStatus.resource.name}: các lượt phân bổ đã có vẫn giữ, chỉ không nhận lượt phân bổ mới khi không ở trạng thái Đang dùng.`}
+          onClose={() => setChangingStatus(null)} onConfirm={confirmStatus} />
+      )}
     </>
   );
 }

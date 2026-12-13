@@ -1,14 +1,15 @@
 import { Button, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 
 // A-22 rows: order, name, stored code, number of services (active / all), status.
-export default function CategoryTable({ items, onEdit }) {
+export default function CategoryTable({ items, readOnly, onEdit }) {
   return (
     <TableContainer>
       <Table id="categoryTable" size="small" sx={{ "& td, & th": { py: 1.25 } }}>
         <TableHead>
           <TableRow>
             <TableCell sx={{ width: 80 }}>Thứ tự</TableCell><TableCell>Tên danh mục</TableCell><TableCell>Mã lưu trữ</TableCell>
-            <TableCell align="center">Dịch vụ đang dùng / tổng</TableCell><TableCell align="center">Trạng thái</TableCell><TableCell align="right">Thao tác</TableCell>
+            <TableCell align="center">Dịch vụ đang dùng / tổng</TableCell><TableCell align="center">Trạng thái</TableCell>
+            {!readOnly && <TableCell align="right">Thao tác</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -25,7 +26,7 @@ export default function CategoryTable({ items, onEdit }) {
                 <Chip size="small" data-status label={c.active ? "Đang dùng" : "Ngừng dùng"}
                   sx={c.active ? { bgcolor: "success.light", color: "success.main" } : { bgcolor: "#eceff3", color: "text.secondary" }} />
               </TableCell>
-              <TableCell align="right"><Button size="small" onClick={() => onEdit(c)}>Sửa</Button></TableCell>
+              {!readOnly && <TableCell align="right"><Button size="small" onClick={() => onEdit(c)}>Sửa</Button></TableCell>}
             </TableRow>
           ))}
         </TableBody>

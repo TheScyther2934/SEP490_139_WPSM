@@ -25,7 +25,7 @@ public sealed class FileService(WpsmDbContext db, IFileStorage storage, FileStor
     {
         ["ProofPhoto"] = "proof", ["Thumbnail"] = "proof",
         ["DepositReceipt"] = "receipts", ["PaymentReceipt"] = "receipts", ["SettlementReceipt"] = "receipts", ["PaymentEvidence"] = "payments",
-        ["SupplierEvidence"] = "suppliers", ["BeoSheet"] = "beo"
+        ["SupplierEvidence"] = "suppliers", ["BeoSheet"] = "beo", ["SupplierReceipt"] = "receipts"
     };
 
     public async Task<StoredFileView?> UploadAsync(FileUploadCommand command, CancellationToken cancellationToken = default)

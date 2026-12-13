@@ -18,6 +18,8 @@ import BuildIcon from "@mui/icons-material/Build";
 import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import LinkIcon from "@mui/icons-material/Link";
+import LabelIcon from "@mui/icons-material/Label";
+import PaidIcon from "@mui/icons-material/Paid";
 import DescriptionIcon from "@mui/icons-material/Description";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import TopNavShell from "./TopNavShell";
@@ -26,35 +28,38 @@ import { PATHS } from "../routes/paths";
 
 const A = PATHS.admin;
 // Order of the A-01 navigation (SRS 10.1): catalog → price frames → policies → reports → monitoring screens.
+// "Danh mục" matches the Accountant menu's own "Danh mục" group label-for-label and icon-for-icon (same 8 read-only
+// screens there) so both navbars look alike wherever they share a screen.
 const ITEMS = [
   { label: "Tổng quan", icon: DashboardIcon, to: A.dashboard },
   { label: "Hợp đồng", icon: DescriptionIcon, to: A.contracts },
   { label: "Sự kiện", icon: FolderSharedIcon, to: A.projects },
-  { label: "Sảnh tiệc", icon: MeetingRoomIcon, to: A.halls },
-  { label: "Tài nguyên", icon: BuildIcon, to: A.resources },
-  { label: "Nhà cung cấp", icon: LocalShippingIcon, to: A.suppliers },
   {
-    // Gộp các màn danh mục cho gọn, giống nhóm "Danh mục" ở menu Kế toán.
     label: "Danh mục", icon: MenuBookIcon, children: [
       { label: "Bảng dịch vụ", icon: CategoryIcon, to: A.catalog },
-      { label: "Combo", icon: Inventory2Icon, to: A.packages },
+      { label: "Loại dịch vụ", icon: LabelIcon, to: A.serviceCategories },
+      { label: "Combo dịch vụ", icon: Inventory2Icon, to: A.packages },
       { label: "Khung giá", icon: PriceChangeIcon, to: A.priceFrames },
+      { label: "Sảnh tiệc", icon: MeetingRoomIcon, to: A.halls },
+      { label: "Nhà cung cấp", icon: LocalShippingIcon, to: A.suppliers },
+      { label: "Tài nguyên", icon: BuildIcon, to: A.resources },
+      { label: "Chính sách", icon: GavelIcon, to: A.policies },
     ],
   },
-  { label: "Chính sách", icon: GavelIcon, to: A.policies },
   { label: "Báo cáo", icon: AssessmentIcon, to: A.reports },
   {
     label: "Giám sát", icon: WarningIcon, children: [
       { label: "Việc trễ hạn", icon: WarningIcon, to: A.overdueAlerts },
       { label: "Khiếu nại", icon: ReportProblemIcon, to: A.complaints },
       { label: "Yêu cầu đặc biệt", icon: RuleIcon, to: A.exceptionRequests },
+      { label: "Phân công quản lý", icon: AssignmentIndIcon, to: A.assignments },
     ],
   },
   {
     label: "Thanh toán", icon: ReceiptLongIcon, children: [
       { label: "Tất toán", icon: ReceiptLongIcon, to: A.settlements },
       { label: "Vấn đề thanh toán", icon: ReportProblemIcon, to: A.paymentIssues },
-      { label: "Phân công quản lý", icon: AssignmentIndIcon, to: A.assignments },
+      { label: "Chi phí nhà cung cấp", icon: PaidIcon, to: A.supplierPayments },
       { label: "Nhật ký thanh toán", icon: ReceiptLongIcon, to: A.paymentLogs },
       { label: "Tài khoản nhận tiền", icon: AccountBalanceIcon, to: A.paymentAccount },
       { label: "Kết nối SePay", icon: LinkIcon, to: A.sepayConnection },
