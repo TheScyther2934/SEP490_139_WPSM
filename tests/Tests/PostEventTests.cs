@@ -11,7 +11,7 @@ using Xunit;
 namespace Tests;
 
 /// <summary>
-/// After the event: ratings (UC-14, GBR-10) and complaints (UC-15, UC-35, UC-36, UC-46). Rules alone first, then the use cases on an
+/// After the event: ratings (UC-10, GBR-16) and complaints (UC-11, UC-12, UC-30, UC-38). Rules alone first, then the use cases on an
 /// in-memory database.
 /// </summary>
 public sealed class PostEventTests
@@ -46,7 +46,7 @@ public sealed class PostEventTests
     public void A_complaint_comes_after_the_event_and_its_code_skips_codes_already_taken()
     {
         Assert.Contains("đã diễn ra", Assert.Throws<BusinessRuleException>(() => PostEventPolicy.ValidateComplaint("Locked", "Âm thanh rè")).Message);
-        Assert.Contains("MSG25", Assert.Throws<BusinessRuleException>(() => PostEventPolicy.ValidateComplaint("Completed", " ")).Message);
+        Assert.Contains("MSG02", Assert.Throws<BusinessRuleException>(() => PostEventPolicy.ValidateComplaint("Completed", " ")).Message);
         Assert.Equal("Âm thanh rè", PostEventPolicy.ValidateComplaint("Completed", " Âm thanh rè "));
         Assert.Equal("CMP-001-01", PostEventPolicy.NextComplaintCode("WPSM-2025-001", 0, []));
         Assert.Equal("CMP-001-03", PostEventPolicy.NextComplaintCode("WPSM-2025-001", 1, ["CMP-001-02"]));

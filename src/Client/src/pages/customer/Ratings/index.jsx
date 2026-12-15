@@ -25,7 +25,7 @@ import { notify } from "../../../store/notifySlice";
 import { PATHS } from "../../../routes/paths";
 import { dateTimeVi, errorMessage } from "../../../utils/format";
 
-// C-13: Rate Services (Hall, Menu, Decor, MC) (UC-14 | GBR-10 | MSG16/26)
+// C-13: Rate Services (Hall, Menu, Decor, MC) (UC-14 | GBR-16 | MSG16/26)
 export default function Ratings() {
   const dispatch = useDispatch();
   const navigate = useNavigate();

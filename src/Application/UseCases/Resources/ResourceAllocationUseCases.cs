@@ -63,7 +63,7 @@ internal static class AllocationSteps
         return (start, end);
     }
 
-    /// <summary>The overlapping allocations when the request does not fit (GBR-09); empty when it fits.</summary>
+    /// <summary>The overlapping allocations when the request does not fit (GBR-15); empty when it fits.</summary>
     public static async Task<IReadOnlyList<ConflictView>> ConflictsAsync(IResourceAllocationStore store, Resource resource, DateTime startUtc, DateTime endUtc,
         int quantity, int? excludeAllocationId, CancellationToken cancellationToken)
     {

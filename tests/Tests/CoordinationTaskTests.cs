@@ -12,7 +12,7 @@ using Xunit;
 namespace Tests;
 
 /// <summary>
-/// Coordination tasks (UC-30..UC-32): the rules on their own (policy and the DayOfTask entity, no database),
+/// Coordination tasks (UC-24..UC-26): the rules on their own (policy and the DayOfTask entity, no database),
 /// then the use cases end to end on an in-memory database, as the API calls them.
 /// </summary>
 public sealed class CoordinationTaskTests : IDisposable

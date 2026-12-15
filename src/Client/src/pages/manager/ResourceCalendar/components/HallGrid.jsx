@@ -6,7 +6,7 @@ import { dateVi, slotLabel, weekdayVi } from "../../../../utils/format";
 
 const dayLabel = (day) => `${weekdayVi(day)} ${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
-// Lưới 1: halls × slots × days. A cell is a Wedding Project (GBR-09 keeps one project per hall+slot+date);
+// Lưới 1: halls × slots × days. A cell is a Wedding Project (GBR-15 keeps one project per hall+slot+date);
 // empty cells are free. Clicking a project opens the allocation dialog for it.
 export default memo(function HallGrid({ halls, bookings, days, view, onSelectProject }) {
   const bookingMap = useMemo(() => {

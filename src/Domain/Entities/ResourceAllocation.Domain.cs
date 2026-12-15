@@ -2,7 +2,7 @@ using Domain.Rules;
 
 namespace Domain.Entities;
 
-/// <summary>Behaviour of an allocation; the capacity check (GBR-09) needs the other allocations and is done by the use case.</summary>
+/// <summary>Behaviour of an allocation; the capacity check (GBR-15) needs the other allocations and is done by the use case.</summary>
 public partial class ResourceAllocation
 {
     /// <summary>A new allocation in the hall of the event; times are UTC.</summary>

@@ -698,3 +698,296 @@ phiếu cọc, xác nhận đặt cọc mới tạo sự kiện):
   đúng + đã validate XML + đã có chú thích rõ ràng cho phần ảnh Word chưa xuất lại được. Chưa làm: mở bằng
   draw.io để kiểm tra bằng mắt (không có công cụ), chưa xuất lại ảnh PNG nhúng vào docx (không có draw.io/
   LibreOffice), chưa cập nhật field "Table of Contents" của `v5.docx` (phải làm tay trong Word, F9).
+
+## 9. Report 4 — xuất lại ảnh PNG thật và dọn các mục còn treo (14/12/2026, phiên mới)
+
+Phát hiện đầu phiên: máy này **đã có sẵn** `C:\Program Files\draw.io\draw.io.exe` (CLI export) và
+`C:\Program Files\LibreOffice` (mới cài 14/12 8:18, dùng để convert docx→PDF kiểm tra bằng mắt) — hai công cụ mà
+mục 7.5/7.8/8 (và các dòng "chưa làm" ở `REPORT3-4-REFRESH.md`) từng ghi "máy này không có". Dùng để giải quyết
+dứt điểm các việc còn treo của Report 4.
+
+**Đã làm xong:**
+- Xuất lại **97/97 file PNG** (scale=2) từ toàn bộ `Report 4/Diagram/` bằng
+  `"C:\Program Files\draw.io\draw.io.exe" --export --page-index 1 --format png --scale 2` (mỗi `.drawio` 1 trang).
+- Ghép đúng ảnh ↔ hyperlink "Source file" trong `WPSM_Report4_SDS_v5.docx` bằng thứ tự xuất hiện của
+  `<a:blip r:embed>`/`<w:hyperlink>` trong `document.xml` (không suy từ rels Target, vì rels Target có thể stale —
+  xem phát hiện dưới): **89 ảnh thay thế + 8 ảnh chèn mới = 97, khớp đủ, không ảnh nào dư/thiếu**.
+- **Phát hiện lỗi thật** (không phải do phiên này gây ra): 8 hyperlink "Source file" của UC-42/43/44/45 (cả
+  class+sequence) có **Target trong `document.xml.rels` vẫn trỏ tên file CŨ** (UC-48/49/50/51 — tên trước khi đổi
+  số ở mục 7.7) dù **text hiển thị** đã đúng UC-42/43/44/45 — dead link ẩn, chỉ thấy khi đọc rels, không thấy khi
+  đọc văn bản. Đã sửa cả 8 Target.
+- Xoá 5 ghi chú đỏ "ảnh nhúng vẫn là ảnh cũ, máy này không có draw.io/LibreOffice" (mục 7.8) — không còn đúng,
+  đã xuất ảnh mới cho toàn bộ UC-13/14/15/16/29.
+- Sửa câu Change Log cũ mô tả sai hiện trạng ("UC-42..45 chưa có ảnh nhúng, UC-29 ảnh cũ-stale") thành mô tả
+  đúng hiện trạng mới; thêm 1 dòng Change Log 14/12/2026 tóm tắt việc đã làm.
+- Sửa 2 chỗ caption/text ghi sai **33 bảng** → đúng **48 bảng** (đếm trực tiếp `style="swimlane..."` trong
+  `Figure 3 - Database Diagram.drawio` = 48, khớp 33 cũ + 15 mới thêm ở Giai đoạn 1 — câu cũ quên cập nhật số
+  sau khi thêm bảng).
+- Đóng gói thành `WPSM_Report4_SDS_v6.docx` (140 entry = 132 gốc + 8 media mới, 64.189.711 byte), convert bằng
+  LibreOffice ra PDF (139 trang) để xem bằng mắt qua Chrome (máy không có pdftoppm/poppler — PDF.js của Chrome
+  thay thế được). **Đã xác nhận bằng mắt**: trang 1 (bìa), 5 (Software Architecture), 7 (Package Diagram), 10
+  (Database Diagram, caption "48 tables" đúng), 90/91/95 (UC-15/UC-29/UC-45, không còn ghi chú đỏ), 127/128
+  (UC-42 class+sequence, ảnh mới chèn đúng, Source file link đúng UC-42), 134 (Event Status Life Cycle, Figure 87,
+  ảnh mới), 139 (trang cuối, cấu trúc nguyên vẹn) — tất cả hiển thị đúng, không đè chữ, không lỗi cấu trúc.
+- File chính thức mới: `docs/design/Report 4/Doc/WPSM_Report4_SDS_v6.docx` (giữ nguyên `v5.docx` làm lịch sử,
+  không xoá).
+
+**Vẫn còn (không đổi so với mục 7.8, không phụ thuộc công cụ):**
+- TOC của `v6.docx` chưa tự refresh hiển thị (mở bằng Word, Ctrl+A rồi F9 — `w:settings.xml` đã có sẵn
+  `<w:updateFields w:val="true"/>` nên Word sẽ tự hỏi cập nhật khi mở, không cần làm thủ công thêm).
+- Chưa rà lại chữ "UC-xx" nằm rải rác trong NỘI DUNG từng file `.drawio` (mục 7.7 đã ghi chú việc này, chỉ sửa
+  tên file/`<diagram name>`/tham chiếu chéo, chưa quét hết mọi nhãn trong thân hình vẽ).
+
+## 10. Đối chiếu lại toàn bộ Report 3 + Report 4 với code thật (14/12/2026, theo yêu cầu "kiểm tra report3-4 và code")
+
+Trước khi sửa tiếp, đã kiểm tra có hệ thống 6 điểm giữa `WPSM_Report3_SRS_v9.docx` (SRS), `WPSM_Report4_SDS_v6.docx`
+(SDS) và code thật — **khớp tốt ở cả 6 điểm**, không cần sửa gì thêm:
+1. Danh sách UC-01..45 (SRS 4.2) — khớp tên/mô tả với `ContractDraftUseCases`, `ServiceAdjustmentUseCases`,
+   `AssignmentEndpoints`, `PaymentIssueUseCases`, `SepayReconcileJob`...
+2. Actors (SRS 4.1) — Customer/Manager/Accountant/Admin khớp đúng 4 role thật trong `RequireRole(...)`.
+3. Background Jobs (SRS 5.3 + SDS Part IV.2) — JOB-01/03/04/05/07/08/09/10/11/12, lịch cron khớp 100% `Program.cs`.
+4. Database Design (SDS, 48 bảng) — đếm `grep -c "DbSet<" src/Infrastructure/Persistence/*.cs` = đúng 48, tên
+   khớp từng bảng.
+5. Screen Inventory (SRS 5.1.b) — mã G/C/M/A-xx khớp đúng route thật trong `paths.js`, kể cả nhóm Accountant dùng
+   chung Admin (A-20..A-37, mục 7.6).
+6. GBR-12 — câu luật khớp hành vi code (`/admin/projects/{code}` có thật, Admin xem được chi tiết dự án).
+
+**Kiểm tra sâu hơn bằng script** (`extract_class_names.js`/`verify_class_names.js`,
+`extract_seq_names.js`/`verify_seq_names.js` trong scratchpad): trích mọi tên class/interface trong 45 Class
+Diagram và mọi lifeline/lệnh gọi trong 48 Sequence Diagram của Report 4, `grep -rlw` từng tên trong `src/` —
+**0/0 tên bị thiếu** trên toàn bộ 97 file (vài "missing" là nhiễu artifact font-style như "«DB»DB (SQL)",
+"«UI»Browser", không phải tên class thật). Kết luận: nội dung 36 UC "chỉ đổi số, chưa vẽ lại" (mục 2.6/7.7) thực
+ra **đã tham chiếu đúng class/method thật đang chạy** — lo ngại trước đó về nội dung lỗi thời phần lớn không còn
+đúng; các file gốc (trước đợt đổi số sai 13/12) đã được vẽ chính xác theo code từ khi tạo.
+
+**Phát hiện thật duy nhất** (không phải ở diagram, mà ở VĂN BẢN THÂN `SDS v6.docx`): 9 UC đã có số thật theo mục
+7.1 (UC-18 Cancel Event, UC-17 Record Stage Note, UC-31 View Manager Dashboard, UC-21 Upload Supplier Evidence,
+UC-28 Request Resource Exception, UC-04 Manage Signed-in Devices, UC-19 Manage Co-managers, UC-40 Manage
+Accounts, UC-41 View Audit Log) — tên file `.drawio` và "Source file" link đã đúng số, nhưng **tiêu đề chương,
+tiêu đề mục con và caption hình trong văn bản SDS vẫn ghi "(ngoài SRS)" hoặc "(cần xác nhận)"**, không khớp với
+`SRS v9.docx` (đã liệt kê đúng cả 9 UC này với số thật ở mục 4.2). Đây là tàn dư từ trước khi mục 7 phát hiện
+`SRS.txt` sai nguồn (phần diagram đã sửa số ở mục 7.7, nhưng câu chữ quanh caption trong docx chưa được đồng bộ
+theo).
+
+**Đã sửa xong**: 26 vị trí trong `document.xml` của `v6.docx` (14 tiêu đề chương/mục, 20 caption hình `Figure
+14/20/21/22/23/24/25/34/35/38/39/78/79/80/81/82/83/84/85`, 2 câu văn xuôi) — thêm đúng số UC, bỏ nhãn "(ngoài
+SRS)"/"(cần xác nhận)". Giữ nguyên 1 chỗ "ngoài SRS" hợp lệ (mô tả bảng Suppliers, screen A-31, thật sự không có
+UC). `[xml]` PowerShell hợp lệ sau khi sửa. Thêm 1 đoạn vào dòng Change Log 14/12/2026 ghi lại phát hiện và số
+chỗ đã sửa. Đóng gói thành `WPSM_Report4_SDS_v7.docx` (140 entry, 64.190.054 byte — gần như không đổi so với v6
+vì chỉ sửa chữ, không đổi ảnh). Convert PDF bằng LibreOffice, xác nhận bằng mắt qua Chrome ở 3 trang: 51 (2.3
+UC-18 Cancel Event), 122 (Figure 81 UC-19 Manage Co-managers), 123 (15.3 UC-40 Manage Accounts (A-19)) — đúng cả
+3. File chính thức mới: `docs/design/Report 4/Doc/WPSM_Report4_SDS_v7.docx` (giữ nguyên v5/v6 làm lịch sử).
+
+## 11. Kiểm tra lại lần nữa (14/12/2026, theo yêu cầu "check lại lần nữa doc 3,4 xem còn lỗi gì không")
+
+Sau khi có `v9.docx`/`v7.docx`, kiểm tra tiếp các phần CHƯA rà ở mục 10 — đối chiếu CHÉO giữa SRS và SDS (không
+chỉ từng file với code), GBR-12 câu chữ chính xác, Permission Matrix, nội dung body UC-48..51, TOC staleness:
+
+1. Đối chiếu chéo bảng UC-01..45 giữa SRS v9 (4.2 Use Cases) và SDS v7 — khớp tên/mô tả, kể cả 4 UC mới nhất
+   (UC-42 Accept/Refuse Event Assignment, UC-43 Confirm Stage-2 Adjustment, UC-44 Handle Payment Issue, UC-45
+   Reconcile SePay Transactions).
+2. Bảng "Use cases: previous → current" trong SRS (mục lịch sử đổi số, dòng ~3630-3665, có nhắc UC-46..51) — đây
+   là bảng mapping lịch sử hợp lệ, không phải lỗi còn sót.
+3. GBR-12 — so câu chữ giữa SRS và SDS: nhất quán, khớp code thật `ProjectRepository.CanAccessAsync` (Admin/
+   Accountant full access, Manager theo ManagerId/co-manager/pending handover, Customer theo CustomerId).
+4. Permission Matrix (SRS, spot-check vài dòng: Event assignment Accept/refuse/hand over, Contract draft/deposit)
+   — khớp đúng role thật trong `AssignmentEndpoints.cs`, `ContractDraftEndpoints.cs`.
+5. 5 màn mockup (M-19, M-20, M-22, C-16, C-19) — vẫn có mặt đúng trong Screen List và caption hình của SRS v9,
+   đánh dấu đúng "(mockup)", không bị quên.
+
+**Phát hiện lỗi thật (SRS v9, chưa từng sửa ở các lượt trước vì các lượt trước chỉ sửa SDS)**: mục Background
+Jobs (Part IV/5.3), job JOB-12 "Reconcile SePay Transactions" — câu mô tả "*Catch transactions the webhook
+missed and re-match ones left pending (UC-51)*" dùng **số UC cũ trước đợt renumber 13/12/2026**; đúng phải là
+**UC-45** (Reconcile SePay Transactions) — SDS v7 ở đúng vị trí tương ứng (JOB-12) đã ghi đúng "(UC-45)" từ
+trước. Lý do bỏ sót: đây là văn bản thân bài (Part IV Background Jobs), không phải caption/tiêu đề chương nên
+không nằm trong 26 vị trí đã quét ở mục 10 (phạm vi quét lúc đó chỉ nhắm vào SDS, không nhắm vào SRS).
+
+**Đã sửa**: thay "(UC-51)" → "(UC-45)" tại đúng 1 vị trí (grep xác nhận chuỗi cũ chỉ xuất hiện 1 lần trước khi
+sửa). `[xml]` PowerShell hợp lệ sau khi sửa. Đóng gói lại thành `WPSM_Report3_SRS_v10.docx` (162 entry,
+35.527.712 byte — gần như không đổi so với v9 vì chỉ sửa 1 cụm số). File chính thức mới:
+`docs/design/Report 3/Doc/WPSM_Report3_SRS_v10.docx` (giữ nguyên v9 trở về trước làm lịch sử).
+
+**Chưa kiểm tra hết** (giới hạn phạm vi lượt này, không phải lỗi đã biết mà chưa sửa): chưa rà hết toàn bộ 42
+dòng Permission Matrix với code (chỉ spot-check vài dòng); chưa mở bằng mắt qua PDF cho `v10.docx` (chỉ sửa 1
+cụm số, không ảnh hưởng layout/ảnh nên không bắt buộc); TOC vẫn cần Word Update Table/F9 như đã biết.
+
+## 12. Rà hết 42/42 dòng Permission Matrix (14/12/2026, theo yêu cầu "rà hết toàn bộ cho tôi")
+
+Giao cho subagent fork đối chiếu từng dòng của bảng "4.4 Permission Matrix" (`v10.docx`) với `RequireRole`/route
+group thật trong `src/API/Endpoints/*.cs`. **39/42 dòng khớp đúng** (bao gồm các dòng dễ nhầm: Contract draft
+chỉ Accountant ghi, Event assignment accept/refuse=Manager còn reassign=Accountant, Resource calendar chỉ
+Manager, Exception request decide chỉ Admin, cách dùng "View only" cho Admin ở dòng Payment issue — khớp đúng
+comment trong `PaymentIssueEndpoints.cs:10`).
+
+**3 lệch tìm thấy, đã sửa (người dùng xác nhận "sửa rồi báo cáo lại")** — cả 3 đều là sửa TÀI LIỆU cho khớp hành
+vi code thật (đúng tinh thần của task này: đưa docs khớp hệ thống hiện tại, không đổi hành vi hệ thống):
+
+1. **"Stage note | Add / view"** — giá trị Admin="View" không nằm trong thang Full/Restricted/No mà câu mở đầu
+   bảng tự định nghĩa ("Rules are enforced on the server"). Đọc code: `EventFlowEndpoints.cs` cho route ghi
+   stage note dùng `RequireRole("Manager","Admin")` — server **không chặn** Admin ghi, chỉ `ContractTab.jsx`
+   (frontend) ẩn form với Admin. Câu khẳng định "enforced on the server" không đúng cho đúng 1 ngoại lệ này.
+   **Đã sửa**: thêm vế ngoại lệ vào câu mở đầu bảng — "Rules are enforced on the server, except stage notes: the
+   API lets Admin add them too, only the client hides the form from Admin." (không đổi giá trị cột, vì "View"
+   vẫn mô tả đúng trải nghiệm thật của Admin qua giao diện).
+2. **"Deposit request | View own (before the event exists)" — Admin="No"** — sai: `ContractDraftEndpoints.cs`
+   dòng `office.MapGet("/contract-drafts"...)`/`office.MapGet("/contract-drafts/{id}"...)` cho nhóm `office`
+   (Admin+Accountant) đọc **mọi** hợp đồng nháp, không giới hạn theo người tạo — đúng nghĩa "Full" theo định
+   nghĩa đầu bảng ("Full = unrestricted"), không phải "No". **Đã sửa**: "No" → "Full".
+3. **"Supplier evidence | Upload / view" — Accountant="View"** — sai: route xem minh chứng nhà cung cấp theo sự
+   kiện (`EventFlowEndpoints.cs`, `staff.MapGet("/suppliers"...)`) chỉ `RequireRole("Manager","Admin")`, không có
+   Accountant (nhóm Accountant có quyền ở `SupplierEndpoints.cs` là cho "Supplier payments" — chi phí trả nhà
+   cung cấp — một màn khác, không phải minh chứng ảnh). **Đã sửa**: "View" → "No".
+
+Sửa bằng cách tìm anchor duy nhất là `w14:paraId` của từng cell (paraId Word sinh ra là duy nhất toàn tài liệu,
+xác nhận bằng grep đếm = 1 trước khi thay) thay vì thay chuỗi giá trị trần ("No"/"View" xuất hiện hàng nghìn lần
+trong văn bản) — tránh sửa nhầm ô khác. `[xml]` PowerShell hợp lệ sau khi sửa; đọc lại 4 ô mỗi dòng bằng script
+Node xác nhận đúng giá trị mới, không lệch ô. Đóng gói thành `WPSM_Report3_SRS_v11.docx` (162 entry, 35.527.772
+byte). File chính thức mới: `docs/design/Report 3/Doc/WPSM_Report3_SRS_v11.docx` (giữ nguyên v10 trở về trước
+làm lịch sử).
+
+**Chưa kiểm tra**: hành vi runtime thật (chỉ đọc route/role tĩnh trong code, chưa chạy app gọi thật để xác nhận
+Accountant bị 403 khi gọi `/projects/{id}/suppliers`); chưa mở `v11.docx` bằng mắt qua PDF (chỉ sửa chữ trong 1
+câu + 2 ô bảng, không ảnh hưởng layout/ảnh nên không bắt buộc).
+
+## 13. Rà các phần còn lại (GBR đầy đủ, MSG, field-level DB) và sửa lỗi MSG25 trong code (14/12/2026)
+
+Theo yêu cầu "report 3,4 còn vấn đề gì nữa không", giao subagent fork rà nốt các phần chưa từng kiểm tra trong
+toàn bộ task này: **GBR-01..20** (SRS v11 có 20 luật, không phải 15 như ghi nhận ban đầu — số đã cập nhật),
+**MSG01..28** (28 mã, không phải 27), field-level của 1 bảng DB mẫu (`ContractDrafts`), field table 1 màn hình
+mẫu (M-04).
+
+**Kết quả: bản thân SRS v11/SDS v7 không có lỗi mới** — GBR-01..20 và MSG01..28 vẫn đúng với nghiệp vụ hiện tại;
+`ContractDrafts` khớp chính xác từng cột với `ContractDraft.cs`; field table M-04 khớp `paths.js`.
+
+**Phát hiện ở phía CODE (không phải docx)**: nhiều comment trong `.cs`/`.jsx` còn gắn số GBR theo một bản SRS cũ
+hơn (ít luật hơn) — `ResourceAllocationPolicy.cs`/`ResourceRepository.cs` ghi "GBR-09" (đúng là GBR-15),
+`PostEventPolicy.cs`/`Rating.Domain.cs`/`Settlement.Domain.cs` ghi "GBR-10" (đúng là GBR-16),
+`CoordinationTaskPolicy.cs` ghi "GBR-06/07" (đúng là GBR-09), `DayOfTask.Domain.cs` ghi "GBR-07" (đúng là
+GBR-10), `ReapproveBeoDialog.jsx`/`Beo/index.jsx` ghi "GBR-05" (đúng là GBR-08); GBR-17..20 không có tag nào
+trong code dù logic đúng. Đây là lỗi truy vết (traceability) trong comment, không phải lỗi hành vi — **đã báo
+người dùng, chưa sửa, chờ quyết định có cần sửa comment hay không** (việc này sửa file `.cs`/`.jsx`, ngoài phạm
+vi "sửa Report 3/4").
+
+**Phát hiện và đã sửa (theo yêu cầu "sửa lỗi 2")**: `PostEventPolicy.cs:52`, hàm `ValidateComplaint`, thông báo
+lỗi "Vui lòng nhập nội dung mô tả khiếu nại" bị gắn nhầm tag "(MSG25)" — MSG25 theo SRS là toast **thành công**
+gửi khiếu nại ("Đã gửi hồ sơ khiếu nại {code} thành công.", khớp đúng `CreateComplaint/index.jsx:61`). Grep lại
+`docs/design/SRS.txt` dòng 2146 ("Empty description: refused (MSG02).") và dòng 2762 (định nghĩa MSG02 =
+"Required field is empty") xác nhận mã đúng cho validate này là **MSG02**, không trùng với mã nào khác đang dùng
+trong code (grep `MSG02` trong `src/` = 0 kết quả trước khi sửa). **Đã sửa**: đổi "(MSG25)" → "(MSG02)" tại dòng
+52, đồng thời sửa doc-comment dòng 48 (trước ghi nhầm "(MSG25)" ngay trên hàm validate, nay ghi rõ "On success
+the caller raises MSG25" để tránh hiểu nhầm lần sau). Build `src/Domain/Domain.csproj` (`-o` thư mục tạm, vì
+process API đang chạy khóa `bin/` thật — đúng lesson L-03) — **0 lỗi**.
+
+**Chưa sửa / chờ quyết định**: 5 nhóm comment GBR lỗi thời ở trên (nêu trong mục này) — cần người dùng xác nhận
+trước khi sửa vì đụng vào file `.cs`/`.jsx` thật, không phải docx.
+**Chưa kiểm tra**: field-level của 47/48 bảng DB còn lại; field table của các màn hình khác ngoài M-04; mục
+"Other Requirements" (phi chức năng); phần lớn MSG01-24/27-28 (chỉ mô tả UI, khó grep trong code).
+
+## 14. Sửa lỗi "Word không mở được Report 4" (14/12/2026)
+
+Người dùng báo: mở `docs/design/Report 4/Doc/` trên Word (laptop) không xem được. Tái hiện lỗi thật bằng Word
+COM Automation (`$word.Documents.Open($path, $false, $true)`): `WPSM_Report4_SDS_v5.docx`, `_v6.docx`, `_v7.docx`
+đều báo lỗi "Word experienced an error trying to open the file" — chỉ `WPSM_Report4_SDS.docx` (bản gốc),
+`_v2.docx`, `_v3.docx`, `_v4.docx` mở được. Lỗi phát sinh từ bước v4→v5 (lúc xuất lại ảnh PNG thật + sửa hyperlink
+— mục 9), v6/v7 kế thừa nguyên lỗi đó.
+
+**Đã loại trừ bằng kiểm tra tĩnh** (không phát hiện gì sai): zip integrity (140 entry, không trùng, không thiếu
+`[Content_Types].xml`), toàn bộ 42 phần XML well-formed (`[xml]` PowerShell), mọi `r:id`/`r:embed` đều có target
+tồn tại trong `.rels` (không thiếu, không trùng), `OpenXmlValidator` (SDK chính thức của Microsoft, bản 3.0.2)
+không thấy khác biệt có ý nghĩa giữa v4 (mở được) và v5 (lỗi), cân bằng thẻ `w:tbl`/`w:tr`/`w:tc`/`w:p` giống hệt
+nhau giữa v4 và v5 (không lệch mới), số lượng và vị trí `w:sectPr` giống hệt nhau (24 cái, đúng 23 trong `w:pPr`
+của đoạn văn + 1 cuối `w:body`), thứ tự entry trong file zip (đã thử sắp lại theo chuẩn OPC, không giải quyết
+được). Cô lập được: chỉ 2 phần đổi giữa v4↔v5 là `word/document.xml` và `word/_rels/document.xml.rels`; ghép
+`document.xml` của v4 với `.rels` của v5 vẫn mở được → xác nhận lỗi nằm hoàn toàn trong nội dung `document.xml`,
+không phải quan hệ tham chiếu.
+
+Dùng bisection nhị phân (`diff -u` sinh 120 hunk giữa `document.xml` v4↔v5, áp từng tập hunk bằng `patch -p0
+--fuzz=3`, đóng gói lại thành `.docx` test, mở bằng Word COM để xác nhận OK/FAIL) thu hẹp chính xác xuống **1
+hunk duy nhất** — đúng đoạn thay thế mục "6.1 UC-07 Confirm Addon Contract" cũ bằng nội dung mới (15 bảng DB +
+4 UC mới, khoảng 12.540 dòng chèn). Không xác định được chính xác byte/thẻ nào trong hunk đó gây lỗi cấu trúc
+(không phải lỗi schema XML mà OpenXmlValidator hay "well-formed" bắt được).
+
+**Cách sửa thực tế**: xác nhận LibreOffice (đã cài sẵn trên máy) đọc và convert được cả v5/v6/v7 sang PDF bình
+thường — chứng tỏ file không hỏng hoàn toàn, chỉ có 1 kiểu cấu trúc mà bộ đọc của Word (nghiêm ngặt hơn) từ
+chối còn LibreOffice bỏ qua được. Dùng `soffice --headless --convert-to docx` cho LibreOffice mở rồi lưu lại
+`v7.docx` — thao tác này chuẩn hoá lại cấu trúc OOXML. Kết quả `WPSM_Report4_SDS_v8.docx` (62.857.887 byte):
+**đã xác nhận mở được bằng Word COM Automation thật** (140 trang), và xác nhận không mất nội dung qua
+`doc.InlineShapes.Count`=98, `doc.Tables.Count`=64, `doc.Content.Text.Length`=98.652 ký tự, còn đủ các tiêu đề
+"PaymentIssues", "UC-07", "UC-48", "Change Log", "Confirm Addon Contract".
+
+File chính thức mới: `docs/design/Report 4/Doc/WPSM_Report4_SDS_v8.docx` (giữ nguyên v7 trở về trước làm lịch
+sử/bằng chứng debug). **Chưa xác định**: nguyên nhân gốc chính xác ở cấp thẻ XML nào trong hunk gây lỗi (chỉ xác
+định đúng vùng, chưa đúng dòng) — không chặn vì đã có bản sửa xác nhận hoạt động thật trên Word.
+
+## 15. Sửa 19 vị trí comment GBR sai số trong code + TOC v8.docx (14/12/2026, theo "tiếp tục sửa")
+
+Mục 13 phát hiện 5 nhóm comment `.cs`/`.jsx` gắn số GBR cũ (chờ quyết định). Trước khi sửa, xác minh lại bằng
+cách đọc trực tiếp `WPSM_Report3_SRS_v11.docx` (không dùng `SRS.txt` vì đã biết stale — chỉ 15/20 luật, xuất từ
+bản 29/10/2026) qua `unzip -j` lấy `word/document.xml` rồi strip tag bằng Node: xác nhận v11.docx có đúng
+**20 luật GBR-01..20**, nội dung GBR-08/09/10/15/16 (mới) khớp chính xác với nội dung code đang gắn nhầm
+GBR-05/06-07/07/09/10 (cũ) — xác nhận mục 13 đúng, không phải lỗi của fork trước. Đồng thời xác nhận GBR-01/02/03
+(`EventBookingPolicy.cs`), GBR-11/12/14 không cần sửa (số cũ = số mới trùng khớp).
+
+**Đã sửa 26 dòng trong 16 file** (comment/thông báo, không đổi hành vi): `GBR-09`→`GBR-15` (12 lần: `ResourceAllocationPolicy.cs` x2, `ResourceRepository.cs` x2, `OperationsContracts.cs`, `ResourceAllocationUseCases.cs`,
+`ResourceAllocation.Domain.cs`, `HallGrid.jsx`, `ResourceGrid.jsx` x2, `ResolveCard.jsx` x2); `GBR-10`→`GBR-16`
+(10 lần: `CustomerEndpoints.cs`, `IComplaintRatingRepository.cs`, `PostEventUseCases.cs`, `Ratings/index.jsx`,
+`Rating.Domain.cs`, `Settlement.Domain.cs`, `PostEventPolicy.cs` x4); `GBR-06`/`GBR-07`→`GBR-09`/`GBR-10` cùng
+lúc trong `CoordinationTaskPolicy.cs` (1 dòng, 2 mã); `GBR-07`→`GBR-10` riêng (2 lần: `DayOfTask.Domain.cs` x2);
+`GBR-05`→`GBR-08` (2 lần: `ReapproveBeoDialog.jsx`, `Beo/index.jsx`). Build `dotnet build WPSM.sln` — **0 lỗi**.
+Grep lại toàn repo: không còn `GBR-09`/`GBR-10` sai ngữ cảnh sót lại (chỉ còn đúng 2 dòng `GBR-10` mới, nghĩa
+overdue, trong `DayOfTask.Domain.cs`).
+
+Đồng thời thử cập nhật TOC (mục lục) của `v8.docx` bằng Word COM Automation (`doc.Fields.Update()`,
+`TablesOfContents.Update()`) — **tiến trình Word bị treo** (CPU không tăng trong nhiều phút, nghi do hộp thoại
+ẩn khi Word mở lại file do LibreOffice tạo). Bỏ cách này, giữ nguyên: người dùng tự bấm Ctrl+A → F9 khi mở file
+(không phải lỗi nội dung). File `v8.docx` không bị ảnh hưởng (mtime không đổi, tiến trình treo chưa kịp Save).
+
+## 16. Sửa 2 lỗi thật phát hiện qua rà sâu field-level (14/12/2026, theo "tiếp tục sửa")
+
+Giao fork rà nốt field-level 47/48 bảng DB còn lại, field table màn hình (không áp dụng cho Report 4 — khái
+niệm này chỉ có ở Report 3/SRS), mục "Other Requirements", và các mã MSG còn lại trong `v8.docx`. Kết quả 2 lỗi
+thật:
+
+1. **Bảng `3.29 Complaints`**: liệt kê 3 cột không tồn tại trong code — `EscalatedAt`, `ResolvedAt`, `ResolvedBy`.
+   `src/Domain/Entities/Complaint.cs` chỉ có `EscalationNote`/`ResolutionNote` (text), không có timestamp/actor
+   riêng cho escalate/resolve. Đã xóa đúng 3 dòng bảng (`<w:tr>`) tương ứng trong `document.xml` (tìm bằng Node,
+   xác nhận đúng thuộc bảng Complaints qua text "3.29 Complaints" ở gần trước đó, không đụng tới 1 dòng khác
+   cùng tên cột `ResolvedAt, ResolvedBy, Resolution` thuộc bảng `PaymentIssues` — bảng này THẬT SỰ có 3 cột đó
+   cho việc đóng issue, không phải lỗi).
+2. **Mục III.1.2 "Authorization & RBAC Implementation", dòng Roles**: ghi "Admin, Manager, Customer" — thiếu
+   **Accountant**. CHECK constraint thật (`RolesSplit.cs:22`) có 4 vai trò: Admin, Accountant, Manager, Customer.
+   Đã sửa câu thành "Admin, Accountant, Manager, Customer (...)".
+
+**Kết quả rà soát sạch (không sửa)**: 46/47 bảng DB còn lại khớp đúng; field table theo màn hình không áp dụng
+cho Report 4 (SDS không có khái niệm này, chỉ Report 3/SRS có); 8 mã MSG đang dùng trong code (MSG01, 03, 08,
+10, 16, 18, 25, 26) khớp đúng SRS v11; các mã MSG còn lại không gắn trong code (chỉ text UI tĩnh), không kiểm
+được qua grep.
+
+Sửa xong: validate `[xml]` PowerShell OK, đóng gói lại (233 entry — nhiều hơn 140 vì LibreOffice thêm phần khi
+lưu lại ở mục 14 — không phải lỗi), **test mở bằng Word COM Automation thật: OK, 140 trang, 98.578 ký tự** (giảm
+đúng ~74 ký tự so với v8 sau khi xóa 3 tên cột + 2 kiểu dữ liệu, thêm "Accountant, " — khớp kỳ vọng, xác nhận
+không mất nội dung khác). File chính thức mới: `docs/design/Report 4/Doc/WPSM_Report4_SDS_v9.docx` (giữ nguyên
+v8 làm lịch sử).
+
+## 17. Check lại lần nữa toàn bộ doc 3/4 với code (14/12/2026, theo "check lại doc 3,4 code đã khớp nhau chưa")
+
+Grep lại `GBR-` trong `tests/` (chưa rà ở mục 15) — tìm thêm 2 chỗ sót: `tests/Tests/PostEventTests.cs:14`
+("GBR-10"→"GBR-16") và `tests/Tests/ResourceAllocationTests.cs:15` ("GBR-09"→"GBR-15"), cùng loại lỗi đã sửa ở
+mục 15 nhưng bỏ sót vì lần đó chỉ grep `src/`. Đã sửa cả 2.
+
+**Phát hiện lỗi thật (tự mình gây ra, chưa phát hiện trước đó)**: sau khi chạy `dotnet test WPSM.sln` để xác
+nhận không hỏng gì (build `-o` thư mục tạm vì API đang chạy khóa `bin/` — lesson L-03), phát hiện
+`Tests.PostEventTests.A_complaint_comes_after_the_event_and_its_code_skips_codes_already_taken` **FAIL**: test
+vẫn assert chuỗi lỗi chứa "MSG25", nhưng lượt sửa "MSG25→MSG02" trong `PostEventPolicy.cs` ở mục 13 (theo yêu
+cầu "sửa lỗi 2") đã đổi message thật, không cập nhật test — lúc đó tôi chỉ build (0 lỗi), **không chạy
+`dotnet test`** nên không phát hiện ngay. Đã sửa assertion test đúng "MSG02". Chạy lại toàn bộ:
+**`dotnet test tests/Tests/Tests.csproj` — 353/353 pass, 0 fail.**
+
+**Phát hiện phụ, không sửa (ngoài phạm vi)**: `tests/fe02.specification.ps1` và `tests/fe05.change-request.ps1`
+(gốc 18/11/2026) là script test **CŨ cho SQL Server LocalDB** (CR ticket, PriceFrame, Master Roadmap — mô hình
+đã bỏ), không nằm trong `tools/e2e/run.ps1` hiện tại (đã chuyển hẳn sang PostgreSQL — lesson L-26) — có vẻ là
+test mồ côi (orphan), không còn chạy được/không còn chạy. Giữ nguyên GBR cũ trong 2 file này vì sửa tag không
+có ý nghĩa gì khi cả file đã lỗi thời; **chưa quyết định xóa hay giữ** — cần người dùng xác nhận.
+
+Ngoài 2 phát hiện trên, không tìm thêm lệch nào mới giữa doc 3/4 và code — các phần đã rà ở mục 10-16 (UC, GBR,
+MSG, Permission Matrix, field-level DB, Other Requirements) vẫn đúng.

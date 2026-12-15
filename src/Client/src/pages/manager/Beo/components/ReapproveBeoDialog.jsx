@@ -10,7 +10,7 @@ import {
   TextField,
 } from "@mui/material";
 
-// M-12: Re-approve Stale BEO / Freeze BEO confirmation dialog (UC-27, UC-29 | GBR-05 | MSG18/22)
+// M-12: Re-approve Stale BEO / Freeze BEO confirmation dialog (UC-27, UC-29 | GBR-08 | MSG18/22)
 export default function ReapproveBeoDialog({ open, beo, initialNotes, submitting, onClose, onConfirm }) {
   const [notes, setNotes] = useState(initialNotes || "");
 

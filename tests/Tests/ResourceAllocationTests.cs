@@ -12,7 +12,7 @@ using Xunit;
 namespace Tests;
 
 /// <summary>
-/// Resource allocation (UC-25, UC-26, UC-47, GBR-09): the rules alone first, then the use cases on an in-memory database.
+/// Resource allocation (UC-27, UC-28, UC-39, GBR-15): the rules alone first, then the use cases on an in-memory database.
 /// Every allocation covers the event's slot on the event day (AllocationSteps.Window); the Manager no longer chooses times.
 /// </summary>
 public sealed class ResourceAllocationTests

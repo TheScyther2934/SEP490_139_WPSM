@@ -63,7 +63,7 @@ public sealed record HallBookingView(string ProjectCode, string CoupleName, int 
 public sealed record ResourceSlotUsageView(string SlotName, int ReservedQuantity, int ApprovedQuantity, int PendingQuantity, int PeakQuantity,
     bool HasConflict);
 /// <summary>One resource on one day of the visible period: the day totals plus the per-slot breakdown that the grid shows, and
-/// whether any moment of the day is over capacity (GBR-09). Drives the red/amber cells of the resource grid (M-21).</summary>
+/// whether any moment of the day is over capacity (GBR-15). Drives the red/amber cells of the resource grid (M-21).</summary>
 public sealed record ResourceDayUsageView(DateOnly Date, int ReservedQuantity, int ApprovedQuantity, int PendingQuantity, int PeakQuantity,
     bool HasConflict, IReadOnlyList<AllocationView> Allocations, IReadOnlyList<ResourceSlotUsageView> Slots);
 /// <summary>A shared resource with its daily usage across the visible period (M-21 resource grid, "lane").</summary>

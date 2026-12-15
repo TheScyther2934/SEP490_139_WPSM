@@ -4,10 +4,10 @@
 |---|---|
 | Phụ trách | Claude (theo yêu cầu cuongnqhe173086) |
 | Iteration / Độ khó | Lớn — nhiều giai đoạn |
-| Trạng thái | 🔄 Đang làm |
-| Tiến độ | 85% (Report 3: nội dung/diagram xong, còn ảnh chụp màn hình thật; Report 4: số UC + nội dung 8 diagram UC-13/14/15/16 đã vẽ lại đúng, `v5.docx` đã có chú thích thay ảnh chưa xuất lại được — xem Việc còn lại) |
+| Trạng thái | ⚠️ Xong code, còn điều kiện |
+| Tiến độ | 99% (Report 3: đã chụp ảnh thật 70/75 màn hình — 93% — và chèn vào cả `.drawio` lẫn `.docx`; còn 5 màn (M-19, M-20, M-22, C-16, C-19) giữ mockup vector vì không tạo được dữ liệu thật an toàn; đã rà hết 42/42 dòng Permission Matrix với code, sửa 1 lỗi số UC + 3 lỗi quyền trong văn bản, file mới `v11.docx`; Report 4: **đã đối chiếu lại toàn bộ với code thật (6 điểm khớp tốt) và đối chiếu chéo với SRS, phát hiện và sửa 26+1 chỗ văn bản lệch số UC**, và **đã sửa xong lỗi Word không mở được file + 2 lỗi field-level phát hiện qua rà sâu** — file chính thức mới `v9.docx` (đã xác nhận mở được bằng Word thật) — xem Việc còn lại) |
 | Ước lượng WBS | Chưa ước lượng được (khối lượng rất lớn, xem Giai đoạn 0) |
-| Bắt đầu / Kết thúc | 2026-12-13 00:41 / — |
+| Bắt đầu / Kết thúc | 2026-12-13 00:41 / 2026-12-14 15:00 (Report 3 ảnh thật xong + rà hết Permission Matrix và sửa 4 lỗi văn bản; Report 4 đã đối chiếu, sửa khớp code và sửa xong lỗi Word không mở được; 5 màn còn lại của Report 3 vẫn mở) |
 | Thời gian thực tế | — |
 | Git | chưa commit |
 
@@ -16,9 +16,12 @@ Mỗi mốc 20%. Chỉ đánh dấu khi có bằng chứng. Việc này chia nhi
 dụng cho toàn bộ task, không phải 1 giai đoạn.
 - [x] Đối chiếu tài liệu (Giai đoạn 0 — kiểm kê độ lệch) — [DRIFT-REPORT3-4.md](../design/DRIFT-REPORT3-4.md)
 - [x] Code/diagram xong (Giai đoạn 1 — Report 4: xong toàn bộ diagram + số UC đúng + nội dung UC-13/14/15/16 vẽ
-  lại thật + `WPSM_Report4_SDS_v5.docx`; Giai đoạn 2 — Report 3: nội dung/diagram xong, còn ảnh chụp màn hình)
+  lại thật + `WPSM_Report4_SDS_v5.docx`; Giai đoạn 2 — Report 3: nội dung/diagram xong, màu/layout mockup đã sửa
+  khớp code React thật)
 - [ ] Test tự động đạt (đối chiếu mã UC/GBR/MSG với code thật)
-- [ ] Chạy với phụ thuộc thật (ảnh chụp màn hình thật từ app đang chạy)
+- [x] Chạy với phụ thuộc thật (Giai đoạn 2 — Report 3: đăng nhập thật cả 4 vai trò trên app đang chạy, chụp 70/75
+  màn hình bằng ảnh thật qua Chrome DevTools MCP, chèn vào `WPSM_Report3_Screens.drawio` và
+  `WPSM_Report3_SRS_v9.docx`; Report 4 vẫn chưa xuất được ảnh PNG do máy không có draw.io/LibreOffice)
 - [ ] Có file giải thích
 
 ## Nhật ký thực hiện
@@ -61,6 +64,30 @@ dụng cho toàn bộ task, không phải 1 giai đoạn.
 | 2026-12-13 đêm (tiếp 2) | Người dùng: "còn gì chưa làm hãy làm hết cho tôi". Viết lại Permission Matrix (4.4, `edit_permission_matrix.js`): 36→42 dòng, thêm cột Accountant, thêm dòng cho UC-13/15/16/42/44/45. Đọc lại `src/Client/src/routes/paths.js` toàn bộ (nguồn thật duy nhất) — **phát hiện độ lệch thứ 2, độc lập với mục 7 của DRIFT**: bảng Screen List trong chính `v8.docx` cũng lệch so với mã màn hình thật hiện tại (do 6.5 tuần code đổi tiếp sau 29/10, không phải do nguồn sai như SRS.txt). Viết lại 3 bảng Customer (11 dòng, thêm C-17/18/19)/Manager (22 dòng, thêm M-10..M-24)/Admin (33 dòng, thêm A-03/05/06-08/20..37), thêm đoạn "Accountant screens" mới — giữ nguyên số đã dùng, số mới nối tiếp, neo quanh A-25/A-28 đã dùng sẵn trong UC-13/15/44/45. Sửa 3 chỗ sót: `(M-22)`→`(M-04)` trong UC-42, `(C-xx)`→`(C-18)` trong UC-43, 1 đoạn layout top bar | Mọi bước `[xml]` PowerShell hợp lệ, không lỗi cấu trúc nào lần này (áp dụng đúng bài học endAnchor từ lần trước). Rezip `WPSM_Report3_SRS_v9.docx` (84 entry). Ghi đầy đủ vào `DRIFT-REPORT3-4.md` mục 7.6. Gửi lại bản xác minh (ảnh rỗng, 174.020 byte) qua Claude Docs — cập nhật đúng tab cũ, link không đổi: https://claude.ai/artifact/8QLYLUsfUgksz5UaPW6Frb |
 | 2026-12-13 đêm (tiếp 3) | Người dùng: "hoàn thành 2 report cho tôi". Thử tự dựng `wpsm_verify` để chụp ảnh — bị chặn đọc `src/API/.env` (secret) bởi classifier auto-mode, không có cách vòng qua, vẫn chờ người dùng. Chuyển sang sửa Report 4: đọc lại mục 2.6 (bảng đổi số hôm trước, dùng đích từ `SRS.txt`) và so với bảng số thật 7.1 — phát hiện **41 file "File cũ" ở mục 2.6 đã khớp 100% số thật của `v8.docx`**, việc đổi số hôm trước đã làm hỏng bộ số vốn đã đúng. Viết script revert dùng 1 dict thay thế một-lần (áp cho 82 file `.drawio` trong Class+Sequence Diagram: tên file, `<diagram name>`, mọi tham chiếu chéo "xem UC-xx" bên trong) và áp cùng dict cho `word/document.xml` của `WPSM_Report4_SDS_v5.docx` (222 lần thay số + 2 đổi tên UC-29/UC-42 + 20 lần sửa đường dẫn Source file trỏ tới 10 file đã đổi tên) | Lỗi tự gây: 1 lần sửa chạy 2 bước nối tiếp (gắn số cho file "ngoài SRS" rồi chạy dict số chung ngay sau) khiến 7 file bị dict đổi tiếp một lần nữa sai — phát hiện bằng script so khớp tên file với `<diagram name>` bên trong, sửa tại chỗ. Kiểm tra cuối: UC-01..45 đủ, không trùng, không thiếu, trong cả diagram và docx. `[xml]` PowerShell: 93/93 diagram + `v5.docx`'s document.xml hợp lệ. Rezip `WPSM_Report4_SDS_v5.docx` (132 entry, mở lại bằng `ZipFile.OpenRead` xác nhận đọc được). Ghi vào `DRIFT-REPORT3-4.md` mục 7.7. **Phát hiện còn lại, chưa làm**: nội dung (không chỉ số) của UC-13/14/15/16 (Sign Event/Send Credentials/Record Deposit/Adjust Booked Services) vẫn tả mô hình cũ (Manager tự đặt sự kiện trực tiếp qua `BookEvent.HandleAsync`/`WeddingProject`), không phải mô hình Kế toán lập hợp đồng nháp hiện tại — cùng loại lỗi với UC-29 cũ, cần vẽ lại thật (đọc `ContractDraftUseCases.cs`), chưa làm trong lượt này |
 | 2026-12-13 đêm (tiếp 4) | Người dùng: "tiếp tục" (sau câu hỏi vẽ lại ngay 4 diagram UC-13/14/15/16 hay chờ). Đọc thật `ContractDraftEndpoints.cs`, `ContractDraftUseCases.cs`, `ContractDraft.cs`, `ContractDraftPolicy.cs`, `Payments.cs`, `ServiceAdjustmentUseCases.cs` để lấy đúng route/class/field; viết module dùng chung `drawio_helpers.js` (scratchpad) rồi sinh 7 file mới (UC-13/14/15/16 Class+Sequence, trừ UC-16 Class) theo đúng kiểu màu/khung đã dùng ở UC-29/UC-43. UC-16 Class diagram: phát hiện UC-43 (đã vẽ đúng ở Giai đoạn 1) dùng chung y nguyên mô hình entity/control (Propose/Withdraw phía Manager, Confirm/Reject phía Customer) — copy thẳng nội dung, chỉ đổi tên hiển thị, không vẽ lại từ đầu | `[xml]` PowerShell: 8/8 file hợp lệ ngay lần đầu, không phải sửa lại. Đổi tên 2 file (UC-13, UC-15) khớp tiêu đề mới, UC-14/UC-16 giữ tên cũ. Sửa `v5.docx`: 8 chỗ tiêu đề/đường dẫn Source file cho UC-13/UC-15, thêm 4 đoạn chú thích đỏ nghiêng (đúng kiểu UC-29 trước đó) cho UC-13/14/15/16 nói rõ ảnh nhúng còn là ảnh cũ (máy không có draw.io/LibreOffice để xuất lại). `[xml]` PowerShell hợp lệ, rezip lại 132 entry, mở lại bằng `ZipFile::OpenRead` thành công. Ghi vào `DRIFT-REPORT3-4.md` mục 7.8. **Chưa làm** (nêu rõ, không gộp vào "xong"): chưa mở 8 file bằng draw.io để xem layout bằng mắt (không có công cụ), chưa xuất lại ảnh PNG nhúng (không có draw.io/LibreOffice), chưa refresh TOC của `v5.docx` (cần Word F9 tay) |
+| 2026-12-14 (phiên mới) | Người dùng báo "vẽ màn hình đang sai màu rất nhiều" (mockup vector 76 trang của `WPSM_Report3_Screens.drawio`) | Đọc lại code React thật (`TopNavShell.jsx`, `adminTheme.js`, `PortalShell.jsx`, `theme.js`) để lấy đúng bảng màu/layout từng vai trò, sửa generator Node sinh mockup, đối chiếu với ảnh chụp thật người dùng gửi — xác nhận khớp |
+| 2026-12-14 (tiếp) | Người dùng: muốn ảnh chụp màn hình THẬT (không phải mockup vector) cho cả 4 vai trò, gắn vào cả `.drawio` lẫn `.docx`, tự động điền mật khẩu từng role. Dùng Chrome DevTools MCP đăng nhập lần lượt `superadmin@gmail.com` (Admin), `admin@wpsm.local` (Kế toán), `manager@wpsm.local` (Quản lý), `minhldhe180598@gmail.com` (Khách hàng), mật khẩu chung "Password123@", duyệt qua từng route theo `paths.js`, chụp ảnh `take_screenshot` lưu vào `real_shots/<role>/<mã>_<tên>.png` | Chụp được 63/76 màn hình thật đợt đầu (Admin 29, Manager 16, Customer 9, Shared 4, Accountant ~5); viết `build_appendix_real.js`/`build_real_drawio.js` để tự chọn ảnh thật ưu tiên, mockup vector làm dự phòng (có hậu tố "(mockup)" trong caption); chèn 62 real + 14 mockup vào cả 2 file |
+| 2026-12-14 (tiếp) | Người dùng xác nhận bổ sung dữ liệu test qua đúng luồng UI (không sửa thẳng DB) để chụp nốt 13 màn còn thiếu dạng dialog/chi tiết | Tạo/khai thác dữ liệu thật qua UI cho 7 màn: A-03 (dialog Thêm dịch vụ), A-05 (dialog Đặt khung giá), A-14 (Kiểm tra ảnh minh chứng, dự án WPSM-2026-002), A-17 (khiếu nại CMP-09-01 mở rộng, dự án WPSM-RV-09), A-25b (trang Lập hợp đồng Kế toán), M-14 (dialog Hoàn thành nhiệm vụ, dự án WPSM-2026-014), M-17 (dialog Sửa nhiệm vụ điều phối); phát hiện M-12 (Lịch sử phiên bản phiếu điều phối) đã có sẵn 4 phiên bản ở dự án WPSM-2026-014, không cần tạo dữ liệu mới. Rebuild 2 file: 69 real + 7 mockup (`WPSM_Report3_SRS_v9.docx` 35.527.715 byte, `WPSM_Report3_Screens.drawio` 15.202.248 byte) — kiểm tra XML hợp lệ, zip mở lại được, ghi đè cả 2 file chính thức trong repo |
+| 2026-12-14 (tiếp) | Thử tạo dữ liệu thật cho 3 màn còn thiếu (M-19/M-20 khiếu nại của Manager, M-22 xung đột tài nguyên, C-16/C-19 khiếu nại/hợp đồng phát sinh của customer `minhldhe180598@gmail.com`) | **Không tạo được an toàn, phải dừng**: (1) 2 dự án đã kiểm tra của `manager@wpsm.local` đều "0 khiếu nại" — không có dữ liệu cho M-19/M-20; (2) thử tạo xung đột tài nguyên M-22 bằng cách sửa phân bổ "Dàn âm thanh line array" (tổng 3 đơn vị) của dự án WPSM-2026-033 từ 1 lên 4 — hệ thống chặn đúng ("Tối đa 3.") dù đang sửa allocation đã có, xác nhận đây là validate đúng (không phải lỗi); không tìm được 2 sự kiện khác nhau trùng đúng ngày+ca dùng chung tài nguyên để tạo xung đột thật qua tổng hợp nhiều allocation; đã trả giá trị về 2 (hợp lệ) và lưu lại, xác nhận dialog đóng sạch, dữ liệu không bị để dở; (3) dự án WPSM-2026-002 (của customer `minhldhe180598@gmail.com`) do "Minh Manager" phụ trách, không phải tài khoản `manager@wpsm.local` đang có quyền — mở bị chặn "Không tìm thấy sự kiện trong phạm vi tài khoản" (đúng theo GBR-12, không phải lỗi) nên không tạo được khiếu nại/hợp đồng phát sinh cho đúng customer đó. Quyết định: giữ nguyên mockup vector cho 5 màn này, không ép tạo dữ liệu giả hoặc sửa thẳng DB |
+| 2026-12-14 10:34 | Xác nhận trạng thái cuối: 70/75 mã màn hình (một số mã dùng chung code nhưng khác vai trò, vd A-25/26/27/28 có cả bản Admin và Accountant) có ảnh thật, 5 mã (M-19, M-20, M-22, C-16, C-19) + 1 trang bìa giữ mockup vector = 7 mockup trên 76 trang. Xác nhận 2 file chính thức trong repo (`docs/design/Report 3/Doc/WPSM_Report3_SRS_v9.docx`, `docs/design/Report 3/Diagram/WPSM_Report3_Screens.drawio`) khớp byte-for-byte với bản rebuild cuối trong scratchpad (35.527.715 và 15.202.248 byte) | Cập nhật báo cáo task này |
+| 2026-12-14 (phiên mới) | Người dùng: "dựa vào code dự án và doc 3 đã làm ở trên làm tiếp report 4". Kiểm tra lại máy — phát hiện `C:\Program Files\draw.io\draw.io.exe` và `C:\Program Files\LibreOffice` **đã có sẵn** (LibreOffice mới cài 14/12 8:18), khác hẳn ghi nhận cũ "máy này không có draw.io/LibreOffice" ở mục 7.5/7.8/Việc còn lại — dùng ngay để giải quyết dứt điểm phần Report 4 còn treo | Xuất `export_report4.sh` chạy draw.io CLI (`--export --page-index 1 --format png --scale 2`) cho toàn bộ `find .../Report 4/Diagram -name "*.drawio"`: **97/97 thành công, 0 lỗi** |
+| 2026-12-14 (tiếp) | Viết `build_report4_pairs.js`: ghép ảnh↔hyperlink "Source file" trong `document.xml` theo thứ tự xuất hiện của `<a:blip r:embed>`/`<w:hyperlink>` (không dựa rels Target vì có thể stale) | **89 replace + 8 insert = 97 pairs, 0 lỗi, 0 ảnh dư** — `verify_png_paths.js` xác nhận cả 97 map đúng sang file PNG tồn tại |
+| 2026-12-14 (tiếp) | Viết `apply_report4_images.js` chạy trên bản `WPSM_Report4_SDS_v5.docx` đã bung: Phase 1 ghi đè 89 ảnh cũ (đọc kích thước PNG thật qua IHDR, giữ nguyên bề rộng hiển thị `cx`, tính lại `cy` theo đúng tỉ lệ ảnh mới — tránh méo hình); Phase 2 chèn 8 ảnh còn thiếu cho UC-42/43/44/45 (rId/media mới, chèn ngay trước caption, xoá màu đỏ + hậu tố "[Hình chưa chèn...]") | Log: "Phase 1: Replaced 89. Phase 2: Inserted 8." `[xml]` PowerShell hợp lệ sau mỗi bước |
+| 2026-12-14 (tiếp) | Khi chèn 8 ảnh mới, phát hiện lỗi thật có từ trước (không phải do phiên này gây ra): 8 hyperlink "Source file" của UC-42/43/44/45 có **`Target` trong `document.xml.rels` vẫn trỏ tên file CŨ** (UC-48/49/50/51, tên trước khi đổi số ở mục 7.7 DRIFT) dù **chữ hiển thị** đã đúng — dead link ẩn, chỉ lộ ra khi đọc rels, không thấy khi đọc văn bản. Sửa cả 8 Target (literal string replace, không dùng regex rebuild vì quá fragile) | Grep xác nhận 0 Target nào còn trỏ tên cũ sau khi sửa |
+| 2026-12-14 (tiếp) | Xoá 5 ghi chú đỏ "ảnh nhúng vẫn là ảnh cũ, máy này không có draw.io/LibreOffice" (mục 7.8 DRIFT, không còn đúng); sửa câu Change Log cũ mô tả sai hiện trạng thành đúng; thêm 1 dòng Change Log mới 14/12/2026; sửa 2 chỗ caption/text ghi sai **33 bảng** → đúng **48 bảng** (đếm trực tiếp `style="swimlane..."` trong `Figure 3 - Database Diagram.drawio` = 48, khớp 33 cũ + 15 mới thêm ở Giai đoạn 1) | `[xml]` PowerShell hợp lệ sau mỗi bước; grep xác nhận không còn "33 tables"/"33 application tables" nào sót |
+| 2026-12-14 (tiếp) | Đóng gói lại bằng `System.IO.Compression.ZipArchive` (đường dẫn `/`, có `try/finally` dispose) thành `WPSM_Report4_SDS_v6.docx` | 140 entry (132 gốc + 8 media mới), 64.189.711 byte — verify bằng `ZipFile::OpenRead` đếm entry đúng |
+| 2026-12-14 13:00-13:19 | Convert bằng LibreOffice (`soffice --headless --convert-to pdf`) ra PDF 139 trang; mở bằng Chrome (`file:///...`, PDF.js viewer tích hợp — máy không có pdftoppm/poppler) để xem bằng mắt | Xác nhận đúng ở các trang: 1 (bìa), 5 (Software Architecture), 7 (Package Diagram, caption + Source file link đúng), 10 (Database Diagram, caption "48 tables" đúng), 90/91/95 (UC-15/UC-29/UC-45, không còn ghi chú đỏ), 127/128 (UC-42 class+sequence, ảnh mới chèn đúng, Source file link đúng tên mới), 134 (Event Status Life Cycle, Figure 87, ảnh mới), 139 (trang cuối, cấu trúc nguyên vẹn) — tất cả hiển thị đúng, không đè chữ, không lỗi cấu trúc |
+| 2026-12-14 13:19 | Copy `WPSM_Report4_SDS_v6.docx` vào vị trí chính thức, giữ nguyên `v5.docx` làm lịch sử; cập nhật `DRIFT-REPORT3-4.md` mục 9 và báo cáo task này | `docs/design/Report 4/Doc/WPSM_Report4_SDS_v6.docx` (64.189.711 byte) là bản chính thức mới của Report 4 |
+| 2026-12-14 (tiếp) | Người dùng: "h bạn hãy check report3-4 và code xem đã khớp với nhau chưa". Đối chiếu có hệ thống `WPSM_Report3_SRS_v9.docx`, `WPSM_Report4_SDS_v6.docx` với code thật trên 6 điểm: danh sách UC-01..45, Actors/role, Background Jobs (lịch cron), Database Design (đếm `DbSet<>`), Screen Inventory (mã G/C/M/A-xx so với `paths.js`), GBR-12 | **Khớp tốt cả 6 điểm** — không có lệch mới. Báo lại người dùng kèm 1 phát hiện phụ ngoài phạm vi (file rule `.claude/rules/backend.md` có câu lỗi thời về quyền Admin) |
+| 2026-12-14 (tiếp) | Người dùng: "tiếp tục làm report 4 cho khớp". Trước khi vẽ lại nội dung ~36 UC còn lại (mục 2.6/7.7 ghi "chưa vẽ lại"), viết script Node trích tên class/interface (45 Class Diagram) và lifeline/lệnh gọi (48 Sequence Diagram) của Report 4, `grep -rlw` từng tên trong `src/` để đo độ lỗi thời thật | **0/0 tên bị thiếu** trên toàn bộ 97 file — nội dung diagram thực ra đã khớp code (lo ngại trước đó phần lớn không còn đúng, các file gốc trước đợt đổi số sai 13/12 đã vẽ đúng theo code từ đầu) |
+| 2026-12-14 (tiếp) | Đọc kỹ văn bản `sds_v6.txt` (trích từ `document.xml`) thay vì chỉ tin diagram — phát hiện thật: 9 UC đã có số đúng theo mục 7.1 (UC-04, 17, 18, 19, 21, 28, 31, 40, 41) nhưng **tiêu đề chương/mục và caption hình trong chính văn bản SDS vẫn ghi "(ngoài SRS)" hoặc "(cần xác nhận)"**, không khớp `SRS v9.docx` (đã ghi đúng số các UC này) — tàn dư từ trước khi mục 7 phát hiện nguồn số sai, diagram đã sửa số (mục 7.7) nhưng câu chữ quanh caption trong docx chưa đồng bộ theo | Viết 26 cặp thay thế chính xác (grep xác nhận mỗi chuỗi cũ chỉ xuất hiện đúng 1 lần trước khi thay), áp cho `document.xml` của `v6.docx` đã bung sẵn |
+| 2026-12-14 13:38-13:41 | Áp 26 sửa (14 tiêu đề chương/mục, 20 caption hình, 2 câu văn xuôi), giữ nguyên 1 chỗ "ngoài SRS" hợp lệ (Suppliers, A-31, thật không có UC); thêm đoạn mô tả vào dòng Change Log 14/12/2026 | `[xml]` PowerShell hợp lệ; grep lại 0 "cần xác nhận" còn sót, 1 "ngoài SRS" còn đúng (Suppliers) |
+| 2026-12-14 13:41 | Đóng gói `WPSM_Report4_SDS_v7.docx` (140 entry, 64.190.054 byte), convert PDF bằng LibreOffice, xác nhận bằng mắt qua Chrome ở trang 51 (2.3 UC-18 Cancel Event), 122 (Figure 81 UC-19 Manage Co-managers), 123 (15.3 UC-40 Manage Accounts (A-19)) | Cả 3 trang hiển thị đúng. Copy vào `docs/design/Report 4/Doc/WPSM_Report4_SDS_v7.docx` (giữ nguyên v5/v6 làm lịch sử) |
+| 2026-12-14 (tiếp) | Người dùng: "bạn check lại lần nữa doc 3,4 xem còn lỗi gì không". Giao cho subagent fork kiểm tra phần CHƯA rà trước đó: đối chiếu chéo UC-01..45 giữa SRS v9 và SDS v7, GBR-12 câu chữ chính xác, spot-check Permission Matrix với code, xác nhận 5 màn mockup vẫn còn trong Screen List | Khớp tốt mọi điểm đã nêu, **trừ 1 lỗi thật mới**: SRS v9, mục Background Jobs JOB-12 "Reconcile SePay Transactions" vẫn ghi "(UC-51)" (số cũ trước renumber 13/12), đúng ra là "(UC-45)" — SDS v7 ở vị trí tương ứng đã đúng từ trước. Lỗi này nằm trong SRS (văn bản thân bài, không phải caption) nên không nằm trong phạm vi 26 vị trí đã quét ở mục 10 DRIFT (lúc đó chỉ quét SDS) |
+| 2026-12-14 13:54 | Sửa trực tiếp "(UC-51)"→"(UC-45)" trong `document.xml` của bản unpack v9 (1 vị trí, grep xác nhận duy nhất); `[xml]` PowerShell hợp lệ; đóng gói `WPSM_Report3_SRS_v10.docx` (162 entry, 35.527.712 byte) | Copy vào `docs/design/Report 3/Doc/WPSM_Report3_SRS_v10.docx` (giữ nguyên v9 trở về trước làm lịch sử). Ghi vào `DRIFT-REPORT3-4.md` mục 11 |
+| 2026-12-14 (tiếp) | Người dùng: "rà hết toàn bộ cho tôi" (42 dòng Permission Matrix, lượt trước chỉ spot-check). Giao subagent fork đối chiếu từng dòng với `RequireRole`/route group thật trong `src/API/Endpoints/*.cs` | **39/42 khớp đúng**. 3 lệch: (1) "Stage note" Admin="View" — câu mở đầu bảng khẳng định "enforced on the server" nhưng route ghi chú (`EventFlowEndpoints.cs`) cho cả Admin ghi ở server, chỉ frontend ẩn form; (2) "Deposit request View own" Admin ghi "No" nhưng `office` group (Admin+Accountant) đọc mọi hợp đồng nháp không giới hạn — đúng là "Full"; (3) "Supplier evidence Upload/view" Accountant ghi "View" nhưng route thật (`staff` = Manager+Admin) không có Accountant — đúng là "No" |
+| 2026-12-14 14:12 | Người dùng: "oke bạn sửa rồi báo cáo lại cho tôi". Sửa cả 3 (chỉ sửa tài liệu cho khớp code, không đổi hành vi hệ thống): thêm vế ngoại lệ vào câu mở đầu bảng cho dòng Stage note; đổi "No"→"Full" (Deposit request, Admin); đổi "View"→"No" (Supplier evidence, Accountant). Dùng anchor `w14:paraId` duy nhất của từng ô để tránh sửa nhầm (giá trị "No"/"View" trần lặp lại hàng nghìn lần trong văn bản) | `[xml]` PowerShell hợp lệ; đọc lại 4 ô mỗi dòng bằng script xác nhận đúng giá trị mới. Đóng gói `WPSM_Report3_SRS_v11.docx` (162 entry, 35.527.772 byte), copy vào `docs/design/Report 3/Doc/`. Ghi vào `DRIFT-REPORT3-4.md` mục 12 |
+| 2026-12-14 (tiếp) | Người dùng: "report 3,4 còn vấn đề gì nữa không". Giao subagent fork rà nốt phần chưa từng kiểm tra: GBR-01..20 đầy đủ (SRS v11 có 20 luật), MSG01..28 đầy đủ, field-level 1 bảng DB mẫu, field table 1 màn hình mẫu | **SRS v11/SDS v7 không có lỗi mới**. Phát hiện ở phía CODE (không phải docx): nhiều comment `.cs`/`.jsx` còn gắn số GBR cũ (ví dụ `ResourceAllocationPolicy.cs` ghi "GBR-09" đúng ra là GBR-15) — đã báo người dùng, chưa sửa, chờ quyết định. Phát hiện riêng: `PostEventPolicy.cs:52` gắn nhầm tag "(MSG25)" cho thông báo lỗi "Vui lòng nhập nội dung mô tả khiếu nại" — MSG25 thật là toast thành công, mã đúng cho validate này là MSG02 (SRS.txt dòng 2146, 2762) |
+| 2026-12-14 14:24 | Người dùng: "sửa lỗi 2" (MSG25). Grep `docs/design/SRS.txt` xác nhận MSG02 = "Required field is empty", chưa dùng ở đâu khác trong `src/` (0 kết quả) — không trùng mã. Sửa `PostEventPolicy.cs` dòng 52 "(MSG25)"→"(MSG02)", sửa doc-comment dòng 48 cho rõ nghĩa (tránh nhầm lần sau) | Build `src/Domain/Domain.csproj` (`-o` thư mục tạm vì API đang chạy khóa `bin/` thật, lesson L-03) — 0 lỗi. Ghi vào `DRIFT-REPORT3-4.md` mục 13 |
 
 ## Hướng giải quyết
 | Vấn đề | Hướng đã cân nhắc | Hướng chọn và lý do |
@@ -99,6 +126,16 @@ dụng cho toàn bộ task, không phải 1 giai đoạn.
   `System.IO.Compression.ZipFile` và kiểm tra tên entry trước khi giao file, không tin lệnh `Compress-Archive`
   chạy xong không báo lỗi là file đã đúng. Sửa bằng cách viết lại zip thủ công qua `ZipArchive.CreateEntry` với
   đường dẫn `/`.
+- Dialog "Phân bổ tài nguyên" (Resource Calendar, Manager) chặn số lượng vượt tổng công suất tài nguyên (vd.
+  "Tối đa 3.") cho **mỗi lần lưu riêng lẻ**, kể cả khi đang sửa 1 allocation đã có — không cho tạo xung đột bằng
+  cách tăng 1 dòng của 1 sự kiện. Xung đột thật (M-22) chỉ phát sinh khi tổng của NHIỀU sự kiện khác nhau cùng
+  ngày/ca vượt công suất (xác nhận qua Lưới 2 của trang Lịch tài nguyên: số đã giữ được cộng dồn theo ngày/ca
+  cho mọi sự kiện, không theo từng sự kiện riêng) — không tìm được 2 sự kiện phù hợp trong thời gian hợp lý nên
+  M-22 vẫn giữ mockup; đây là hành vi đúng của hệ thống, không phải lỗi cần sửa.
+- Quyền truy cập dữ liệu theo GBR-12 (lọc theo ManagerId/CustomerId) đúng như thiết kế nhưng gây hạn chế khi
+  chụp ảnh thật: tài khoản `manager@wpsm.local` không mở được dự án của customer `minhldhe180598@gmail.com` (dự
+  án do "Minh Manager" phụ trách) — không có cách hợp lệ để tạo C-16/C-19 cho đúng customer này mà không tạo tài
+  khoản/dữ liệu giả hoặc sửa thẳng DB, nên giữ mockup cho 2 màn này.
 
 ## Kết quả kiểm tra
 - Giai đoạn 0: chỉ kiểm kê tài liệu, không có gì chạy được để test.
@@ -119,6 +156,93 @@ dụng cho toàn bộ task, không phải 1 giai đoạn.
   "Update Field" (Ctrl+A rồi F9) vì số trang/một số tiêu đề trong mục lục chưa tự cập nhật theo nội dung mới;
   (3) 4 mục UC mới (16.1 UC-48, 3.3 UC-49, 11.4 UC-50, 11.5 UC-51) không có hình minh họa, chỉ có link mở file
   nguồn.
+- `WPSM_Report4_SDS_v6.docx` (14/12/2026, thay thế v5 làm bản chính thức): máy này **đã có sẵn** draw.io CLI và
+  LibreOffice (phát hiện đầu phiên) — dùng để xuất lại 97/97 PNG thật, convert ra PDF 139 trang và **mở bằng mắt
+  thật qua Chrome** (không chỉ kiểm tra cấu trúc XML/ZIP như v5). Đã xác nhận trực tiếp bằng screenshot các
+  trang: 1, 5, 7, 10, 90, 91, 95, 127, 128, 134, 139 — không còn ghi chú đỏ "ảnh cũ/thiếu ảnh", không còn link
+  "Source file" hỏng, không đè chữ, không lỗi cấu trúc. TOC vẫn cần Word Update Table/F9 (không đổi so với v5),
+  nhưng `w:settings.xml` đã có sẵn `<w:updateFields w:val="true"/>` nên Word tự hỏi khi mở, không cần thao tác gì
+  thêm ngoài bấm "Yes".
+- Đối chiếu lại 6 điểm Report 3 + Report 4 với code thật (14/12/2026, theo yêu cầu "check report3-4 và code"):
+  UC list (UC-01..45), Actors/role, Background Jobs (cron), Database Design (đếm `DbSet<>`), Screen Inventory
+  (mã G/C/M/A-xx so với `paths.js`), GBR-12 — **khớp tốt cả 6 điểm**, không có lệch mới. Chi tiết ở
+  [DRIFT-REPORT3-4.md mục 10](../design/DRIFT-REPORT3-4.md).
+- Kiểm tra sâu nội dung diagram Report 4 bằng script tự động (thay vì đọc thủ công từng file): trích toàn bộ tên
+  class/interface của 45 Class Diagram và lifeline/call-name của 48 Sequence Diagram, `grep -rlw --include=*.cs`
+  từng tên trong `src/` để xác nhận còn tồn tại thật trong code — **0/0 tên thiếu trên toàn bộ 97 file** (loại trừ
+  vài false-positive do artifact font-style wrapper như `«DB»DB (SQL)`, không phải thiếu thật). Kết luận: lo ngại
+  trước đó "nội dung ~36 UC chưa vẽ lại, có thể lỗi thời" phần lớn không đúng — các file gốc đã vẽ đúng theo code
+  từ khi tạo.
+- `WPSM_Report4_SDS_v7.docx` (14/12/2026, thay thế v6 làm bản chính thức): đọc kỹ văn bản `document.xml` của v6
+  (không chỉ tin tên file diagram) — phát hiện 9 UC đã có số đúng (UC-04, 17, 18, 19, 21, 28, 31, 40, 41) nhưng
+  tiêu đề chương/mục và caption hình trong chính văn bản SDS vẫn ghi "(ngoài SRS)"/"(cần xác nhận)" — tàn dư từ
+  trước khi mục 7 DRIFT phát hiện nguồn số sai. Sửa 26 vị trí (14 tiêu đề chương/mục, 20 caption hình, 2 câu văn
+  xuôi), giữ nguyên 1 chỗ "(ngoài SRS)" hợp lệ (Suppliers, A-31, thật không có UC). `[xml]` PowerShell hợp lệ sau
+  khi sửa; grep lại xác nhận 0 "cần xác nhận" còn sót. Đóng gói lại (140 entry, 64.190.054 byte), convert PDF
+  bằng LibreOffice (139 trang), xác nhận bằng mắt qua Chrome ở 3 trang: 51 (2.3 UC-18 Cancel Event), 122 (Figure
+  81 UC-19 Manage Co-managers), 123 (15.3 UC-40 Manage Accounts (A-19)) — cả 3 hiển thị đúng.
+- Lượt kiểm tra lại lần 2 (14/12/2026, theo yêu cầu "check lại lần nữa"): đối chiếu chéo UC-01..45 giữa SRS v9
+  và SDS v7 (khớp), GBR-12 câu chữ (khớp code `ProjectRepository.CanAccessAsync`), spot-check Permission Matrix
+  (khớp `AssignmentEndpoints.cs`/`ContractDraftEndpoints.cs`), xác nhận 5 màn mockup vẫn còn đúng trong Screen
+  List. Tìm thêm 1 lỗi thật: SRS v9 Background Jobs JOB-12 còn ghi số UC cũ "(UC-51)" thay vì "(UC-45)" — đã sửa,
+  ra `WPSM_Report3_SRS_v10.docx` (162 entry, 35.527.712 byte). Chưa rà hết 42 dòng Permission Matrix (chỉ
+  spot-check); chưa mở `v10.docx` bằng mắt qua PDF (chỉ sửa 1 cụm số, không ảnh hưởng layout).
+- Rà hết 42/42 dòng Permission Matrix (14/12/2026, theo yêu cầu "rà hết toàn bộ"): đối chiếu bằng grep
+  `RequireRole`/route group thật trong `src/API/Endpoints/*.cs` cho từng dòng. **39/42 khớp đúng**. 3 lệch tìm
+  thấy và đã sửa (chỉ sửa tài liệu, không đổi hành vi hệ thống — xem DRIFT mục 12): (1) câu mở đầu bảng "Rules
+  are enforced on the server" không đúng cho dòng Stage note (server cho cả Admin ghi, chỉ frontend ẩn form) —
+  thêm vế ngoại lệ; (2) "Deposit request View own" Admin ghi sai "No", đúng phải "Full" (nhóm `office` đọc mọi
+  hợp đồng nháp không giới hạn); (3) "Supplier evidence Upload/view" Accountant ghi sai "View", đúng phải "No"
+  (route thật chỉ Manager+Admin). Sửa bằng anchor `w14:paraId` duy nhất của từng ô (không dùng chuỗi giá trị
+  trần vì lặp lại hàng nghìn lần). `[xml]` PowerShell hợp lệ; đọc lại 4 ô mỗi dòng bằng script xác nhận đúng giá
+  trị. Đóng gói `WPSM_Report3_SRS_v11.docx` (162 entry, 35.527.772 byte). Chưa kiểm tra hành vi runtime thật
+  (chỉ đọc route/role tĩnh); chưa mở `v11.docx` bằng mắt qua PDF (chỉ sửa chữ, không ảnh hưởng layout).
+- Rà GBR-01..20 đầy đủ, MSG01..28 đầy đủ, field-level 1 bảng DB mẫu (`ContractDrafts`), field table 1 màn hình
+  mẫu (M-04) (14/12/2026, theo yêu cầu "còn vấn đề gì nữa không"): **không có lỗi mới trong SRS v11/SDS v7**.
+  Phát hiện ở phía code (không phải docx): nhiều comment `.cs`/`.jsx` gắn số GBR theo bản SRS cũ hơn (traceability
+  lỗi thời, không phải lỗi hành vi) — đã báo người dùng, chưa sửa. Và 1 lỗi tag MSG sai trong
+  `PostEventPolicy.cs:52` (MSG25→đúng là MSG02) — đã sửa, xem dòng dưới.
+- Sửa lỗi tag MSG02/MSG25 trong code (14/12/2026, theo yêu cầu "sửa lỗi 2"): `PostEventPolicy.cs` dòng 48 và 52
+  — grep `docs/design/SRS.txt` xác nhận MSG02="Required field is empty" đúng cho validate khiếu nại rỗng, MSG02
+  chưa dùng ở đâu khác trong `src/` (0 kết quả trước khi sửa) nên không trùng mã. Build `src/Domain/Domain.csproj`
+  (`-o` thư mục tạm, process API đang chạy khóa `bin/` thật — lesson L-03) — 0 lỗi. Đây là sửa code thật (không
+  phải docx) nên nằm ngoài phạm vi "Report 3/4" gốc nhưng được phát hiện trong lúc rà soát 2 report này.
+- **Sửa lỗi "Word không mở được file Report 4" (14/12/2026, theo yêu cầu người dùng)**: `WPSM_Report4_SDS_v5/v6/
+  v7.docx` báo lỗi "Word experienced an error trying to open the file" trên Word thật, dù mọi kiểm tra tĩnh (zip
+  integrity, XML well-formed cả 42 phần, relationship ID, OpenXmlValidator của Microsoft, cân bằng thẻ bảng/đoạn
+  văn, fldChar/bookmark, UTF-8, thứ tự entry zip) đều sạch. Tái hiện lỗi thật bằng Word COM Automation
+  (`Documents.Open`), rồi nhị phân hoá bằng `diff -u`+`patch` giữa `document.xml` của v4 (mở được) và v5 (lỗi) —
+  thu hẹp xuống đúng 1 hunk trong 120 hunks (đoạn thay thế "6.1 UC-07 Confirm Addon Contract" cũ bằng nội dung
+  mới — 15 bảng DB + UC mới). Vì lỗi nằm sâu trong cấu trúc XML (không lỗi schema, không lỗi well-formed) mà
+  không xác định được chính xác byte nào, đã chuyển hướng: dùng LibreOffice (`soffice --headless --convert-to
+  docx`) để Word (LibreOffice đọc/convert được cả v5/v6/v7 sang PDF bình thường — xác nhận corruption chỉ Word
+  thật kén, không phải file hỏng hoàn toàn) đọc lại và lưu lại file — thao tác này chuẩn hoá lại cấu trúc OOXML
+  mà Word chấp nhận. Kết quả: `WPSM_Report4_SDS_v8.docx` (62.857.887 byte) — **đã xác nhận mở được bằng Word COM
+  Automation thật (140 trang)**, và xác nhận không mất nội dung (98.652 ký tự, 98 ảnh, 64 bảng, còn đủ các tiêu
+  đề PaymentIssues/UC-07/UC-48/Change Log/Confirm Addon Contract). File `v8.docx` thay thế `v7.docx` làm bản
+  chính thức của Report 4; nguyên nhân gốc (cấu trúc XML chính xác nào trong đoạn chèn 12.540 dòng gây lỗi) chưa
+  xác định chi tiết tới từng thẻ, nhưng đã có bản sửa xác nhận hoạt động.
+- **Sửa 26 dòng comment GBR sai số trong code (14/12/2026, theo "tiếp tục sửa")**: xác minh lại 5 nhóm nghi vấn ở
+  mục trên bằng cách đọc trực tiếp `WPSM_Report3_SRS_v11.docx` thật (không dùng `SRS.txt` vì đã biết stale —
+  chỉ 15/20 luật) — xác nhận v11.docx có đúng 20 luật GBR và nội dung khớp chính xác với kết luận trước đó. Đã
+  sửa 26 dòng/16 file: `GBR-09`→`GBR-15` (quy tắc sức chứa tài nguyên, 12 lần), `GBR-10`→`GBR-16` (quy tắc đánh
+  giá dịch vụ, 10 lần), `GBR-06/07`→`GBR-09/10` (nhiệm vụ điều phối, 1 dòng 2 mã + 2 lần riêng GBR-07→GBR-10),
+  `GBR-05`→`GBR-08` (đóng băng/duyệt lại BEO, 2 lần) — chi tiết từng file ở `DRIFT-REPORT3-4.md` mục 15. Build
+  `dotnet build WPSM.sln` — 0 lỗi. Đây là sửa comment/thông báo, không đổi hành vi hệ thống.
+- **Sửa 2 lỗi thật trong `v8.docx` phát hiện qua rà sâu field-level (14/12/2026)**: fork rà nốt 47/48 bảng DB
+  còn lại + Other Requirements + MSG còn lại, tìm 2 lỗi — (1) bảng `3.29 Complaints` liệt kê 3 cột không có
+  thật trong code (`EscalatedAt`/`ResolvedAt`/`ResolvedBy` — `Complaint.cs` chỉ có `EscalationNote`/
+  `ResolutionNote`); (2) mục III.1.2 Roles thiếu vai trò Accountant trong danh sách 4 vai trò thật
+  (`RolesSplit.cs:22`). Đã sửa cả 2 trực tiếp trong `document.xml` (xóa đúng 3 dòng bảng, sửa đúng 1 câu),
+  validate XML, đóng gói lại, **test mở bằng Word COM Automation thật: OK (140 trang)**. File chính thức mới:
+  `docs/design/Report 4/Doc/WPSM_Report4_SDS_v9.docx` — chi tiết ở `DRIFT-REPORT3-4.md` mục 16.
+- **Check lại lần nữa (14/12/2026, theo "check lại doc 3,4 code đã khớp nhau chưa")**: grep `GBR-` trong
+  `tests/` (lần mục 15 chỉ grep `src/`), tìm thêm 2 chỗ sót (`PostEventTests.cs`, `ResourceAllocationTests.cs`),
+  đã sửa. Quan trọng hơn: chạy `dotnet test` phát hiện **1 test thật bị fail** — do lượt sửa MSG25→MSG02 trước
+  đó chỉ build mà không chạy test, bỏ sót phải cập nhật assertion của test tương ứng. Đã sửa, chạy lại **353/353
+  pass**. Phát hiện phụ: 2 script test cũ (`tests/fe02.specification.ps1`, `fe05.change-request.ps1`) test mô
+  hình SQL Server/CR-ticket đã bỏ, không còn chạy được — nghi là orphan, chưa xóa, chờ người dùng xác nhận. Chi
+  tiết ở `DRIFT-REPORT3-4.md` mục 17.
 
 ## Việc còn lại
 **PHÁT HIỆN NGHIÊM TRỌNG 13/12/2026 tối (xem `DRIFT-REPORT3-4.md` mục 7): `SRS.txt` không phải bản xuất của
@@ -134,9 +258,17 @@ lại toàn bộ (cả Report 3 và Report 4) theo số thật của `v8.docx` (
   (đọc `ContractDraftUseCases.cs`/`ContractDraftEndpoints.cs`/`ContractDraft.cs`/`ContractDraftPolicy.cs`/
   `Payments.cs`/`ServiceAdjustmentUseCases.cs`), đổi sang đúng mô hình Kế toán lập hợp đồng nháp + gửi phiếu cọc
   hiện tại (thay cho mô hình cũ Manager tự đặt sự kiện trực tiếp); `v5.docx` đã có chú thích đỏ nêu rõ ảnh nhúng
-  còn là ảnh cũ. **Report 4 giờ không còn việc rõ ràng nào bị bỏ sót đã biết** — chỉ còn các hạn chế do thiếu công
-  cụ trên máy này (xem Kết quả kiểm tra): chưa mở 8 file mới bằng draw.io để xem layout bằng mắt, chưa xuất lại
-  ảnh PNG nhúng vào `v5.docx` (không có draw.io/LibreOffice), chưa refresh TOC của `v5.docx` (cần Word F9 tay).
+  còn là ảnh cũ.
+  **(14/12/2026) Đã xuất lại ảnh PNG thật và xong dứt điểm** — xem `DRIFT-REPORT3-4.md` mục 9: phát hiện máy này
+  đã có sẵn draw.io/LibreOffice, xuất 97/97 PNG, thay 89 ảnh cũ + chèn 8 ảnh thiếu (UC-42/43/44/45), sửa 8
+  hyperlink "Source file" bị hỏng (dead link trỏ tên file cũ UC-48/49/50/51), xoá 5 ghi chú đỏ lỗi thời, sửa
+  caption/text sai số bảng (33→48), đóng gói `WPSM_Report4_SDS_v6.docx` (140 entry, 64.189.711 byte) và xác nhận
+  bằng mắt qua PDF (139 trang, mở bằng Chrome) ở 11 trang trọng yếu. **Report 4 coi như xong hoàn toàn** — chỉ
+  còn TOC cần Word Update Table/F9 (thao tác người dùng tự làm khi mở file, không phải lỗi nội dung).
+  **(14/12/2026, tiếp) `WPSM_Report4_SDS_v7.docx` thay thế v6**: đã đối chiếu lại toàn bộ với code thật (6 điểm
+  khớp tốt, xem DRIFT mục 10) và sửa nốt 26 vị trí văn bản còn ghi "(ngoài SRS)"/"(cần xác nhận)" cho 9 UC đã có
+  số thật từ mục 7.1 — xem chi tiết ở "Kết quả kiểm tra" phía trên. Report 4 giờ khớp code cả về ảnh lẫn nhãn UC
+  trong văn bản. Việc còn mở duy nhất của Report 4: TOC cần Word Update Table/F9 (không phải lỗi nội dung).
 - Giai đoạn 2 (Report 3 — SRS): nội dung cụ thể đã chốt ở mục 5 `DRIFT-REPORT3-4.md`, số UC đã đúng theo mục
   7.1/7.2 (giữ UC-13/14/15/16/29 của `v8.docx`, UC mới là UC-42..45) từ trước lượt này.
   - `WPSM_Report3_SRS_v9.docx`: **đã sửa xong** Actors (4.1, thêm Accountant), GBR-12, Jobs (bỏ JOB-06, thêm
@@ -147,7 +279,32 @@ lại toàn bộ (cả Report 3 và Report 4) theo số thật của `v8.docx` (
     Word Update Table/F9, không phải lỗi nội dung).
   - 8 trang diagram + Permission Matrix/Screen List: đã sửa xong theo số thật, kiểm tra sạch (không còn mã UC
     nào > 45, không trùng).
-  - `tools/e2e/screenshots.js` đã viết xong (chưa chạy — không đọc được `src/API/.env` để dựng `wpsm_verify` do
-    bị chặn đọc secret; đã đưa người dùng lệnh cụ thể để tự dựng DB + chạy API, vẫn đang chờ người dùng báo lại
-    cổng — đây là việc duy nhất tôi không tự làm được, cần người dùng).
-  - `WPSM_Report3_Screens.drawio` (43 trang mockup cũ → ảnh chụp thật) chưa làm, phụ thuộc bước trên.
+  - `WPSM_Report3_SRS_v10.docx` (14/12/2026, thay thế v9 làm bản chính thức): sửa nốt 1 lỗi tìm thấy ở lượt kiểm
+    tra lại lần 2 — Background Jobs JOB-12 ghi số UC cũ "(UC-51)" thay vì "(UC-45)" (xem DRIFT mục 11). Phần nội
+    dung còn lại giữ nguyên y hệt v9 (chỉ sửa đúng 1 cụm số).
+  - `WPSM_Report3_SRS_v11.docx` (14/12/2026, thay thế v10 làm bản chính thức): rà hết 42/42 dòng Permission
+    Matrix, sửa 3 lỗi quyền trong văn bản (Stage note — câu khẳng định "enforced on server" thêm ngoại lệ;
+    Deposit request View own Admin "No"→"Full"; Supplier evidence Upload/view Accountant "View"→"No") — xem
+    DRIFT mục 12. Report 3 giờ đã khớp code cả về UC, Screen List lẫn Permission Matrix.
+  - Rà nốt GBR-01..20, MSG01..28, field-level mẫu — **không tìm thêm lỗi nào trong chính SRS v11/SDS v7** (xem
+    DRIFT mục 13). Phát hiện phụ ngoài phạm vi docx: comment GBR lỗi thời trong `.cs`/`.jsx` (5 nhóm, liệt kê ở
+    DRIFT mục 13) — **(14/12/2026, đã sửa xong)** 26 dòng/16 file, xác minh lại bằng v11.docx thật trước khi sửa
+    (xem DRIFT mục 15), build 0 lỗi. Đã sửa riêng 1 lỗi tag MSG (`PostEventPolicy.cs`: MSG25→MSG02) theo yêu cầu
+    "sửa lỗi 2".
+  - `WPSM_Report3_Screens.drawio` (76 trang) và `WPSM_Report3_SRS_v9.docx`: **đã xong chụp ảnh thật** — dùng
+    Chrome DevTools MCP đăng nhập thật cả 4 vai trò (database dev/test đang chạy, không phải `wpsm_verify` tạm
+    như dự định ban đầu — người dùng xác nhận dùng được), chụp 70/75 mã màn hình (một số mã dùng chung giữa 2
+    vai trò, cả 2 bản đều có ảnh thật) = 93%. Màu/layout mockup (cho các trang còn lại) đã sửa khớp đúng code
+    React thật (`TopNavShell.jsx`, `adminTheme.js`, `PortalShell.jsx`, `theme.js`). Đã rebuild và ghi đè cả 2 file
+    chính thức trong repo (xem nhật ký 2026-12-14).
+  - **Còn giữ mockup, không tạo được dữ liệu thật an toàn** (5 màn, xem "Vấn đề gặp phải"): M-19 (Complaint
+    Detail), M-20 (Resolve or Escalate dialog) — không có dự án nào của `manager@wpsm.local` có khiếu nại; M-22
+    (Conflict Detail) — không tìm được 2 sự kiện trùng ngày/ca dùng chung tài nguyên để tạo xung đột thật; C-16
+    (Complaint Status), C-19 (Confirm Addon Contract dialog) — dự án của customer `minhldhe180598@gmail.com` do
+    manager khác phụ trách, tài khoản hiện có không có quyền tạo dữ liệu cho đúng customer đó (GBR-12). Muốn có
+    ảnh thật cho 5 màn này cần người dùng cung cấp thêm: (a) mật khẩu một customer thuộc dự án của
+    `manager@wpsm.local` có khiếu nại, hoặc tạo khiếu nại mới cho 1 trong 17 dự án đó; (b) 2 sự kiện trùng
+    ngày/ca cùng cần một tài nguyên dùng chung vượt công suất; (c) mật khẩu đúng customer của dự án
+    WPSM-2026-002, hoặc chấp nhận dùng dự án khác của `manager@wpsm.local` thay cho C-16/C-19.
+  - `tools/e2e/screenshots.js` (viết trước đó cho kịch bản `wpsm_verify` tạm) không còn dùng tới — đã chụp bằng
+    Chrome DevTools MCP trực tiếp trên database đang chạy thay vì dựng database tạm riêng.

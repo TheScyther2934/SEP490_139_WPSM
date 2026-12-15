@@ -37,7 +37,7 @@ import { notify } from "../../../store/notifySlice";
 import { PATHS } from "../../../routes/paths";
 import { dateTimeVi, dateVi, errorMessage, money, slotLabel } from "../../../utils/format";
 
-// Coordination sheet: freeze it, and re-approve it after a confirmed addon contract.| GBR-05 | MSG18/22 | BF-04)
+// Coordination sheet: freeze it, and re-approve it after a confirmed addon contract.| GBR-08 | MSG18/22 | BF-04)
 export default function Beo() {
   const { projectCode } = useParams();
   const dispatch = useDispatch();

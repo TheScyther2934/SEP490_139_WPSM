@@ -6,7 +6,7 @@ namespace Domain.Rules;
 public sealed record CoordinationTaskDetails(string TaskName, string Department, DateTime DeadlineUtc, bool PhotoRequired, string? Note);
 
 /// <summary>
-/// Coordination tasks of an event (UC-30..UC-32, GBR-06, GBR-07): open from the lock until settlement,
+/// Coordination tasks of an event (UC-30..UC-32, GBR-09, GBR-10): open from the lock until settlement,
 /// one of the four departments, a deadline between the lock and the end of the wedding day.
 /// Rules of a single task (complete, delete, add proof) live on <see cref="Entities.DayOfTask"/>.
 /// </summary>

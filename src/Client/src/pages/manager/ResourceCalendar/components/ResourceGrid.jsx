@@ -7,7 +7,7 @@ const dayLabel = (day) => `${weekdayVi(day)} ${day.slice(8, 10)}/${day.slice(5, 
 const committedOf = (usage) => usage.reservedQuantity + usage.approvedQuantity;
 
 // Green = within capacity, including a slot exactly full (4/4) — only a pending request needs attention. Amber = someone
-// waits for the Admin. Red = two concurrent allocations exceed the pool (GBR-09).
+// waits for the Admin. Red = two concurrent allocations exceed the pool (GBR-15).
 const cellTone = (usage) => {
   if (!usage) return { bgcolor: "transparent", color: "text.secondary" };
   if (usage.hasConflict) return { bgcolor: "rgba(186, 26, 26, 0.10)", color: "error.dark" };
@@ -68,7 +68,7 @@ const ResourceRow = memo(function ResourceRow({ lane, days, usageMap, onOpenUsag
   );
 });
 
-// Lưới 2: shared resources × days, each cell split by slot. The capacity is a per-instant rule (GBR-09), so a day is over
+// Lưới 2: shared resources × days, each cell split by slot. The capacity is a per-instant rule (GBR-15), so a day is over
 // capacity only when the peak held at the same time exceeds the total; the day total is never used as the capacity number.
 export default memo(function ResourceGrid({ lanes, days, view, onlyConflicts, hallFiltered, onOpenUsage }) {
   const scrollRef = useRef(null);

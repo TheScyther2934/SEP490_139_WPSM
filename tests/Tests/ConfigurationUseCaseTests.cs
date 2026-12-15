@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Tests;
 
-/// <summary>Admin configuration (UC-37..UC-39): rules alone, then the use cases on an in-memory database.</summary>
+/// <summary>Admin configuration (UC-32..UC-34): rules alone, then the use cases on an in-memory database.</summary>
 public sealed class ConfigurationUseCaseTests
 {
     private const int AdminId = 3;

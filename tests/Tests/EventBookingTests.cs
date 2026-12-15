@@ -15,7 +15,7 @@ using Xunit;
 namespace Tests;
 
 /// <summary>
-/// Stage 1, signing and deposit (UC-03): the rules on their own (policy and entities, no database),
+/// Stage 1, signing and deposit (UC-13, UC-15): the rules on their own (policy and entities, no database),
 /// then the use cases end to end on an in-memory database, as the API calls them.
 /// </summary>
 public sealed class EventBookingTests : IDisposable

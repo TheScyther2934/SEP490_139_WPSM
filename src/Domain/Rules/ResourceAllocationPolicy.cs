@@ -3,7 +3,7 @@ using Domain.Entities;
 namespace Domain.Rules;
 
 /// <summary>
-/// Resource allocation rules (UC-25, UC-26, GBR-09). A resource is shared by every hall: allocations that overlap in time may not
+/// Resource allocation rules (UC-25, UC-26, GBR-15). A resource is shared by every hall: allocations that overlap in time may not
 /// add up to more than its total quantity, unless an Admin approved an exception (UC-47). Pure functions.
 /// </summary>
 public static class ResourceAllocationPolicy
@@ -26,7 +26,7 @@ public static class ResourceAllocationPolicy
 
     public static bool Overlaps(DateTime startA, DateTime endA, DateTime startB, DateTime endB) => startA < endB && startB < endA;
 
-    /// <summary>Committed quantity (Reserved + Exception Approved) exceeds the resource's total (GBR-09); highlights a day red in the grid.</summary>
+    /// <summary>Committed quantity (Reserved + Exception Approved) exceeds the resource's total (GBR-15); highlights a day red in the grid.</summary>
     public static bool IsOverCapacity(int committedQuantity, int totalQuantity) => committedQuantity > totalQuantity;
 
     /// <summary>Quantity and time range of an allocation request, checked before any database lookup but the resource.</summary>

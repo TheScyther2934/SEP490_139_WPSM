@@ -12,7 +12,7 @@ using Xunit;
 namespace Tests;
 
 /// <summary>
-/// A-18 Special Exception Requests (UC-47): unresolvable resource conflicts escalated by an operator,
+/// A-18 Special Exception Requests (UC-39): unresolvable resource conflicts escalated by an operator,
 /// decided by an Admin with a mandatory note and an audit trail.
 /// </summary>
 public sealed class AdminExceptionRequestTests
@@ -147,7 +147,7 @@ public sealed class AdminExceptionRequestTests
         Assert.NotNull(decided.DecidedAt);
     }
 
-    // ── UC-47 decision ──────────────────────────────────────────────────────
+    // ── UC-39 decision ──────────────────────────────────────────────────────
 
     [Fact]
     public async Task Decide_RequiresADecisionNote()

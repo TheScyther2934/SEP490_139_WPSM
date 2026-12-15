@@ -42,6 +42,6 @@ public partial class WeddingProject
         if (Status == EventStatus.Locked) Status = EventStatus.Completed;
     }
 
-    /// <summary>Nothing left to pay: the event is settled (ratings open, GBR-10).</summary>
+    /// <summary>Nothing left to pay: the event is settled (ratings open, GBR-16).</summary>
     public void MarkSettled() => Status = EventStatus.Settled;
 }

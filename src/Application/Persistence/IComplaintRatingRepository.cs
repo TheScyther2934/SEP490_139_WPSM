@@ -55,7 +55,7 @@ public sealed record ComplaintView(
 
 public interface IComplaintRatingRepository
 {
-    // C-12, C-13: Post-event summary & Rate Services (UC-14 | GBR-10 | MSG16/26)
+    // C-12, C-13: Post-event summary & Rate Services (UC-14 | GBR-16 | MSG16/26)
     Task<PostEventSummaryView?> GetPostEventSummaryAsync(int customerId, string? projectCode = null, CancellationToken cancellationToken = default);
 
     // C-14, C-15, C-16: Customer Complaints (UC-15, UC-16 | MSG25)

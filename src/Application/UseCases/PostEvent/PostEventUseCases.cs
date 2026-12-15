@@ -22,7 +22,7 @@ public interface IPostEventStore
     Task<Complaint?> GetComplaintAsync(int complaintId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Use case (UC-14, C-13): the customer rates the four modules once, after the settlement (GBR-10).</summary>
+/// <summary>Use case (UC-14, C-13): the customer rates the four modules once, after the settlement (GBR-16).</summary>
 public sealed class SubmitRatings(IPostEventStore store, IComplaintRatingRepository reads, IUnitOfWork unitOfWork)
 {
     public async Task<PostEventSummaryView?> HandleAsync(int customerId, string? projectCode, IReadOnlyList<RatingInput>? ratings,

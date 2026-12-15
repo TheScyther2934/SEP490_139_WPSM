@@ -24,7 +24,7 @@ public partial class DayOfTask
 
     /// <summary>
     /// Transitions task status from 'Pending' to 'Overdue' when current time exceeds deadline.
-    /// Strictly adheres to GBR-07: Done tasks cannot be converted to Overdue, and Overdue tasks cannot be marked overdue twice.
+    /// Strictly adheres to GBR-10: Done tasks cannot be converted to Overdue, and Overdue tasks cannot be marked overdue twice.
     /// </summary>
     /// <param name="nowUtc">Current time in UTC</param>
     /// <returns>True if transition succeeded and event was raised; false otherwise.</returns>
@@ -99,7 +99,7 @@ public partial class DayOfTask
 
     /// <summary>
     /// Completes the task (UC-30/UC-31) with 0–3 new proof files (at least 1 when proof is required).
-    /// GBR-07: an Overdue task is cleared only by completing it; completed after the deadline, IsLate evaluates to true.
+    /// GBR-10: an Overdue task is cleared only by completing it; completed after the deadline, IsLate evaluates to true.
     /// </summary>
     /// <param name="userId">Manager or coordinator completing the task</param>
     /// <param name="nowUtc">Completion timestamp</param>

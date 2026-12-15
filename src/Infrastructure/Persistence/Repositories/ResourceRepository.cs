@@ -8,7 +8,7 @@ namespace Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Reads of UC-25, UC-26 (calendar, one allocation, its conflicts). Allocating, rescheduling, releasing and asking for an exception
-/// are use cases (Application/UseCases/Resources); the capacity rule is ResourceAllocationPolicy (GBR-09).
+/// are use cases (Application/UseCases/Resources); the capacity rule is ResourceAllocationPolicy (GBR-15).
 /// </summary>
 public sealed class ResourceRepository(WpsmDbContext db) : IResourceRepository
 {
@@ -51,7 +51,7 @@ public sealed class ResourceRepository(WpsmDbContext db) : IResourceRepository
             .Select(x => new ResourceView(x.ResourceId, x.Name, x.Type, x.TotalQuantity, x.Status, x.StatusNote)).ToListAsync(cancellationToken);
 
     /// <summary>One cell per resource per day (M-21 resource grid), broken down by slot: the capacity rule is per instant
-    /// (GBR-09), so a day is over capacity only when the peak held at the same time exceeds the total — two non-overlapping
+    /// (GBR-15), so a day is over capacity only when the peak held at the same time exceeds the total — two non-overlapping
     /// slots sharing the pool are not a conflict. A request waiting for the Admin is shown as pending, not as held.</summary>
     private static IReadOnlyList<ResourceLaneView> BuildLanes(IReadOnlyList<ResourceView> resources, IReadOnlyList<AllocationView> allocations, DateOnly from, DateOnly to)
     {

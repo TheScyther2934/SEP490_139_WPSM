@@ -12,7 +12,7 @@ const toMinutes = (value) => {
   return (hours || 0) * 60 + (minutes || 0);
 };
 
-// M-22 reschedule / substitute: change the resource, time range or quantity and re-check GBR-09.
+// M-22 reschedule / substitute: change the resource, time range or quantity and re-check GBR-15.
 export default function ResolveCard({ allocation, resources, onSave, onRelease }) {
   const [resourceId, setResourceId] = useState(String(allocation.resourceId));
   const [start, setStart] = useState(timeOfIso(allocation.startTime));
@@ -48,7 +48,7 @@ export default function ResolveCard({ allocation, resources, onSave, onRelease }
         quantity: value,
       });
     } catch (e) {
-      // A GBR-09 conflict comes back as 409 with the MSG08 message naming the clashing event.
+      // A GBR-15 conflict comes back as 409 with the MSG08 message naming the clashing event.
       setError(errorMessage(e));
     } finally {
       setBusy(false);

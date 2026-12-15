@@ -37,7 +37,7 @@ public static class CustomerEndpoints
             })
             .RequireAuthorization(policy => policy.RequireRole("Customer"));
 
-        // C-12, C-13: Post-event summary & Rate Services (UC-14, GBR-10, MSG16/26)
+        // C-12, C-13: Post-event summary & Rate Services (UC-14, GBR-16, MSG16/26)
         api.MapGet("/customer/post-event",
             async (string? projectCode, IComplaintRatingRepository repo, ClaimsPrincipal user, CancellationToken ct) =>
                 await repo.GetPostEventSummaryAsync(UserId(user), projectCode, ct) is { } summary ? Results.Ok(summary) : Results.NotFound())
